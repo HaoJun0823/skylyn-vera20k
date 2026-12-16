@@ -1,0 +1,26 @@
+{
+  "generated": "2026-12-16T09:33:57",
+  "note": "从归档 csv 的 outcome 字段统计；timeout=到达 tick 上限，wallclock=到达墙钟上限，均非胜负判定",
+  "total_matches": 2534,
+  "overall_outcome": {
+    "timeout": 50,
+    "wallclock": 345,
+    "won": 1200,
+    "lost": 699
+  },
+  "by_source": {
+    "autoplay-results": {
+      "timeout": 18,
+      "wallclock": 290,
+      "won": 435,
+      "lost": 397
+    },
+    "autoplay-runs": {
+      "won": 765,
+      "lost": 302,
+      "wallclock": 55,
+      "timeout": 32
+    }
+  },
+  "csv_files": 28
+}

@@ -1,0 +1,65 @@
+{
+  "asset_control": {
+    "counts": {
+      "all": 620,
+      "from_nonhostile": 592,
+      "nonhostile_income": 510
+    },
+    "nonhostile_per_10000_ticks": 0.8097,
+    "observed_cases": 120,
+    "observed_ticks": 7311452
+  },
+  "complete_dev": true,
+  "early_losses": 21,
+  "focus": [
+    {
+      "outcome": "lost",
+      "seed": 20024,
+      "tick": 93726
+    },
+    {
+      "outcome": "won",
+      "seed": 20150,
+      "tick": 66192
+    },
+    {
+      "outcome": "wallclock",
+      "seed": 20218,
+      "tick": 91800
+    },
+    {
+      "outcome": "wallclock",
+      "seed": 20591,
+      "tick": 90000
+    },
+    {
+      "outcome": "lost",
+      "seed": 20688,
+      "tick": 22687
+    },
+    {
+      "outcome": "won",
+      "seed": 20824,
+      "tick": 50252
+    }
+  ],
+  "formal_gate": false,
+  "invalid": [],
+  "jobs": 16,
+  "label": "V66",
+  "median_tick_rate": 129.925,
+  "missing": [],
+  "notes": [
+    "Acquisitions are observed ownership transitions for surveyed assets, not all captures.",
+    "Missing focus rows and uninstrumented assets are unknown, not zero.",
+    "A numerical gate is not proof of tactical correctness."
+  ],
+  "outcomes": {
+    "lost": 55,
+    "timeout": 0,
+    "wallclock": 40,
+    "won": 25
+  },
+  "throughput_samples": 120,
+  "valid": 120
+}

@@ -1,0 +1,14 @@
+[package]
+name = "skylyn"
+version = "0.1.0-alpha.1"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+description = "Rule-grounded, cooperative game agency; first extraction of VERA20K AutoPlay"
+
+[lib]
+path = "src/lib.rs"
+
+# Core and domain code have no SDK or engine dependency.
+# The optional guest is a separate build in adapters/vera20k-copilot.
+[workspace]

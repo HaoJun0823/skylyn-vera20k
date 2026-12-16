@@ -1,0 +1,22 @@
+[package]
+name = "skylyn-ra2-copilot"
+version = "0.1.0-alpha.1"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+skylyn = { path = "../.." }
+vera20k-sdk = { git = "https://github.com/YuriPlanet/wasm-sdk.git", rev = "83628381d659f7b490ebba450504f7770864b642", default-features = false }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]

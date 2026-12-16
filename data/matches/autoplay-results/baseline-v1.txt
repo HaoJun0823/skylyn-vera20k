@@ -1,0 +1,11 @@
+autoplay_check: autoplay-match at profile fast
+
+Death.mmx america seed 24301 [assist]: timeout at tick 36000 in 59s
+  start credits=10000 own=11 roster=[E1:5,MTNK:5,AMCV:1]
+  own=164 enemy=22 yards=3 walls=31 army=99 idle=78 unclaimed=19 lost=57:107
+  push=push flips=9 squads=[1, 34] income=6905/min
+  peak army=113 army at first push=10
+  superweapon plots: Superweapon:GAWEAT
+  crates picked up: (160, 119) (Player)
+
+history: target\autoplay-results\baseline-v1.jsonl

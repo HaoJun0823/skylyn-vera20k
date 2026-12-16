@@ -1,0 +1,1204 @@
+{
+  "events": [
+    {
+      "detail": {
+        "cell": [
+          174,
+          96
+        ],
+        "type": "AMCV"
+      },
+      "house": "Player",
+      "kind": "deploy",
+      "tick": 1,
+      "time": "0:00.07"
+    },
+    {
+      "detail": {
+        "entity": 2675,
+        "to": [
+          168,
+          108
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 1,
+      "time": "0:00.07"
+    },
+    {
+      "detail": {
+        "entity": 2677,
+        "to": [
+          162,
+          90
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 1,
+      "time": "0:00.07"
+    },
+    {
+      "detail": {
+        "entity": 2673,
+        "to": [
+          187,
+          107
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 1,
+      "time": "0:00.07"
+    },
+    {
+      "detail": {
+        "entity": 2674,
+        "to": [
+          175,
+          83
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 1,
+      "time": "0:00.07"
+    },
+    {
+      "detail": {
+        "type": "GAPOWR"
+      },
+      "house": "Player",
+      "kind": "queue",
+      "tick": 28,
+      "time": "0:01.87"
+    },
+    {
+      "detail": {
+        "entity": 2677,
+        "to": [
+          174,
+          78
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 48,
+      "time": "0:03.20"
+    },
+    {
+      "detail": {
+        "entity": 2675,
+        "to": [
+          162,
+          108
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 59,
+      "time": "0:03.93"
+    },
+    {
+      "detail": {
+        "entity": 2675,
+        "to": [
+          174,
+          108
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 69,
+      "time": "0:04.60"
+    },
+    {
+      "detail": {
+        "entity": 2677,
+        "to": [
+          156,
+          90
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 93,
+      "time": "0:06.20"
+    },
+    {
+      "detail": {
+        "entity": 2676,
+        "to": [
+          146,
+          85
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 121,
+      "time": "0:08.07"
+    },
+    {
+      "detail": {
+        "entity": 2678,
+        "to": [
+          137,
+          116
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 121,
+      "time": "0:08.07"
+    },
+    {
+      "detail": {
+        "entity": 2675,
+        "to": [
+          174,
+          114
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 122,
+      "time": "0:08.13"
+    },
+    {
+      "detail": {
+        "entity": 2677,
+        "to": [
+          156,
+          96
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 181,
+      "time": "0:12.07"
+    },
+    {
+      "detail": {
+        "entity": 2675,
+        "to": [
+          174,
+          120
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 200,
+      "time": "0:13.33"
+    },
+    {
+      "detail": {
+        "entity": 2677,
+        "to": [
+          156,
+          102
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 220,
+      "time": "0:14.67"
+    },
+    {
+      "detail": {
+        "entity": 2675,
+        "to": [
+          180,
+          120
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 292,
+      "time": "0:19.47"
+    },
+    {
+      "detail": {
+        "entity": 2677,
+        "to": [
+          150,
+          90
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 293,
+      "time": "0:19.53"
+    },
+    {
+      "detail": {
+        "entity": 2677,
+        "to": [
+          150,
+          102
+        ]
+      },
+      "house": "Player",
+      "kind": "move",
+      "tick": 300,
+      "time": "0:20.00"
+    }
+  ],
+  "focus": {
+    "house": "Player",
+    "rows": [
+      {
+        "army_value": 7900,
+        "base": [
+          174,
+          96
+        ],
+        "counts": {
+          "aircraft": 0,
+          "infantry": 7,
+          "structures": 0,
+          "units": 6
+        },
+        "credits": 10000,
+        "production": [],
+        "roster": {
+          "AMCV": 1,
+          "E1": 7,
+          "MTNK": 5
+        },
+        "spent": 0,
+        "structure_value": 0,
+        "tick": 1
+      },
+      {
+        "army_value": 4900,
+        "base": null,
+        "counts": {
+          "aircraft": 0,
+          "infantry": 7,
+          "structures": 1,
+          "units": 5
+        },
+        "credits": 9925,
+        "production": [
+          {
+            "category": "building",
+            "product": "GAPOWR",
+            "queued": 0
+          }
+        ],
+        "roster": {
+          "E1": 7,
+          "GACNST": 1,
+          "MTNK": 5
+        },
+        "spent": 75,
+        "structure_value": 3000,
+        "tick": 76
+      },
+      {
+        "army_value": 4900,
+        "base": null,
+        "counts": {
+          "aircraft": 0,
+          "infantry": 7,
+          "structures": 1,
+          "units": 5
+        },
+        "credits": 9805,
+        "production": [
+          {
+            "category": "building",
+            "product": "GAPOWR",
+            "queued": 0
+          }
+        ],
+        "roster": {
+          "E1": 7,
+          "GACNST": 1,
+          "MTNK": 5
+        },
+        "spent": 195,
+        "structure_value": 3000,
+        "tick": 151
+      },
+      {
+        "army_value": 4900,
+        "base": null,
+        "counts": {
+          "aircraft": 0,
+          "infantry": 7,
+          "structures": 1,
+          "units": 5
+        },
+        "credits": 9670,
+        "production": [
+          {
+            "category": "building",
+            "product": "GAPOWR",
+            "queued": 0
+          }
+        ],
+        "roster": {
+          "E1": 7,
+          "GACNST": 1,
+          "MTNK": 5
+        },
+        "spent": 330,
+        "structure_value": 3000,
+        "tick": 226
+      }
+    ],
+    "sample_ticks": 75
+  },
+  "functions": {
+    "checklist": [
+      {
+        "count": 1,
+        "first_tick": 1,
+        "function": "mcv:deploy",
+        "label": "展开基地车",
+        "last_tick": 1
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "mcv:redeploy",
+        "label": "基地车再部署",
+        "last_tick": null
+      },
+      {
+        "count": 1,
+        "first_tick": 28,
+        "function": "build:power",
+        "label": "电厂",
+        "last_tick": 28
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "build:refinery",
+        "label": "矿厂",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "build:barracks",
+        "label": "兵营",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "build:factory",
+        "label": "战车工厂",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "build:airfield",
+        "label": "机场",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "build:battlelab",
+        "label": "作战实验室",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "build:depot",
+        "label": "维修厂",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "build:radar",
+        "label": "雷达",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "build:defense",
+        "label": "防御建筑",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "produce:infantry",
+        "label": "步兵",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "produce:vehicle",
+        "label": "载具",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "produce:aircraft",
+        "label": "空军",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "unit:engineer",
+        "label": "工程师",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "unit:spy",
+        "label": "间谍",
+        "last_tick": null
+      },
+      {
+        "count": 17,
+        "first_tick": 1,
+        "function": "move",
+        "label": "移动",
+        "last_tick": 300
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "attack",
+        "label": "攻击",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "attack-move",
+        "label": "进攻",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "guard",
+        "label": "警戒",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "stop",
+        "label": "停止",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "rally",
+        "label": "集结点",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "capture",
+        "label": "占领/渗透",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "repair",
+        "label": "维修",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "sell",
+        "label": "卖建筑",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "cancel",
+        "label": "取消生产",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "superweapon",
+        "label": "超武",
+        "last_tick": null
+      },
+      {
+        "count": 0,
+        "first_tick": null,
+        "function": "defend",
+        "label": "防守（本方损失）",
+        "last_tick": null
+      }
+    ],
+    "missing": [
+      "mcv:redeploy",
+      "build:refinery",
+      "build:barracks",
+      "build:factory",
+      "build:airfield",
+      "build:battlelab",
+      "build:depot",
+      "build:radar",
+      "build:defense",
+      "produce:infantry",
+      "produce:vehicle",
+      "produce:aircraft",
+      "unit:engineer",
+      "unit:spy",
+      "attack",
+      "attack-move",
+      "guard",
+      "stop",
+      "rally",
+      "capture",
+      "repair",
+      "sell",
+      "cancel",
+      "superweapon",
+      "defend"
+    ]
+  },
+  "houses": [
+    {
+      "economy": {
+        "earned": 10000,
+        "final_credits": 9670,
+        "peak_credits": 10000,
+        "score": 0,
+        "spent": 330
+      },
+      "identity": {
+        "difficulty": "normal",
+        "human": true,
+        "name": "Player",
+        "passive": false,
+        "side_index": 0,
+        "start_credits": 10000,
+        "start_roster": {}
+      },
+      "losses": {
+        "at_full_strength": 0,
+        "by_mission": {},
+        "by_pair": [],
+        "detail_rows": 0,
+        "worn_down": 0
+      },
+      "military": {
+        "final_army_value": 4900,
+        "final_counts": {
+          "aircraft": 0,
+          "infantry": 7,
+          "structures": 1,
+          "units": 5
+        },
+        "peak_army_tick": 1,
+        "peak_army_value": 7900,
+        "structure_value": 3000
+      },
+      "result": {
+        "defeat_tick": null,
+        "defeated": false
+      },
+      "roster_history": {
+        "added": {
+          "AMCV": 1,
+          "E1": 7,
+          "GACNST": 1,
+          "MTNK": 5
+        },
+        "first_seen": {
+          "AMCV": 1,
+          "E1": 1,
+          "GACNST": 76,
+          "MTNK": 1
+        },
+        "removed": {
+          "AMCV": 1
+        }
+      }
+    },
+    {
+      "economy": {
+        "earned": 10000,
+        "final_credits": 9703,
+        "peak_credits": 10000,
+        "score": 0,
+        "spent": 297
+      },
+      "identity": {
+        "difficulty": "normal",
+        "human": false,
+        "name": "Computer1",
+        "passive": false,
+        "side_index": 1,
+        "start_credits": 10000,
+        "start_roster": {}
+      },
+      "losses": {
+        "at_full_strength": 0,
+        "by_mission": {},
+        "by_pair": [],
+        "detail_rows": 0,
+        "worn_down": 0
+      },
+      "military": {
+        "final_army_value": 4800,
+        "final_counts": {
+          "aircraft": 0,
+          "infantry": 12,
+          "structures": 1,
+          "units": 4
+        },
+        "peak_army_tick": 1,
+        "peak_army_value": 7800,
+        "structure_value": 3000
+      },
+      "result": {
+        "defeat_tick": null,
+        "defeated": false
+      },
+      "roster_history": {
+        "added": {},
+        "first_seen": {},
+        "removed": {}
+      }
+    },
+    {
+      "economy": {
+        "earned": 0,
+        "final_credits": 0,
+        "peak_credits": 0,
+        "score": 0,
+        "spent": 0
+      },
+      "identity": {
+        "difficulty": "normal",
+        "human": false,
+        "name": "Neutral",
+        "passive": true,
+        "side_index": 3,
+        "start_credits": 0,
+        "start_roster": {}
+      },
+      "losses": {
+        "at_full_strength": 0,
+        "by_mission": {},
+        "by_pair": [],
+        "detail_rows": 0,
+        "worn_down": 0
+      },
+      "military": {
+        "final_army_value": 140,
+        "final_counts": {
+          "aircraft": 0,
+          "infantry": 14,
+          "structures": 95,
+          "units": 0
+        },
+        "peak_army_tick": 1,
+        "peak_army_value": 140,
+        "structure_value": 0
+      },
+      "result": {
+        "defeat_tick": null,
+        "defeated": false
+      },
+      "roster_history": {
+        "added": {},
+        "first_seen": {},
+        "removed": {}
+      }
+    },
+    {
+      "economy": {
+        "earned": 0,
+        "final_credits": 0,
+        "peak_credits": 0,
+        "score": 0,
+        "spent": 0
+      },
+      "identity": {
+        "difficulty": "normal",
+        "human": false,
+        "name": "Special",
+        "passive": true,
+        "side_index": 4,
+        "start_credits": 0,
+        "start_roster": {}
+      },
+      "losses": {
+        "at_full_strength": 0,
+        "by_mission": {},
+        "by_pair": [],
+        "detail_rows": 0,
+        "worn_down": 0
+      },
+      "military": {
+        "final_army_value": 0,
+        "final_counts": {
+          "aircraft": 0,
+          "infantry": 0,
+          "structures": 0,
+          "units": 0
+        },
+        "peak_army_tick": 0,
+        "peak_army_value": 0,
+        "structure_value": 0
+      },
+      "result": {
+        "defeat_tick": null,
+        "defeated": false
+      },
+      "roster_history": {
+        "added": {},
+        "first_seen": {},
+        "removed": {}
+      }
+    }
+  ],
+  "playback": {
+    "complete": true,
+    "ok": true,
+    "stopped": null,
+    "verified": {
+      "final_state_hash": "0x9d0fb86b4ed14297",
+      "final_tick": 300,
+      "hashes_checked": 20,
+      "recorded_final_hash": "0x9d0fb86b4ed14297",
+      "ticks": 300
+    },
+    "walked_ticks": 300
+  },
+  "replay": {
+    "file_bytes": 23759,
+    "file_sha256": "4e6561c9dd7555e38f375a6f119d7cfd91a7dc5871f3fa185d8877b975a1f470",
+    "first_tick": 1,
+    "format_version": 6,
+    "last_tick": 300,
+    "map": {
+      "content_hash": "0xab4a8b7df0727203",
+      "resolved": "Death.mmx",
+      "sha256": "e8174e8ff5fae62b40da452efcb112d21762db5491de96eeac7f5202f7febd43"
+    },
+    "map_name": "Death.mmx",
+    "path": "target/autoplay-results/seed24301-smoke.json",
+    "recorded_seconds": 20.0,
+    "recorded_state_hashes": 20,
+    "recorded_ticks": 300,
+    "rules_hash": "0x49f5cefa25b2de36",
+    "rules_hash_match": true,
+    "rules_hash_this_build": "0x49f5cefa25b2de36",
+    "seed": 24301,
+    "tick_hz": 15,
+    "walked_ticks": 300
+  },
+  "setup": {
+    "game_mode": "SkirmishLaunchMode { class: Battle, id: 1, ui_name_key: \"\", tooltip_key: \"\", override_file: \"MPBattleMD.ini\", map_filter: \"\", random_maps_allowed: false, allies_allowed: true, must_ally: false }",
+    "local_player_index": 0,
+    "seed": 24301,
+    "session": {
+      "ai_player_count": 1,
+      "humans": [
+        {
+          "name": "Player",
+          "raw_slot_index": 0,
+          "role": {
+            "Player": {
+              "group": 0
+            }
+          },
+          "slot": {
+            "color_index": 0,
+            "color_random": false,
+            "country": 0,
+            "country_random": false,
+            "start_position": "Auto",
+            "team": "None"
+          }
+        }
+      ],
+      "local_player_index": 0,
+      "mode": {
+        "allies_allowed": true,
+        "class": "Battle",
+        "id": 1,
+        "map_filter": "",
+        "must_ally": false,
+        "override_file": "MPBattleMD.ini",
+        "random_maps_allowed": false,
+        "tooltip_key": "",
+        "ui_name_key": ""
+      },
+      "opponents": [
+        {
+          "color_index": 1,
+          "color_random": false,
+          "country": 8,
+          "country_random": false,
+          "difficulty": "Normal",
+          "raw_slot_index": 1,
+          "start_position": "Auto",
+          "team": "None"
+        }
+      ],
+      "options": {
+        "ally_change_allowed": true,
+        "bases": true,
+        "bridges_destroyable": true,
+        "build_off_ally": true,
+        "crates": true,
+        "default_ai_difficulty": 0,
+        "fog_of_war": false,
+        "game_speed": 1,
+        "harvester_truce": false,
+        "mcv_redeploy": true,
+        "multi_engineer": false,
+        "short_game": true,
+        "shroud": true,
+        "starting_credits": 10000,
+        "super_weapons": true,
+        "tech_level": 10,
+        "tiberium_grows": true,
+        "unit_count": 10
+      },
+      "pre_fill_house_roster": {
+        "ai_slots": [
+          {
+            "slot_index": 0,
+            "valid": false
+          },
+          {
+            "slot_index": 1,
+            "valid": true
+          },
+          {
+            "slot_index": 2,
+            "valid": false
+          },
+          {
+            "slot_index": 3,
+            "valid": false
+          },
+          {
+            "slot_index": 4,
+            "valid": false
+          },
+          {
+            "slot_index": 5,
+            "valid": false
+          },
+          {
+            "slot_index": 6,
+            "valid": false
+          },
+          {
+            "slot_index": 7,
+            "valid": false
+          }
+        ],
+        "fixed_tail": [
+          "Neutral",
+          "Special"
+        ],
+        "human_nodes": [
+          {
+            "observer": false,
+            "priority": 0,
+            "source_order": 0
+          }
+        ]
+      },
+      "selected_map_file": "Death.mmx"
+    }
+  },
+  "summary": {
+    "defeated": [],
+    "duration_seconds": 20.0,
+    "focus_house": "Player",
+    "houses": [
+      "Player",
+      "Computer1",
+      "Neutral",
+      "Special"
+    ],
+    "humans": 1,
+    "order_totals": {
+      "Player:move": 17
+    },
+    "sample_ticks": 75,
+    "tick_hz": 15
+  },
+  "timeline": {
+    "houses": [
+      {
+        "house": "Player",
+        "rows": [
+          {
+            "aircraft": 0,
+            "army_value": 7900,
+            "base": [
+              174,
+              96
+            ],
+            "credits": 10000,
+            "infantry": 7,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 0,
+            "tick": 1,
+            "units": 6
+          },
+          {
+            "aircraft": 0,
+            "army_value": 4900,
+            "base": null,
+            "credits": 9925,
+            "infantry": 7,
+            "power": 0,
+            "spent": 75,
+            "structure_value": 3000,
+            "structures": 1,
+            "tick": 76,
+            "units": 5
+          },
+          {
+            "aircraft": 0,
+            "army_value": 4900,
+            "base": null,
+            "credits": 9805,
+            "infantry": 7,
+            "power": 0,
+            "spent": 195,
+            "structure_value": 3000,
+            "structures": 1,
+            "tick": 151,
+            "units": 5
+          },
+          {
+            "aircraft": 0,
+            "army_value": 4900,
+            "base": null,
+            "credits": 9670,
+            "infantry": 7,
+            "power": 0,
+            "spent": 330,
+            "structure_value": 3000,
+            "structures": 1,
+            "tick": 226,
+            "units": 5
+          }
+        ]
+      },
+      {
+        "house": "Computer1",
+        "rows": [
+          {
+            "aircraft": 0,
+            "army_value": 7800,
+            "base": [
+              75,
+              160
+            ],
+            "credits": 10000,
+            "infantry": 12,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 0,
+            "tick": 1,
+            "units": 5
+          },
+          {
+            "aircraft": 0,
+            "army_value": 4800,
+            "base": [
+              74,
+              159
+            ],
+            "credits": 9978,
+            "infantry": 12,
+            "power": 0,
+            "spent": 22,
+            "structure_value": 3000,
+            "structures": 1,
+            "tick": 76,
+            "units": 4
+          },
+          {
+            "aircraft": 0,
+            "army_value": 4800,
+            "base": [
+              74,
+              159
+            ],
+            "credits": 9835,
+            "infantry": 12,
+            "power": 0,
+            "spent": 165,
+            "structure_value": 3000,
+            "structures": 1,
+            "tick": 151,
+            "units": 4
+          },
+          {
+            "aircraft": 0,
+            "army_value": 4800,
+            "base": [
+              74,
+              159
+            ],
+            "credits": 9703,
+            "infantry": 12,
+            "power": 0,
+            "spent": 297,
+            "structure_value": 3000,
+            "structures": 1,
+            "tick": 226,
+            "units": 4
+          }
+        ]
+      },
+      {
+        "house": "Neutral",
+        "rows": [
+          {
+            "aircraft": 0,
+            "army_value": 140,
+            "base": null,
+            "credits": 0,
+            "infantry": 14,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 95,
+            "tick": 1,
+            "units": 0
+          },
+          {
+            "aircraft": 0,
+            "army_value": 140,
+            "base": null,
+            "credits": 0,
+            "infantry": 14,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 95,
+            "tick": 76,
+            "units": 0
+          },
+          {
+            "aircraft": 0,
+            "army_value": 140,
+            "base": null,
+            "credits": 0,
+            "infantry": 14,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 95,
+            "tick": 151,
+            "units": 0
+          },
+          {
+            "aircraft": 0,
+            "army_value": 140,
+            "base": null,
+            "credits": 0,
+            "infantry": 14,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 95,
+            "tick": 226,
+            "units": 0
+          }
+        ]
+      },
+      {
+        "house": "Special",
+        "rows": [
+          {
+            "aircraft": 0,
+            "army_value": 0,
+            "base": null,
+            "credits": 0,
+            "infantry": 0,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 0,
+            "tick": 1,
+            "units": 0
+          },
+          {
+            "aircraft": 0,
+            "army_value": 0,
+            "base": null,
+            "credits": 0,
+            "infantry": 0,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 0,
+            "tick": 76,
+            "units": 0
+          },
+          {
+            "aircraft": 0,
+            "army_value": 0,
+            "base": null,
+            "credits": 0,
+            "infantry": 0,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 0,
+            "tick": 151,
+            "units": 0
+          },
+          {
+            "aircraft": 0,
+            "army_value": 0,
+            "base": null,
+            "credits": 0,
+            "infantry": 0,
+            "power": 0,
+            "spent": 0,
+            "structure_value": 0,
+            "structures": 0,
+            "tick": 226,
+            "units": 0
+          }
+        ]
+      }
+    ],
+    "sample_ticks": 75
+  },
+  "tool": {
+    "name": "autoplay-replay",
+    "schema": "vera20k.replay-report.v1",
+    "version": 1
+  }
+}

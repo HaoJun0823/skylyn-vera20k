@@ -1,0 +1,1635 @@
+{
+  "source_repo": "https://github.com/HaoJun0823/vera20k-autoplay.git",
+  "source_head": "feature/autoplay-v4",
+  "total_branches_scanned": 130,
+  "note": "autoplay 相关文档全历史归档；in_head=false 表示当前分支已无此文档（从最后含该文件的提交导出）",
+  "count": 114,
+  "files": [
+    {
+      "path": "autoplay/DESIGN.md",
+      "source_commit": "dbb59ce90c43",
+      "last_touch_commit": "dbb59ce90c43",
+      "date": "2026-11-12",
+      "subject": "autoplay: give the house a basic production and ability loop (T05)",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 22523
+    },
+    {
+      "path": "autoplay/docs/1v7-regression.md",
+      "source_commit": "59cccfd98252",
+      "last_touch_commit": "59cccfd98252",
+      "date": "2026-11-04",
+      "subject": "docs: what the 1v7 regression is not, and where it points",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2423
+    },
+    {
+      "path": "autoplay/docs/README.md",
+      "source_commit": "204cb9d14d53",
+      "last_touch_commit": "204cb9d14d53",
+      "date": "2026-12-09",
+      "subject": "docs: translate AutoPlay docs to English; relocate test plan; drop stale benchmark data and .orig backups",
+      "in_worktree": true,
+      "in_head": true,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/ra2-turret-rotation-autoplay",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "feature/autoplay-v4",
+        "main",
+        "origin/backup/v77-recon-2026-11-27",
+        "origin/feature/autoplay-v4",
+        "wip/ra2-autoplay-merge"
+      ],
+      "bytes": 2060
+    },
+    {
+      "path": "autoplay/docs/acceptance-v48.md",
+      "source_commit": "916b82ac5439",
+      "last_touch_commit": "5c5ac8d72801",
+      "date": "2026-12-03",
+      "subject": "autoplay: integrate AP019-AP020 R5b reliability and stability candidate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 7293
+    },
+    {
+      "path": "autoplay/docs/acceptance.md",
+      "source_commit": "ca12b794cd06",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "feature/autoplay-v5",
+        "main",
+        "origin/backup/v77-recon-2026-11-27",
+        "origin/feature/autoplay-v5",
+        "wip/ra2-autoplay-merge"
+      ],
+      "bytes": 10408
+    },
+    {
+      "path": "autoplay/docs/ap010-validation.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 11014
+    },
+    {
+      "path": "autoplay/docs/architecture.md",
+      "source_commit": "6775cf762549",
+      "last_touch_commit": "6775cf762549",
+      "date": "2026-12-15",
+      "subject": "Restore autoplay frame drive and apply reviewed repair overlay",
+      "in_worktree": true,
+      "in_head": true,
+      "branches_holding": [
+        "backup/ra2-turret-rotation-autoplay",
+        "feature/autoplay-v4",
+        "origin/feature/autoplay-v4"
+      ],
+      "bytes": 9182
+    },
+    {
+      "path": "autoplay/docs/arena-baseline.md",
+      "source_commit": "06dc47334d3e",
+      "last_touch_commit": "06dc47334d3e",
+      "date": "2026-11-05",
+      "subject": "docs: round nine, the army reaches the enemy gate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 3860
+    },
+    {
+      "path": "autoplay/docs/army-size.md",
+      "source_commit": "b415a6490a33",
+      "last_touch_commit": "b415a6490a33",
+      "date": "2026-11-04",
+      "subject": "docs: the second war factory is measured and it is worse, not better",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2092
+    },
+    {
+      "path": "autoplay/docs/autonomous-plan.md",
+      "source_commit": "f409432e3efe",
+      "last_touch_commit": "f409432e3efe",
+      "date": "2026-11-06",
+      "subject": "docs: round twenty-nine, phase A failed and showed the real prerequisite",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 9970
+    },
+    {
+      "path": "autoplay/docs/autoplay-configuration.md",
+      "source_commit": "204cb9d14d53",
+      "last_touch_commit": "204cb9d14d53",
+      "date": "2026-12-09",
+      "subject": "docs: translate AutoPlay docs to English; relocate test plan; drop stale benchmark data and .orig backups",
+      "in_worktree": true,
+      "in_head": true,
+      "branches_holding": [
+        "backup/ra2-turret-rotation-autoplay",
+        "feature/autoplay-v4",
+        "origin/feature/autoplay-v4"
+      ],
+      "bytes": 9552
+    },
+    {
+      "path": "autoplay/docs/autoplay-maintenance.md",
+      "source_commit": "204cb9d14d53",
+      "last_touch_commit": "204cb9d14d53",
+      "date": "2026-12-09",
+      "subject": "docs: translate AutoPlay docs to English; relocate test plan; drop stale benchmark data and .orig backups",
+      "in_worktree": true,
+      "in_head": true,
+      "branches_holding": [
+        "backup/ra2-turret-rotation-autoplay",
+        "feature/autoplay-v4",
+        "origin/feature/autoplay-v4"
+      ],
+      "bytes": 1819
+    },
+    {
+      "path": "autoplay/docs/benchmark-v42.1.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 4180
+    },
+    {
+      "path": "autoplay/docs/campaign-baseline.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 3328
+    },
+    {
+      "path": "autoplay/docs/combat-cohesion-v54.md",
+      "source_commit": "916b82ac5439",
+      "last_touch_commit": "5c5ac8d72801",
+      "date": "2026-12-03",
+      "subject": "autoplay: integrate AP019-AP020 R5b reliability and stability candidate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 5053
+    },
+    {
+      "path": "autoplay/docs/coverage.md",
+      "source_commit": "204cb9d14d53",
+      "last_touch_commit": "204cb9d14d53",
+      "date": "2026-12-09",
+      "subject": "docs: translate AutoPlay docs to English; relocate test plan; drop stale benchmark data and .orig backups",
+      "in_worktree": true,
+      "in_head": true,
+      "branches_holding": [
+        "backup/ra2-turret-rotation-autoplay",
+        "feature/autoplay-v4",
+        "origin/feature/autoplay-v4"
+      ],
+      "bytes": 4714
+    },
+    {
+      "path": "autoplay/docs/death-is-slow.md",
+      "source_commit": "7029c171c656",
+      "last_touch_commit": "7029c171c656",
+      "date": "2026-11-04",
+      "subject": "docs: Outbox::blocked is a definition with no writer, not a signal",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 3458
+    },
+    {
+      "path": "autoplay/docs/design.md",
+      "source_commit": "6d063e8f777c",
+      "last_touch_commit": "6d063e8f777c",
+      "date": "2026-11-02",
+      "subject": "autoplay: the effect spec, and the policy crate's registry",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 9960
+    },
+    {
+      "path": "autoplay/docs/excluded.md",
+      "source_commit": "3ec9b4999056",
+      "last_touch_commit": "3ec9b4999056",
+      "date": "2026-11-04",
+      "subject": "docs: the six 1v7 attempts this session, and the balance they all broke",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 1933
+    },
+    {
+      "path": "autoplay/docs/features.md",
+      "source_commit": "1825ef2cd3c7",
+      "last_touch_commit": "1825ef2cd3c7",
+      "date": "2026-11-04",
+      "subject": "docs: batch 3 is complete, and the project has won a match",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 13071
+    },
+    {
+      "path": "autoplay/docs/handoff.md",
+      "source_commit": "cd9c1613a221",
+      "last_touch_commit": "cd9c1613a221",
+      "date": "2026-11-11",
+      "subject": "vera20k: give the four AutoPlay switches default keys (T06)",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v3",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 29848
+    },
+    {
+      "path": "autoplay/docs/handover.md",
+      "source_commit": "6775cf762549",
+      "last_touch_commit": "6775cf762549",
+      "date": "2026-12-15",
+      "subject": "Restore autoplay frame drive and apply reviewed repair overlay",
+      "in_worktree": true,
+      "in_head": true,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/ra2-turret-rotation-autoplay",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "feature/autoplay-v4",
+        "feature/autoplay-v5",
+        "main",
+        "origin/backup/v77-recon-2026-11-27",
+        "origin/feature/autoplay-v4",
+        "origin/feature/autoplay-v5",
+        "wip/ra2-autoplay-merge"
+      ],
+      "bytes": 6029
+    },
+    {
+      "path": "autoplay/docs/history/1v7-regression.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2423
+    },
+    {
+      "path": "autoplay/docs/history/arena-baseline.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 3860
+    },
+    {
+      "path": "autoplay/docs/history/army-size.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2092
+    },
+    {
+      "path": "autoplay/docs/history/autonomous-plan.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 9970
+    },
+    {
+      "path": "autoplay/docs/history/death-is-slow.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 3458
+    },
+    {
+      "path": "autoplay/docs/history/design.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 9960
+    },
+    {
+      "path": "autoplay/docs/history/excluded.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 1933
+    },
+    {
+      "path": "autoplay/docs/history/features.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 13071
+    },
+    {
+      "path": "autoplay/docs/history/handoff-v2.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 4085
+    },
+    {
+      "path": "autoplay/docs/history/losses.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 1917
+    },
+    {
+      "path": "autoplay/docs/history/match-length.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2222
+    },
+    {
+      "path": "autoplay/docs/history/no-sortie.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 3045
+    },
+    {
+      "path": "autoplay/docs/history/plan-v2.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 15541
+    },
+    {
+      "path": "autoplay/docs/history/playing-v2.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 3673
+    },
+    {
+      "path": "autoplay/docs/history/playtest-plan.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 10839
+    },
+    {
+      "path": "autoplay/docs/history/queue.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 13020
+    },
+    {
+      "path": "autoplay/docs/history/rebuild-plan.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 8693
+    },
+    {
+      "path": "autoplay/docs/history/requirements-and-plan.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 8165
+    },
+    {
+      "path": "autoplay/docs/history/round-eighteen.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2514
+    },
+    {
+      "path": "autoplay/docs/history/round-eleven.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2220
+    },
+    {
+      "path": "autoplay/docs/history/round-fifteen.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2654
+    },
+    {
+      "path": "autoplay/docs/history/round-fourteen.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2565
+    },
+    {
+      "path": "autoplay/docs/history/round-nineteen.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2393
+    },
+    {
+      "path": "autoplay/docs/history/round-seventeen.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2891
+    },
+    {
+      "path": "autoplay/docs/history/round-sixteen.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2049
+    },
+    {
+      "path": "autoplay/docs/history/round-ten.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 1994
+    },
+    {
+      "path": "autoplay/docs/history/round-thirteen.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 1709
+    },
+    {
+      "path": "autoplay/docs/history/round-thirty-three.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 4663
+    },
+    {
+      "path": "autoplay/docs/history/round-twelve.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2278
+    },
+    {
+      "path": "autoplay/docs/history/round-twenty-nine.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2975
+    },
+    {
+      "path": "autoplay/docs/history/round-twenty-six.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 1593
+    },
+    {
+      "path": "autoplay/docs/history/round-twenty-two.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2490
+    },
+    {
+      "path": "autoplay/docs/history/round-twenty.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 3288
+    },
+    {
+      "path": "autoplay/docs/history/session-close.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 3508
+    },
+    {
+      "path": "autoplay/docs/history/status-v2.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 67986
+    },
+    {
+      "path": "autoplay/docs/history/two-maps.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 3086
+    },
+    {
+      "path": "autoplay/docs/history/why-only-one-lane-wins.md",
+      "source_commit": "dc544324623f",
+      "last_touch_commit": "6992a86bbe50",
+      "date": "2026-11-23",
+      "subject": "autoplay: keep the working notes out of git",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 2679
+    },
+    {
+      "path": "autoplay/docs/known-issues.md",
+      "source_commit": "3695f368beeb",
+      "last_touch_commit": "5c5ac8d72801",
+      "date": "2026-12-03",
+      "subject": "autoplay: integrate AP019-AP020 R5b reliability and stability candidate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27",
+        "wip/ra2-autoplay-merge"
+      ],
+      "bytes": 8270
+    },
+    {
+      "path": "autoplay/docs/losses.md",
+      "source_commit": "ec3daba756a4",
+      "last_touch_commit": "ec3daba756a4",
+      "date": "2026-11-04",
+      "subject": "docs: the first loss reading, and the two fixes that do not work",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 1917
+    },
+    {
+      "path": "autoplay/docs/match-length.md",
+      "source_commit": "30218977a48b",
+      "last_touch_commit": "30218977a48b",
+      "date": "2026-11-04",
+      "subject": "docs: match length is part of the measurement, and 24000 was wrong for 1v3",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2222
+    },
+    {
+      "path": "autoplay/docs/matrix.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 1143
+    },
+    {
+      "path": "autoplay/docs/no-sortie.md",
+      "source_commit": "71f7389f7151",
+      "last_touch_commit": "71f7389f7151",
+      "date": "2026-11-04",
+      "subject": "docs: correct the no-sortie finding, and record the reading's own defect",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 3045
+    },
+    {
+      "path": "autoplay/docs/optimization-v49.md",
+      "source_commit": "916b82ac5439",
+      "last_touch_commit": "5c5ac8d72801",
+      "date": "2026-12-03",
+      "subject": "autoplay: integrate AP019-AP020 R5b reliability and stability candidate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 8325
+    },
+    {
+      "path": "autoplay/docs/optimization-v51.md",
+      "source_commit": "916b82ac5439",
+      "last_touch_commit": "5c5ac8d72801",
+      "date": "2026-12-03",
+      "subject": "autoplay: integrate AP019-AP020 R5b reliability and stability candidate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 6891
+    },
+    {
+      "path": "autoplay/docs/optimization-v52.md",
+      "source_commit": "916b82ac5439",
+      "last_touch_commit": "5c5ac8d72801",
+      "date": "2026-12-03",
+      "subject": "autoplay: integrate AP019-AP020 R5b reliability and stability candidate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 4757
+    },
+    {
+      "path": "autoplay/docs/phase0-audit.md",
+      "source_commit": "f3d48afb6966",
+      "last_touch_commit": "f3d48afb6966",
+      "date": "2026-11-06",
+      "subject": "docs: phase 0 audit, and the retail AI chain is already alive in v3",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 13412
+    },
+    {
+      "path": "autoplay/docs/plan.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "feature/autoplay-v5",
+        "main",
+        "origin/backup/v77-recon-2026-11-27",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v3",
+        "origin/feature/autoplay-v5",
+        "wip/ra2-autoplay-merge"
+      ],
+      "bytes": 20889
+    },
+    {
+      "path": "autoplay/docs/playing-v2.md",
+      "source_commit": "535e337ad33b",
+      "last_touch_commit": "535e337ad33b",
+      "date": "2026-11-03",
+      "subject": "docs: a playtest plan with judgements, and the player page caught up",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 3673
+    },
+    {
+      "path": "autoplay/docs/playtest-plan.md",
+      "source_commit": "2da5d7e7cc7a",
+      "last_touch_commit": "2da5d7e7cc7a",
+      "date": "2026-11-04",
+      "subject": "docs: the delivery build, with the ability boundary measured on six seeds",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 10839
+    },
+    {
+      "path": "autoplay/docs/queue.md",
+      "source_commit": "9a6f6d4823f5",
+      "last_touch_commit": "9a6f6d4823f5",
+      "date": "2026-11-03",
+      "subject": "queue: the 1v7 easy lane, reached and measured honestly",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 13020
+    },
+    {
+      "path": "autoplay/docs/rebuild-plan.md",
+      "source_commit": "53df768b91b9",
+      "last_touch_commit": "53df768b91b9",
+      "date": "2026-11-04",
+      "subject": "docs: the rebuild plan, grounded in four reference AIs and nine measured failures",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 8693
+    },
+    {
+      "path": "autoplay/docs/reference-1v29-win.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "feature/autoplay-v5",
+        "main",
+        "origin/backup/v77-recon-2026-11-27",
+        "origin/feature/autoplay-v5",
+        "wip/ra2-autoplay-merge"
+      ],
+      "bytes": 11699
+    },
+    {
+      "path": "autoplay/docs/regression-recovery-v53.md",
+      "source_commit": "916b82ac5439",
+      "last_touch_commit": "5c5ac8d72801",
+      "date": "2026-12-03",
+      "subject": "autoplay: integrate AP019-AP020 R5b reliability and stability candidate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 5265
+    },
+    {
+      "path": "autoplay/docs/requirements-and-plan.md",
+      "source_commit": "7addecdf678e",
+      "last_touch_commit": "7addecdf678e",
+      "date": "2026-11-04",
+      "subject": "docs: the requirement roundup and improvement plan",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 8165
+    },
+    {
+      "path": "autoplay/docs/research/README.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 1854
+    },
+    {
+      "path": "autoplay/docs/research/development-history.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 20489
+    },
+    {
+      "path": "autoplay/docs/research/experiments.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 5064
+    },
+    {
+      "path": "autoplay/docs/research/proposal.md",
+      "source_commit": "5c5ac8d72801",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [],
+      "bytes": 24062
+    },
+    {
+      "path": "autoplay/docs/round-eighteen.md",
+      "source_commit": "5a9936e7ca3d",
+      "last_touch_commit": "5a9936e7ca3d",
+      "date": "2026-11-05",
+      "subject": "docs: round eighteen, the scout's own search pays off and an older regression surfaces",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2514
+    },
+    {
+      "path": "autoplay/docs/round-eleven.md",
+      "source_commit": "dcf2da2c24a4",
+      "last_touch_commit": "dcf2da2c24a4",
+      "date": "2026-11-05",
+      "subject": "docs: round eleven, far-target-first is disproved at the real match length",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2220
+    },
+    {
+      "path": "autoplay/docs/round-fifteen.md",
+      "source_commit": "b9e89390f45b",
+      "last_touch_commit": "b9e89390f45b",
+      "date": "2026-11-05",
+      "subject": "docs: round fifteen, home drift is real and fixing it loses five seeds of six",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2654
+    },
+    {
+      "path": "autoplay/docs/round-fourteen.md",
+      "source_commit": "5c8794b41c28",
+      "last_touch_commit": "5c8794b41c28",
+      "date": "2026-11-05",
+      "subject": "docs: round fourteen, the composition mechanism and why fixing it changed nothing",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2565
+    },
+    {
+      "path": "autoplay/docs/round-nineteen.md",
+      "source_commit": "39d45c2716a7",
+      "last_touch_commit": "39d45c2716a7",
+      "date": "2026-11-05",
+      "subject": "docs: round nineteen, Barrel's regression is commit 012926859",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2393
+    },
+    {
+      "path": "autoplay/docs/round-seventeen.md",
+      "source_commit": "8a15544c9b08",
+      "last_touch_commit": "8a15544c9b08",
+      "date": "2026-11-05",
+      "subject": "docs: round seventeen, one real defect fixed and one trap recorded",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2891
+    },
+    {
+      "path": "autoplay/docs/round-sixteen.md",
+      "source_commit": "44564127c79c",
+      "last_touch_commit": "44564127c79c",
+      "date": "2026-11-05",
+      "subject": "docs: round sixteen, six probes pass and the scale is what is left",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2049
+    },
+    {
+      "path": "autoplay/docs/round-ten.md",
+      "source_commit": "bae6e3e7cc9f",
+      "last_touch_commit": "bae6e3e7cc9f",
+      "date": "2026-11-05",
+      "subject": "docs: round ten, the army arrives and then spreads its fire",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 1994
+    },
+    {
+      "path": "autoplay/docs/round-thirteen.md",
+      "source_commit": "cc651cedfa28",
+      "last_touch_commit": "cc651cedfa28",
+      "date": "2026-11-05",
+      "subject": "docs: round thirteen, five probes and what is left",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 1709
+    },
+    {
+      "path": "autoplay/docs/round-thirty-three.md",
+      "source_commit": "62625d0a31bd",
+      "last_touch_commit": "62625d0a31bd",
+      "date": "2026-11-06",
+      "subject": "docs: round thirty-three, three attempts failed and the weights are not the bottleneck",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 4663
+    },
+    {
+      "path": "autoplay/docs/round-twelve.md",
+      "source_commit": "2f8adecbf63a",
+      "last_touch_commit": "2f8adecbf63a",
+      "date": "2026-11-05",
+      "subject": "docs: round twelve, three attempts and what each proved",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2278
+    },
+    {
+      "path": "autoplay/docs/round-twenty-nine.md",
+      "source_commit": "f409432e3efe",
+      "last_touch_commit": "f409432e3efe",
+      "date": "2026-11-06",
+      "subject": "docs: round twenty-nine, phase A failed and showed the real prerequisite",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2975
+    },
+    {
+      "path": "autoplay/docs/round-twenty-six.md",
+      "source_commit": "02ce530eba7f",
+      "last_touch_commit": "02ce530eba7f",
+      "date": "2026-11-05",
+      "subject": "docs: round twenty-six, the enemy holds one SMCV and the scout cannot see it",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 1593
+    },
+    {
+      "path": "autoplay/docs/round-twenty-two.md",
+      "source_commit": "0fd8014fab9c",
+      "last_touch_commit": "0fd8014fab9c",
+      "date": "2026-11-05",
+      "subject": "docs: round twenty-two, the building exception is disproved and the win condition has a counter bug",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2490
+    },
+    {
+      "path": "autoplay/docs/round-twenty.md",
+      "source_commit": "07c0c7c5faaf",
+      "last_touch_commit": "07c0c7c5faaf",
+      "date": "2026-11-05",
+      "subject": "docs: round twenty, far_target is the culprit and both map-size accessors are useless",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 3288
+    },
+    {
+      "path": "autoplay/docs/session-close.md",
+      "source_commit": "cbf8d3b2c7c5",
+      "last_touch_commit": "cbf8d3b2c7c5",
+      "date": "2026-11-06",
+      "subject": "docs: session close, the state, the numbers and the one open decision",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 3508
+    },
+    {
+      "path": "autoplay/docs/spec.md",
+      "source_commit": "204cb9d14d53",
+      "last_touch_commit": "204cb9d14d53",
+      "date": "2026-12-09",
+      "subject": "docs: translate AutoPlay docs to English; relocate test plan; drop stale benchmark data and .orig backups",
+      "in_worktree": true,
+      "in_head": true,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/ra2-turret-rotation-autoplay",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "feature/autoplay-v4",
+        "feature/autoplay-v5",
+        "main",
+        "origin/backup/v77-recon-2026-11-27",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v4",
+        "origin/feature/autoplay-v5",
+        "wip/ra2-autoplay-merge"
+      ],
+      "bytes": 20728
+    },
+    {
+      "path": "autoplay/docs/split-orders.md",
+      "source_commit": "e13094d076f2",
+      "last_touch_commit": "5c5ac8d72801",
+      "date": "2026-12-03",
+      "subject": "autoplay: integrate AP019-AP020 R5b reliability and stability candidate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27",
+        "wip/ra2-autoplay-merge"
+      ],
+      "bytes": 12196
+    },
+    {
+      "path": "autoplay/docs/status.md",
+      "source_commit": "ca12b794cd06",
+      "last_touch_commit": "07e6c7d5f336",
+      "date": "2026-12-08",
+      "subject": "docs: reduce autoplay docs to feature/architecture/usage; drop benchmark & quality archives",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "feature/autoplay-v5",
+        "main",
+        "origin/backup/v77-recon-2026-11-27",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5",
+        "wip/ra2-autoplay-merge"
+      ],
+      "bytes": 13761
+    },
+    {
+      "path": "autoplay/docs/tactical-efficiency-v55.md",
+      "source_commit": "916b82ac5439",
+      "last_touch_commit": "5c5ac8d72801",
+      "date": "2026-12-03",
+      "subject": "autoplay: integrate AP019-AP020 R5b reliability and stability candidate",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "backup/arch-r1-before-v93-r3-merge",
+        "backup/v77-recon-2026-11-27",
+        "backup/v95-r5-before-v96-r6",
+        "backup/v96-before-v90-restore",
+        "backup/v96-r6-before-arch-r1",
+        "main",
+        "origin/backup/v77-recon-2026-11-27"
+      ],
+      "bytes": 3135
+    },
+    {
+      "path": "autoplay/docs/team-controller-interface.md",
+      "source_commit": "09b01173f987",
+      "last_touch_commit": "09b01173f987",
+      "date": "2026-11-06",
+      "subject": "docs: the team script interface, read-only today and building needs engine work",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 6073
+    },
+    {
+      "path": "autoplay/docs/two-maps.md",
+      "source_commit": "c13d9b96e740",
+      "last_touch_commit": "c13d9b96e740",
+      "date": "2026-11-04",
+      "subject": "docs: Death at 48000 ticks is one of six, so time is not the missing thing",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 3086
+    },
+    {
+      "path": "autoplay/docs/v2-assessment.md",
+      "source_commit": "6acd6ed0c78b",
+      "last_touch_commit": "6acd6ed0c78b",
+      "date": "2026-11-09",
+      "subject": "autoplay: judge v2 by its measurements, and start the task board",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 4580
+    },
+    {
+      "path": "autoplay/docs/v5-plan.md",
+      "source_commit": "aeb07083d645",
+      "last_touch_commit": "aeb07083d645",
+      "date": "2026-11-18",
+      "subject": "docs: hand over v4 and plan the v5 boundary",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 6279
+    },
+    {
+      "path": "autoplay/docs/why-only-one-lane-wins.md",
+      "source_commit": "6086fae5ae6b",
+      "last_touch_commit": "6086fae5ae6b",
+      "date": "2026-11-04",
+      "subject": "autoplay: a unit with a target in sight does not walk home",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "feature/autoplay-v5",
+        "origin/feature/autoplay-v2",
+        "origin/feature/autoplay-v5"
+      ],
+      "bytes": 2679
+    },
+    {
+      "path": "autoplay/tasks/INDEX.md",
+      "source_commit": "dbb59ce90c43",
+      "last_touch_commit": "dbb59ce90c43",
+      "date": "2026-11-12",
+      "subject": "autoplay: give the house a basic production and ability loop (T05)",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 8436
+    },
+    {
+      "path": "autoplay/tasks/T00-rules-derived-facts.md",
+      "source_commit": "75697c95924c",
+      "last_touch_commit": "75697c95924c",
+      "date": "2026-11-11",
+      "subject": "autoplay: carry rule-derived facts in the Snapshot (T00)",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 7172
+    },
+    {
+      "path": "autoplay/tasks/T01-tracked-orders.md",
+      "source_commit": "18f3de88eaf0",
+      "last_touch_commit": "18f3de88eaf0",
+      "date": "2026-11-11",
+      "subject": "autoplay: stop re-sending unchanged orders (T01)",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 6324
+    },
+    {
+      "path": "autoplay/tasks/T02-superseded.md",
+      "source_commit": "387a221a8c14",
+      "last_touch_commit": "387a221a8c14",
+      "date": "2026-11-11",
+      "subject": "docs: block T02 on a missing command-provenance signal",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 5327
+    },
+    {
+      "path": "autoplay/tasks/T03-threat-and-retreat.md",
+      "source_commit": "5a4372b18869",
+      "last_touch_commit": "5a4372b18869",
+      "date": "2026-11-11",
+      "subject": "autoplay: break off when the odds are against a unit (T03)",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 7104
+    },
+    {
+      "path": "autoplay/tasks/T04-target-allocation.md",
+      "source_commit": "d1098836e634",
+      "last_touch_commit": "d1098836e634",
+      "date": "2026-11-11",
+      "subject": "autoplay: spread attacks across visible targets (T04 first slice)",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 7224
+    },
+    {
+      "path": "autoplay/tasks/T05-production-planning.md",
+      "source_commit": "dbb59ce90c43",
+      "last_touch_commit": "dbb59ce90c43",
+      "date": "2026-11-12",
+      "subject": "autoplay: give the house a basic production and ability loop (T05)",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 8338
+    },
+    {
+      "path": "autoplay/tasks/T06-hotkey-defaults.md",
+      "source_commit": "dbb59ce90c43",
+      "last_touch_commit": "dbb59ce90c43",
+      "date": "2026-11-12",
+      "subject": "autoplay: give the house a basic production and ability loop (T05)",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 5634
+    },
+    {
+      "path": "autoplay/tasks/T07-capture-first-slice.md",
+      "source_commit": "087835485576",
+      "last_touch_commit": "087835485576",
+      "date": "2026-11-11",
+      "subject": "autoplay: put the design and the task board in the repo",
+      "in_worktree": false,
+      "in_head": false,
+      "branches_holding": [
+        "origin/feature/autoplay-v3"
+      ],
+      "bytes": 4495
+    }
+  ]
+}

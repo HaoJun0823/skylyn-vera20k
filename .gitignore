@@ -1,0 +1,5 @@
+/target/
+/adapters/*/target/
+__pycache__/
+*.pyc
+/dist/

@@ -1,0 +1,96 @@
+{
+  "binary_sha256": "c93066b7052a4a6324eeb409ce962ffda471f37bbb778ed017de8f6a627b3aee",
+  "checks": {
+    "complete_valid_suite": true,
+    "early_losses": false,
+    "losses": false,
+    "throughput": true,
+    "wallclock": false,
+    "wins": false
+  },
+  "diagnostics": {
+    "assault_commits": {
+      "observed_cases": 120,
+      "per_10000_ticks": 0.0013,
+      "total": 1
+    },
+    "assault_loss_aborts": {
+      "observed_cases": 120,
+      "per_10000_ticks": 0.0013,
+      "total": 1
+    },
+    "assault_removed_value": {
+      "observed_cases": 120,
+      "per_10000_ticks": 0.0,
+      "total": 0
+    },
+    "assault_target_damage": {
+      "observed_cases": 120,
+      "per_10000_ticks": 0.0,
+      "total": 0
+    },
+    "budget_low_cash_samples": {
+      "observed_cases": 120,
+      "per_10000_ticks": 3.6191,
+      "total": 2841
+    },
+    "front_deferred_events": {
+      "observed_cases": 120,
+      "per_10000_ticks": 0.107,
+      "total": 84
+    },
+    "front_guard_veto_reports": {
+      "observed_cases": 120,
+      "per_10000_ticks": 40.1794,
+      "total": 31541
+    },
+    "local_counter_requests": {
+      "observed_cases": 120,
+      "per_10000_ticks": 0.2115,
+      "total": 166
+    },
+    "rest_proposal_samples": {
+      "observed_cases": 120,
+      "per_10000_ticks": 0.0,
+      "total": 0
+    },
+    "safety_veto_reports": {
+      "observed_cases": 120,
+      "per_10000_ticks": 68.3526,
+      "total": 53657
+    },
+    "siege_post_requests": {
+      "observed_cases": 120,
+      "per_10000_ticks": 24.2024,
+      "total": 18999
+    }
+  },
+  "early_losses": 25,
+  "extra": [],
+  "gate_pass": false,
+  "invalid": [],
+  "label": "V55",
+  "manifest_sha256": "7e00740314c9fb497e764fac28eb86ac7469d1f24794990a58bc59a998bcafe2",
+  "median_tick_rate": 204.86,
+  "missing": [],
+  "notes": [
+    "Numerical gate only. Compare same hardware, jobs, retail data and engine controls.",
+    "The V41/V48 references are historical; tick/s is whole-match throughput.",
+    "Verify compile, Rust tests, tactical fixtures and paired comparisons separately."
+  ],
+  "outcomes": {
+    "lost": 70,
+    "timeout": 3,
+    "wallclock": 25,
+    "won": 22
+  },
+  "targets": {
+    "early_losses_max": 24,
+    "losses_max": 60,
+    "median_tick_rate_min": 192.58,
+    "wallclock_max": 24,
+    "wins_min": 36
+  },
+  "throughput_samples": 120,
+  "valid": 120
+}
