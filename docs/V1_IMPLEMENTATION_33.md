@@ -1,0 +1,2 @@
+# Continuation 33
+Ports maritime contact memory, unexplained hull damage observation, bounded water posts and positive shore connectivity witness from legacy naval.rs. Search output contains cells only, never remembered attack IDs. Retains legacy 15-frame sampling, 24-cell damage buckets, 180-frame sweep grace and 1800/5400-frame expiry. Unknown damage explanation does not establish a hidden attacker. No native observation provider, automatic naval production, detector task or controller integration yet. Two candidate tests, not executed. Research root unchanged.

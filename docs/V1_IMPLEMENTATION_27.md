@@ -1,0 +1,2 @@
+# Continuation 27
+Ports area coverage inversion, collateral veto and net-value ranking from legacy super_ops.rs into L0 super_area. Exact supplied offsets, current complete receiver survey, unique actor identities and native admitted centers required. Unknown effects block ranking. Rectangular geometry helper bounded to 32x32. No native superweapon rule interpreter, multi-cell foundation model, distinct capture/damage footprints, launch authority/receipt integration or automatic caller yet. One candidate test, not executed. Research root unchanged.

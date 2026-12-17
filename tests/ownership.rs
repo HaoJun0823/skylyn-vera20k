@@ -70,7 +70,7 @@ fn unknown_and_oscillation_do_not_extend_a_task_forever() {
     c.observe(id, Evidence::Remaining(12), 10);
     c.observe(id, Evidence::Remaining(10), 19);
     c.observe(id, Evidence::Unknown, 21);
-    assert_eq!(c.task(id).unwrap().state, TaskState::Unconfirmed);
+    assert_eq!(c.task(id).unwrap().state, TaskState::Paused);
     assert_eq!(c.holder(&Resource::Actor(a)), None);
 }
 #[test]
@@ -109,6 +109,7 @@ fn gateway_rejects_expired_task_and_deduplicates_attempt() {
     let mut sink = Sink::default();
     let p = Proposal {
         task: id,
+        revision: 1,
         actor: a,
         domain: Domain::Forces,
         action: 7,
@@ -124,4 +125,62 @@ fn gateway_rejects_expired_task_and_deduplicates_attempt() {
     assert_eq!(g.submit(&c, &authority, 100, p, &mut sink), Submit::Denied);
     assert_eq!(sink.0, vec![7]);
     assert!(!c.task(id).unwrap().state.terminal());
+}
+
+#[test]
+fn pause_preserves_identity_and_progress_and_resume_invalidates_old_revision() {
+    let a=actor(1);
+    let authority=auth(&[a]);
+    let mut c=Coordinator::default();
+    let id=c.assign(spec(a),&authority,0).unwrap();
+    c.observe(id,Evidence::Remaining(20),1);
+    c.observe(id,Evidence::Remaining(10),2);
+    c.observe(id,Evidence::Unknown,22);
+    assert_eq!(c.task(id).unwrap().state,TaskState::Paused);
+    assert_eq!(c.task(id).unwrap().best_remaining,Some(10));
+    assert_eq!(c.task(id).unwrap().end,Some(EndReason::NoProgress));
+    assert_eq!(c.open_ids(),vec![id]);
+    assert!(c.active_ids().is_empty());
+    let mut gateway=Gateway::new(15);
+    let mut sink=Sink::default();
+    let old=Proposal{task:id,revision:1,actor:a,domain:Domain::Forces,action:7};
+    assert_eq!(gateway.submit(&c,&authority,23,old.clone(),&mut sink),Submit::Denied);
+    let rev=c.resume(id,100,&Default::default(),&authority,23).unwrap();
+    assert_eq!(rev,2);
+    c.observe_revision(id,1,Evidence::Satisfied,24);
+    assert_eq!(c.task(id).unwrap().state,TaskState::Assigned);
+    assert_eq!(gateway.submit(&c,&authority,24,old.clone(),&mut sink),Submit::Denied);
+    let current=Proposal{revision:rev,..old};
+    assert_eq!(gateway.submit(&c,&authority,24,current,&mut sink),Submit::Submitted);
+    c.observe_revision(id,rev,Evidence::Remaining(20),25);
+    c.observe_revision(id,rev,Evidence::Remaining(19),26);
+    assert_eq!(c.task(id).unwrap().best_remaining,Some(10));
+    assert_eq!(c.task(id).unwrap().last_progress,26);
+    assert_eq!(sink.0,vec![7]);
+}
+
+#[test]
+fn revoked_paused_task_cannot_regain_its_old_command_authority() {
+    let a=actor(1);
+    let mut authority=auth(&[a]);
+    let mut c=Coordinator::default();
+    let id=c.assign(spec(a),&authority,0).unwrap();
+    c.pause(id,EndReason::NoProgress);
+    authority.epoch=2;
+    assert_eq!(c.resume(id,100,&Default::default(),&authority,1),Err(AssignError::Unauthorized));
+    c.reconcile_authority(&authority,1);
+    assert_eq!(c.task(id).unwrap().state,TaskState::Cancelled);
+    assert_eq!(c.resume(id,100,&Default::default(),&authority,2),Err(AssignError::NotPaused));
+}
+
+#[test]
+fn failed_replacement_leaves_original_leases_intact() {
+    let a=actor(1);let b=actor(2);let authority=auth(&[a,b]);
+    let mut c=Coordinator::default();
+    let first=c.assign(spec(a),&authority,0).unwrap();
+    let second=c.assign(spec(b),&authority,0).unwrap();
+    assert!(matches!(c.assign_replacing(vec![spec(a),spec(b)],&[first].into_iter().collect(),&authority,1),Err(AssignError::Conflict(_))));
+    assert_eq!(c.holder(&Resource::Actor(a)),Some(first));
+    assert_eq!(c.holder(&Resource::Actor(b)),Some(second));
+    assert_eq!(c.task(first).unwrap().state,TaskState::Assigned);
 }

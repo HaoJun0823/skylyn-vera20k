@@ -1,0 +1,24 @@
+﻿capability,S0,S1,S2_current_audit,S3_current_audit,gap
+合法视野 / house census,1,1,0,0,分页、一致性、identity
+敌情记忆 / recon,1,1,0,0,完整 perception ledger
+Rules / INI,1,1,0,0,role/classify 为主
+收入 / cashflow,1,1,0,0,未来现金流未证实
+矿车 / 采矿,1,1,0,0,基础闭环
+开局 / 建设,1,1,0,0,统一 Runtime
+多工厂 / 多生产线,1,1,0,0,house-level 非 per-line
+L2 Task / ownership,1,1,0,0,Coordinator
+持久 Combat Actor,1,1,0,0,基础 front state
+有效目标 / 武器选择,1,1,0,0,facts 不足
+retreat / rotation,1,1,0,0,生产接线
+kite / sidestep,1,0,0,0,主链不完整
+overkill allocator,1,0,0,0,未确认 caller
+engineer / capture,1,0,0,0,模块及 contract
+spy / specialist,1,0,0,0,S0
+transport / IFV,1,0,0,0,S0
+air / naval,1,1,0,0,部分 reinforcement
+superweapon / chrono,1,0,0,0,无完整闭环
+special effects,1,0,0,0,S0
+fortification / base defense,1,1,0,0,部分 build
+joint operation / squads,1,0,0,0,模块存在
+Gateway receipt,1,1,0,0,correlation 弱
+WASM budget / scheduling,1,1,0,0,every=5 / MIN_BUDGET=90000

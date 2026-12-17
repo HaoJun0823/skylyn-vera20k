@@ -1,0 +1,2 @@
+# Continuation 05
+Persistent transport attempt quarantine: exact task/revision/tick/pair receipts, pending boarding/unloading, confirmed onboard reservations, no release merely on missing observation or cancellation. Single-task transport resume disabled. One internal candidate test. No native receipt provider yet. Safe abort, retry after no effect, paired resume, progress tracking, comprehensive team/production admission integration, capture and MCV recovery remain incomplete. Conservative quarantine may persist indefinitely. No Rust execution.

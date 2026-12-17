@@ -1,0 +1,46 @@
+{
+  "engine": "cd3087b954f2bd07f415af6eff7e91a181e0ca73",
+  "sdk": "83628381d659f7b490ebba450504f7770864b642",
+  "map": "Death.mmx",
+  "seed": 24301,
+  "ticks": 36000,
+  "seat": 1,
+  "computers": 2,
+  "country": "host default",
+  "credits": 10000,
+  "opponent": "standard",
+  "rulesmd_local_sha256": "3D341EF8A13A4B5AB24AF2EEF48AC94931AC2BB87D950FE3330A07E2D25672EF",
+  "effective_rules_hash": null,
+  "bot": "30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92",
+  "honest_v4": {
+    "map": "Death.mmx",
+    "seed": 24301,
+    "ticks": 36000,
+    "country": "Russia",
+    "opponent": "America",
+    "difficulty": "normal",
+    "credits": 10000,
+    "AUTOPLAY_HONEST": "1",
+    "kind": "diagnostic"
+  },
+  "native_diagnostics": [
+    {
+      "map": "Death.mmx",
+      "seed": 24301,
+      "ticks": 36000,
+      "countries": "host default"
+    },
+    {
+      "map": "Carville.mmx",
+      "seed": 29437,
+      "ticks": 18000,
+      "countries": "America,Russia"
+    },
+    {
+      "map": "BayOPigs.mmx",
+      "seed": 31627,
+      "ticks": 18000,
+      "countries": "Russia,America"
+    }
+  ]
+}

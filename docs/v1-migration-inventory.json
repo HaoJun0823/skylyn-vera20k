@@ -1,0 +1,580 @@
+{
+  "basis": "Continuation 86 delivered source ZIP plus Continuation 87 native headless integration slice. Original Legacy archive independently validated against supplied AutoPlay v4 cd3087b954 source ZIP.",
+  "meaning": "Partial algorithm/semantics is not full migration or executed proof. reviewed_test_mapping means original native simulation tests inventoried and cross-referenced, not executed or equivalent.",
+  "files": [
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/advance.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/advance_policy.rs",
+        "src/ra2/l0/safety_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/advance/assault.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/assault_policy.rs",
+        "src/ra2/controller.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/advance/fire_support.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/advance_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/advance/ordinary.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/ordinary_policy.rs",
+        "src/ra2/controller.rs",
+        "src/ra2/world.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/advance/targets.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/ordinary_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/advanced.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/combat.rs",
+        "src/ra2/actor.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/army.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/army_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/asset_ops.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/asset_policy.rs",
+        "src/ra2/capture.rs",
+        "src/ra2/controller.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/asset_recovery.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/asset_recovery_policy.rs",
+        "src/ra2/recovery.rs",
+        "src/ra2/controller.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/avoidance.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/walk.rs",
+        "src/ra2/actor.rs",
+        "src/ra2/l4.rs",
+        "src/ra2/world.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/build.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/build_policy.rs",
+        "src/ra2/l0/build_candidates.rs",
+        "src/ra2/l0/construction_policy.rs",
+        "src/ra2/l0/facility_policy.rs",
+        "src/ra2/l0/plan_policy.rs",
+        "src/ra2/l0/technology.rs",
+        "src/ra2/l0/strategic_buildings.rs",
+        "src/ra2/l0/special_buildings.rs",
+        "src/ra2/l0/expansion_policy.rs",
+        "src/ra2/l0/defense.rs",
+        "src/ra2/l0/walls.rs",
+        "src/ra2/l0/economy.rs",
+        "src/ra2/l0/fortification.rs",
+        "src/ra2/l0/site_risk.rs",
+        "src/ra2/l0/frontier.rs",
+        "src/ra2/l0/finance.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/build/tests.rs",
+      "status": "reviewed_test_mapping",
+      "active_paths": [
+        "docs/V1_LEGACY_TEST_MAP_86.md"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/campaign.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/campaign_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/capability_receipt.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/capability_receipt_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/capture_access.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/joint.rs",
+        "src/ra2/capture.rs",
+        "src/ra2/breach.rs",
+        "src/ra2/controller.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/census.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/census.rs",
+        "src/ra2/controller.rs",
+        "src/ra2/economy.rs",
+        "src/ra2/l0/roles.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/combinations.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/combination_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/composition.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/composition.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/composition/tests.rs",
+      "status": "reviewed_test_mapping",
+      "active_paths": [
+        "docs/V1_LEGACY_TEST_MAP_86.md"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/convergence.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/convergence_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/doctrine.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/doctrine_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/dodge.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/tactical.rs",
+        "src/ra2/l4.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/economy.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/finance.rs",
+        "src/ra2/economy.rs",
+        "src/ra2/production.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/escort.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/escort.rs",
+        "src/ra2/actor.rs",
+        "src/ra2/l0/mod.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/expand.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/expansion_funding.rs",
+        "src/ra2/controller.rs",
+        "src/ra2/expansion.rs",
+        "src/ra2/l0/expansion_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/factory_handoff.rs",
+      "status": "partial_semantics",
+      "active_paths": [
+        "src/ra2/production.rs",
+        "src/ra2/team.rs",
+        "src/ra2/controller.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/fallback.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/fallback_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/fortifications.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/fortification.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/frontier.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/frontier.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/intelligence.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/intelligence_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/investment.rs",
+      "status": "partial_algorithm",
+      "active_paths": [
+        "src/ra2/l0/investment.rs",
+        "src/ra2/l0/economy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/joint_ops.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/joint.rs",
+        "src/ra2/controller.rs",
+        "src/ra2/screen.rs",
+        "src/ra2/breach.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/kite.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/tactical.rs",
+        "src/ra2/l4.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/micro.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/micro.rs",
+        "src/ra2/actor.rs",
+        "src/ra2/screen.rs",
+        "src/ra2/l4.rs",
+        "src/ra2/controller.rs",
+        "src/ra2/world.rs",
+        "src/ra2/special.rs",
+        "src/ra2/raid.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/mission.rs",
+      "status": "partial_semantics",
+      "active_paths": [
+        "src/ra2/actor.rs",
+        "src/ra2/l4.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/mobilization.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/mobilization_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/mod.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/lifecycle.rs",
+        "src/ra2/controller.rs",
+        "src/core/gateway.rs",
+        "adapters/vera20k-copilot/src/lib.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/naval.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/naval.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/navigation.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/navigation.rs",
+        "src/ra2/actor.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/orders.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/orders_policy.rs",
+        "src/ra2/chrono_ops.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/orders/common.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/native_orders.rs",
+        "src/ra2/controller.rs",
+        "src/ra2/world.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/orders/mining.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/mining.rs",
+        "src/ra2/mining.rs",
+        "src/ra2/actor.rs",
+        "src/ra2/l4.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/orders/tests.rs",
+      "status": "reviewed_test_mapping",
+      "active_paths": [
+        "docs/V1_LEGACY_TEST_MAP_86.md"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/ore.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/ore.rs",
+        "src/ra2/l0/economy.rs",
+        "src/ra2/economy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/perf.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/perf_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/pilots.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/pilot_policy.rs",
+        "src/ra2/micro.rs",
+        "src/ra2/special.rs",
+        "src/ra2/controller.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/plan.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/finance.rs",
+        "src/ra2/economy.rs",
+        "src/ra2/production.rs",
+        "src/ra2/l0/plan_policy.rs",
+        "src/ra2/l0/defense.rs",
+        "src/ra2/l0/strategic_buildings.rs",
+        "src/ra2/l0/facility_policy.rs",
+        "src/ra2/l0/expansion_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/readiness.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/readiness_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/recon.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/recon_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/recycle.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/recycle_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/regional_production.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/regional.rs",
+        "src/ra2/controller.rs",
+        "src/ra2/l0/ordinary_policy.rs",
+        "src/ra2/production.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/safety.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/safety_policy.rs",
+        "src/ra2/l0/site_risk.rs",
+        "src/ra2/special.rs",
+        "src/ra2/raid.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/siege_counter.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/siege_counter.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/site_risk.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/site_risk.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/squads.rs",
+      "status": "partial_semantics",
+      "active_paths": [
+        "src/ra2/team.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/strategic_board.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/strategic_board_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/strategy.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/strategy_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/super_ops.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/super_ops.rs",
+        "src/ra2/shield_ops.rs",
+        "src/ra2/ability.rs",
+        "src/ra2/controller.rs",
+        "src/ra2/actor.rs",
+        "src/ra2/l0/shield.rs",
+        "src/ra2/chrono_ops.rs",
+        "src/ra2/l0/chrono.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/tactics.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/micro.rs",
+        "src/ra2/l4.rs",
+        "src/ra2/l0/tactical.rs",
+        "src/ra2/l0/intelligence_policy.rs",
+        "src/ra2/special.rs",
+        "src/ra2/actor.rs",
+        "src/ra2/controller.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/task_receipt.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/task_receipt_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/tasks.rs",
+      "status": "partial_semantics",
+      "active_paths": [
+        "src/core/coordination.rs",
+        "src/ra2/controller.rs",
+        "src/ra2/production.rs",
+        "src/ra2/guard.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/terrain.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/terrain_policy.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/threats.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/tactical.rs",
+        "src/ra2/combat.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/tracked.rs",
+      "status": "partial_semantics",
+      "active_paths": [
+        "src/core/gateway.rs",
+        "src/ra2/production.rs",
+        "src/ra2/l4.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/unstuck.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/walk.rs",
+        "src/ra2/actor.rs",
+        "src/ra2/world.rs"
+      ]
+    },
+    {
+      "source": "legacy/vera20k/src/sim/strategy/assist/walls.rs",
+      "status": "partial_algorithm_connected",
+      "active_paths": [
+        "src/ra2/l0/walls.rs"
+      ]
+    }
+  ],
+  "native_integration_87": {
+    "scope": "single opt-in native Reach/Move smoke; no full host projection or native gameplay verification",
+    "adapter": "adapters/vera20k-native/skylyn_bridge.rs",
+    "runbook": "docs/TEST_START_87.md",
+    "rust_test_status": "blocked_no_toolchain",
+    "python_contract_tests_passed": 12
+  }
+}

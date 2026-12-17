@@ -1,0 +1,13 @@
+{
+  "stage_results": {
+    "legacy_sha_and_boundary": "PASS",
+    "native_overlay_check": "PASS",
+    "python_adversarial_tests": "PASS",
+    "core_rust": "BLOCKED",
+    "native_rust": "BLOCKED",
+    "wasm_guest": "NOT_RUN",
+    "native_gameplay": "NOT_RUN"
+  },
+  "static_only": false,
+  "scope": "static/compile gates; not full AutoPlay or gameplay certification"
+}

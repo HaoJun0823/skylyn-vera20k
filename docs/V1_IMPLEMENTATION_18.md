@@ -1,0 +1,2 @@
+# Continuation 18
+Adds explicit resume for a paused paid structure, requiring current exact paid-product readiness, original factory identity and native line, current production authority, original deadline, and no unresolved placement attempt. Reacquires the original L2 lease without issuing another purchase or changing the ticket. Existing ambiguous attempts remain quarantined. Adds one candidate regression test. No native provider, abandonment protocol or occupant clearing in this batch. Rust compilation and tests not executed. Research root unchanged.

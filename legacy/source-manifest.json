@@ -9,36 +9,6 @@
       "sha256": "abd750ef89dbb764d124a7b863fef5f5ce681ee9ebaf49b6f328a460adde8ddf"
     },
     {
-      "source": "Cargo.lock",
-      "path": "legacy/vera20k/Cargo.lock",
-      "bytes": 153738,
-      "sha256": "cc5f9931b4030933f97bdb523d01a4111be92f795f26b914fd3578b00c0fcd73"
-    },
-    {
-      "source": "Cargo.toml",
-      "path": "legacy/vera20k/Cargo.toml",
-      "bytes": 34201,
-      "sha256": "ceb26209529f3aa45255bd40952bd0928ea7f27156399469da6e4e7b1572d29c"
-    },
-    {
-      "source": "LEGAL.md",
-      "path": "legacy/vera20k/LEGAL.md",
-      "bytes": 10422,
-      "sha256": "af6524b5bf6bc1d8550cff967e8ba2321ce004e5b8e734d851e925009343376f"
-    },
-    {
-      "source": "LICENSE-GPL",
-      "path": "legacy/vera20k/LICENSE-GPL",
-      "bytes": 35825,
-      "sha256": "bfde1fd94c3b17b89fbbfa6321660c8284f631bf126db1e0a32c897944a842db"
-    },
-    {
-      "source": "autoplay/Cargo.toml",
-      "path": "legacy/vera20k/autoplay/Cargo.toml",
-      "bytes": 1859,
-      "sha256": "5c90ed0406ca6b57c808fc9f3fbbb5226e0bdb953874ef44ed5aa5e87da32194"
-    },
-    {
       "source": "autoplay/benchmarks/campaigns.json",
       "path": "legacy/vera20k/autoplay/benchmarks/campaigns.json",
       "bytes": 4592,
@@ -87,10 +57,10 @@
       "sha256": "e012c60198f66ae3560ba929fd58cc722b6757015209b50b7cc19978a6991d10"
     },
     {
-      "source": "autoplay/docs/README.md",
-      "path": "legacy/vera20k/autoplay/docs/README.md",
-      "bytes": 2099,
-      "sha256": "1c8a21fa54b639c3fc5a11ee998406f4409f106e3fe131379dc453ef6fe69551"
+      "source": "autoplay/Cargo.toml",
+      "path": "legacy/vera20k/autoplay/Cargo.toml",
+      "bytes": 1859,
+      "sha256": "5c90ed0406ca6b57c808fc9f3fbbb5226e0bdb953874ef44ed5aa5e87da32194"
     },
     {
       "source": "autoplay/docs/architecture.md",
@@ -121,6 +91,12 @@
       "path": "legacy/vera20k/autoplay/docs/handover.md",
       "bytes": 6142,
       "sha256": "9b1353c308f486a5a622dc37dc96895161d4069dae6222188536ebe7618bb739"
+    },
+    {
+      "source": "autoplay/docs/README.md",
+      "path": "legacy/vera20k/autoplay/docs/README.md",
+      "bytes": 2099,
+      "sha256": "1c8a21fa54b639c3fc5a11ee998406f4409f106e3fe131379dc453ef6fe69551"
     },
     {
       "source": "autoplay/docs/spec.md",
@@ -249,6 +225,66 @@
       "sha256": "b172b5d939aa4cacec986914239f14ae27df954f13be8a9769f4ca4705fcdcb9"
     },
     {
+      "source": "Cargo.lock",
+      "path": "legacy/vera20k/Cargo.lock",
+      "bytes": 153738,
+      "sha256": "cc5f9931b4030933f97bdb523d01a4111be92f795f26b914fd3578b00c0fcd73"
+    },
+    {
+      "source": "Cargo.toml",
+      "path": "legacy/vera20k/Cargo.toml",
+      "bytes": 34201,
+      "sha256": "ceb26209529f3aa45255bd40952bd0928ea7f27156399469da6e4e7b1572d29c"
+    },
+    {
+      "source": "crates/wasm-ext/abi/Cargo.toml",
+      "path": "legacy/vera20k/crates/wasm-ext/abi/Cargo.toml",
+      "bytes": 412,
+      "sha256": "352d9c30ab5a0fbe939139ad8cea1eae191b4ec7c6db0b57853dc00887ed68c6"
+    },
+    {
+      "source": "crates/wasm-ext/abi/src/action_kinds.rs",
+      "path": "legacy/vera20k/crates/wasm-ext/abi/src/action_kinds.rs",
+      "bytes": 6197,
+      "sha256": "2c5a3cd02801dad458494253397c8279bfe8cd18f19c676c334a02f0b0475a7a"
+    },
+    {
+      "source": "crates/wasm-ext/abi/src/client.rs",
+      "path": "legacy/vera20k/crates/wasm-ext/abi/src/client.rs",
+      "bytes": 12741,
+      "sha256": "5f81baa185b726829611d92b970a151f8bfefbb320159d39fca8c75018389c87"
+    },
+    {
+      "source": "crates/wasm-ext/abi/src/decide.rs",
+      "path": "legacy/vera20k/crates/wasm-ext/abi/src/decide.rs",
+      "bytes": 19857,
+      "sha256": "32665ef54988313ddcc7561d80be4727a0866d26d649bd67a93102a4cc99a028"
+    },
+    {
+      "source": "crates/wasm-ext/abi/src/event_kinds.rs",
+      "path": "legacy/vera20k/crates/wasm-ext/abi/src/event_kinds.rs",
+      "bytes": 5053,
+      "sha256": "5d206c328a87c603f550fbd7b2dbbfc26f1e8cda3a6eef4b224cd40766836e5e"
+    },
+    {
+      "source": "crates/wasm-ext/abi/src/lib.rs",
+      "path": "legacy/vera20k/crates/wasm-ext/abi/src/lib.rs",
+      "bytes": 36377,
+      "sha256": "f10220674420be88daeef66593b7b0dbe6e4688d4c6dde8b83b45d92f7dc7b62"
+    },
+    {
+      "source": "crates/wasm-ext/abi/src/sections.rs",
+      "path": "legacy/vera20k/crates/wasm-ext/abi/src/sections.rs",
+      "bytes": 2698,
+      "sha256": "b475527c9e3ce38e2230ad60cbb4b5bc5836635c17171ab9acb96f65c122098f"
+    },
+    {
+      "source": "crates/wasm-ext/abi/src/triggers.rs",
+      "path": "legacy/vera20k/crates/wasm-ext/abi/src/triggers.rs",
+      "bytes": 16499,
+      "sha256": "a232b5293e56051177c68f88e603e4eb859221edd67a5e13b76e63d93076295e"
+    },
+    {
       "source": "docs/ai-layers.md",
       "path": "legacy/vera20k/docs/ai-layers.md",
       "bytes": 3848,
@@ -261,10 +297,28 @@
       "sha256": "1b015215e6609fb4408485d168e73732d2d148b893715fb00442efb25c7d84cb"
     },
     {
-      "source": "src/Cargo.toml",
-      "path": "legacy/vera20k/src/Cargo.toml",
-      "bytes": 8167,
-      "sha256": "d9a75f30c1d4e012ac6b09b73c3901febf02faf8f94e2fd9ae8a61897c482737"
+      "source": "docs/en/replay-video.md",
+      "path": "legacy/vera20k/docs/en/replay-video.md",
+      "bytes": 4992,
+      "sha256": "5e36316d9cfb5366d356f1797bb6b2de2195dc2b3eccefa7f420a72f4ce20bc8"
+    },
+    {
+      "source": "docs/zh-CN/replay-video.md",
+      "path": "legacy/vera20k/docs/zh-CN/replay-video.md",
+      "bytes": 4690,
+      "sha256": "ed52055351fc42c3be003a6955183d1836314dd81f733511512b9c5ab5251db5"
+    },
+    {
+      "source": "LEGAL.md",
+      "path": "legacy/vera20k/LEGAL.md",
+      "bytes": 10422,
+      "sha256": "af6524b5bf6bc1d8550cff967e8ba2321ce004e5b8e734d851e925009343376f"
+    },
+    {
+      "source": "LICENSE-GPL",
+      "path": "legacy/vera20k/LICENSE-GPL",
+      "bytes": 35825,
+      "sha256": "bfde1fd94c3b17b89fbbfa6321660c8284f631bf126db1e0a32c897944a842db"
     },
     {
       "source": "src/app/in_game_dispatch/autoplay_controls.rs",
@@ -339,10 +393,58 @@
       "sha256": "397805761ce4148f45c1c7493c0e6bf5487ffc0d21d929aada909ca2ae392108"
     },
     {
-      "source": "src/rules/Cargo.toml",
-      "path": "legacy/vera20k/src/rules/Cargo.toml",
-      "bytes": 2545,
-      "sha256": "7e18d28a3a9d54e97f2452954d36960d125d34ffda883475f1d03ae11075afbd"
+      "source": "src/bin/autoplay_determinism_receipt.rs",
+      "path": "legacy/vera20k/src/bin/autoplay_determinism_receipt.rs",
+      "bytes": 2868,
+      "sha256": "557cc07001f783beb7900a7fc28ea30d8e242aa152371545718cc5a88905a338"
+    },
+    {
+      "source": "src/bin/autoplay_economy_receipt.rs",
+      "path": "legacy/vera20k/src/bin/autoplay_economy_receipt.rs",
+      "bytes": 2722,
+      "sha256": "17daa32ed040ecdcab12c533e1565afaeb0acd55a8d0efc29acec9bcfc735b8f"
+    },
+    {
+      "source": "src/bin/autoplay_scale_receipt.rs",
+      "path": "legacy/vera20k/src/bin/autoplay_scale_receipt.rs",
+      "bytes": 9365,
+      "sha256": "eee1159f0f0d67957499024fe62d2754445e62e27188a461f9cab6ebb12d4262"
+    },
+    {
+      "source": "src/bin/sim-bench.rs",
+      "path": "legacy/vera20k/src/bin/sim-bench.rs",
+      "bytes": 110108,
+      "sha256": "bb519df4cdc42a48a37cb730d45374270519936fe458c839920c616c3701507a"
+    },
+    {
+      "source": "src/bin/sim_bench_audit.rs",
+      "path": "legacy/vera20k/src/bin/sim_bench_audit.rs",
+      "bytes": 3773,
+      "sha256": "ebdb3404ff1d14f02c97c6d61074f28fdf45fbe1f3588253075992e21b5c500e"
+    },
+    {
+      "source": "src/bin/sim_bench_bots.rs",
+      "path": "legacy/vera20k/src/bin/sim_bench_bots.rs",
+      "bytes": 10967,
+      "sha256": "4f57a7d0e3e8d528c376429581eba52e4810d41fc71bc5105390621f75617c4c"
+    },
+    {
+      "source": "src/bin/sim_bench_isolation.rs",
+      "path": "legacy/vera20k/src/bin/sim_bench_isolation.rs",
+      "bytes": 7587,
+      "sha256": "f047fa2fb14e5ecbda6e9bd942b48a59ddd97608cc47d6bc2137798ca2004c16"
+    },
+    {
+      "source": "src/bin/sim_bench_match.rs",
+      "path": "legacy/vera20k/src/bin/sim_bench_match.rs",
+      "bytes": 49281,
+      "sha256": "f73ef70813f106792cdadd53f4e9c15a7b517575652c183cb01fd7823ca56816"
+    },
+    {
+      "source": "src/Cargo.toml",
+      "path": "legacy/vera20k/src/Cargo.toml",
+      "bytes": 8167,
+      "sha256": "d9a75f30c1d4e012ac6b09b73c3901febf02faf8f94e2fd9ae8a61897c482737"
     },
     {
       "source": "src/rules/ai_knowledge.rs",
@@ -765,6 +867,12 @@
       "sha256": "0195f172ad2fa59be197c4fa63e041caa08820c54ab33e7892e658223294bc1e"
     },
     {
+      "source": "src/rules/Cargo.toml",
+      "path": "legacy/vera20k/src/rules/Cargo.toml",
+      "bytes": 2545,
+      "sha256": "7e18d28a3a9d54e97f2452954d36960d125d34ffda883475f1d03ae11075afbd"
+    },
+    {
       "source": "src/rules/chrono_beam_rules_tests.rs",
       "path": "legacy/vera20k/src/rules/chrono_beam_rules_tests.rs",
       "bytes": 7062,
@@ -1125,12 +1233,6 @@
       "sha256": "51cecafd0298e2d628756183bceb4f684f814a6cfd3bb78cd9ee1757a6df503e"
     },
     {
-      "source": "src/rules/native_processing.rs",
-      "path": "legacy/vera20k/src/rules/native_processing.rs",
-      "bytes": 52849,
-      "sha256": "68f9b8bbbc3bd1ec4011fef8365286f9a165389ef2617cf75f0aafcd80f28087"
-    },
-    {
       "source": "src/rules/native_processing/ares_house_state.rs",
       "path": "legacy/vera20k/src/rules/native_processing/ares_house_state.rs",
       "bytes": 25676,
@@ -1209,6 +1311,12 @@
       "sha256": "7025a3da4171b5f8a978c4a502d96e436e41aba422a0c697724dde7673729873"
     },
     {
+      "source": "src/rules/native_processing.rs",
+      "path": "legacy/vera20k/src/rules/native_processing.rs",
+      "bytes": 52849,
+      "sha256": "68f9b8bbbc3bd1ec4011fef8365286f9a165389ef2617cf75f0aafcd80f28087"
+    },
+    {
       "source": "src/rules/native_tech_level_tests.rs",
       "path": "legacy/vera20k/src/rules/native_tech_level_tests.rs",
       "bytes": 15511,
@@ -1245,12 +1353,6 @@
       "sha256": "e5b066990588d4f1b7d9cc6ed1ac02f8b188ac30bbc15e3b0a1da334773b158b"
     },
     {
-      "source": "src/rules/object_type.rs",
-      "path": "legacy/vera20k/src/rules/object_type.rs",
-      "bytes": 204209,
-      "sha256": "1a79517ad0ab6504399754d128bb1c13e76a6f67a59fe6b06b09520296bba22b"
-    },
-    {
       "source": "src/rules/object_type/phobos_drop_pod.rs",
       "path": "legacy/vera20k/src/rules/object_type/phobos_drop_pod.rs",
       "bytes": 11594,
@@ -1267,6 +1369,12 @@
       "path": "legacy/vera20k/src/rules/object_type/reader.rs",
       "bytes": 119912,
       "sha256": "f4f82a8389723166a1f91e1455e93be40c5508ce4d190b3f8999b0e6d90f3c2a"
+    },
+    {
+      "source": "src/rules/object_type.rs",
+      "path": "legacy/vera20k/src/rules/object_type.rs",
+      "bytes": 204209,
+      "sha256": "1a79517ad0ab6504399754d128bb1c13e76a6f67a59fe6b06b09520296bba22b"
     },
     {
       "source": "src/rules/overlay_types.rs",
@@ -1647,12 +1755,6 @@
       "sha256": "bf4ea78214047ad61220e191684a2ae964ae908cfc04ba88ee463f311bb3315f"
     },
     {
-      "source": "src/rules/room_inis.rs",
-      "path": "legacy/vera20k/src/rules/room_inis.rs",
-      "bytes": 19623,
-      "sha256": "f58cfa11814922ed97de24e9cccc21ba23dfe00e359ee1d252ea2da832f3cd55"
-    },
-    {
       "source": "src/rules/room_inis/official.rs",
       "path": "legacy/vera20k/src/rules/room_inis/official.rs",
       "bytes": 6737,
@@ -1665,6 +1767,12 @@
       "sha256": "c41d41842fddfdcfb5cb2f6420b303d8e317b642b6a6ef56d6a81912ac374ca5"
     },
     {
+      "source": "src/rules/room_inis.rs",
+      "path": "legacy/vera20k/src/rules/room_inis.rs",
+      "bytes": 19623,
+      "sha256": "f58cfa11814922ed97de24e9cccc21ba23dfe00e359ee1d252ea2da832f3cd55"
+    },
+    {
       "source": "src/rules/rule_policy.rs",
       "path": "legacy/vera20k/src/rules/rule_policy.rs",
       "bytes": 21141,
@@ -1675,12 +1783,6 @@
       "path": "legacy/vera20k/src/rules/rules_type_references.rs",
       "bytes": 20062,
       "sha256": "f6d8b8f282e3c305114e70d5feda763f6cdaa830299242e95ddeb06b53ba44ff"
-    },
-    {
-      "source": "src/rules/ruleset.rs",
-      "path": "legacy/vera20k/src/rules/ruleset.rs",
-      "bytes": 69126,
-      "sha256": "89ffb864fdc02a36a3e9b7e2d21e9d5676e885c4b1229c850645e2aae71a93f3"
     },
     {
       "source": "src/rules/ruleset/assets.rs",
@@ -1735,6 +1837,12 @@
       "path": "legacy/vera20k/src/rules/ruleset/sound_names.rs",
       "bytes": 12438,
       "sha256": "0e469911b93e8c02d3167dbc6c3f617115c27db7588ebab644a67e74a9214689"
+    },
+    {
+      "source": "src/rules/ruleset.rs",
+      "path": "legacy/vera20k/src/rules/ruleset.rs",
+      "bytes": 69126,
+      "sha256": "89ffb864fdc02a36a3e9b7e2d21e9d5676e885c4b1229c850645e2aae71a93f3"
     },
     {
       "source": "src/rules/secret_lab.rs",
@@ -1917,16 +2025,16 @@
       "sha256": "38ff4c329f4054d2a3d43d74c361570718947af8aaeee367237f6795a28989e2"
     },
     {
-      "source": "src/rules/voxel_asset_catalog.rs",
-      "path": "legacy/vera20k/src/rules/voxel_asset_catalog.rs",
-      "bytes": 69913,
-      "sha256": "3af524a5e7d805706005c3c6c5d27eb7f159a666b1145402223ee525713a2b52"
-    },
-    {
       "source": "src/rules/voxel_asset_catalog/lazy_model.rs",
       "path": "legacy/vera20k/src/rules/voxel_asset_catalog/lazy_model.rs",
       "bytes": 8196,
       "sha256": "77e98e9b86a7f25bc286ada36863b6ccb86429c494d941ab88e6ef9ab051d421"
+    },
+    {
+      "source": "src/rules/voxel_asset_catalog.rs",
+      "path": "legacy/vera20k/src/rules/voxel_asset_catalog.rs",
+      "bytes": 69913,
+      "sha256": "3af524a5e7d805706005c3c6c5d27eb7f159a666b1145402223ee525713a2b52"
     },
     {
       "source": "src/rules/voxel_frame_catalog.rs",
@@ -2127,10 +2235,262 @@
       "sha256": "6769a88b959562e321b4ba918e1a4b32ab549de3065df77ad68d37fa07c6bddd"
     },
     {
-      "source": "src/sim/strategy/assist/advance.rs",
-      "path": "legacy/vera20k/src/sim/strategy/assist/advance.rs",
-      "bytes": 224943,
-      "sha256": "c787cb0bc8f07b4435c046543c8ae2bca899ca016b8731413102efa5cf447938"
+      "source": "src/sim/ext_modules/actions.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/actions.rs",
+      "bytes": 73594,
+      "sha256": "ecca8dfabaaeab859f07b096372a633d0d09063416a523ef28bd8fd092706785"
+    },
+    {
+      "source": "src/sim/ext_modules/Cargo.toml",
+      "path": "legacy/vera20k/src/sim/ext_modules/Cargo.toml",
+      "bytes": 3006,
+      "sha256": "f66846d1af44fb5ec8273aed20f3eaa114944765fba41c6786bed63d885dbb7c"
+    },
+    {
+      "source": "src/sim/ext_modules/cells.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/cells.rs",
+      "bytes": 17433,
+      "sha256": "8ae4aa429e3abfa153bb7cd1c31bbaf0c55bd700bed296c73da9411efd5c8d22"
+    },
+    {
+      "source": "src/sim/ext_modules/chains.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/chains.rs",
+      "bytes": 6125,
+      "sha256": "43c4b42fc7e81a48fe6fd4381a9e333fca89b203ff20895fb9e9b68b71f628f0"
+    },
+    {
+      "source": "src/sim/ext_modules/claims.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/claims.rs",
+      "bytes": 1299,
+      "sha256": "fc2b1b69b35488e90340f8aab879470c5890651d978699b6b0f06745d0ac11e7"
+    },
+    {
+      "source": "src/sim/ext_modules/client_outbox.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/client_outbox.rs",
+      "bytes": 1678,
+      "sha256": "5b39df9a95e8af68fd60d6d3c638b9956292ba355cf8125d626e7d64674d2a65"
+    },
+    {
+      "source": "src/sim/ext_modules/client_reads.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/client_reads.rs",
+      "bytes": 40831,
+      "sha256": "82a6891081722710861e73dbe89aebc822a3b0e27c9a9d34599dad7792ef0dda"
+    },
+    {
+      "source": "src/sim/ext_modules/client_reads_tests.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/client_reads_tests.rs",
+      "bytes": 22960,
+      "sha256": "884dd3180a17e4e6cc9bd2d2bb31b5e62f39eeca00e51e4f15b161dc5f6130be"
+    },
+    {
+      "source": "src/sim/ext_modules/decide.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/decide.rs",
+      "bytes": 24414,
+      "sha256": "420606c28fc59513b59fbfb31bfcd4e4275673b8a14dca5a7d21d3a51d131aa6"
+    },
+    {
+      "source": "src/sim/ext_modules/events.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/events.rs",
+      "bytes": 35917,
+      "sha256": "5b77b8fbae4557d512b26e21bd3be7b12146cda5cf1eef5b13ace8167e01d76c"
+    },
+    {
+      "source": "src/sim/ext_modules/held.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/held.rs",
+      "bytes": 1459,
+      "sha256": "3d2c39d4457c647070064300992807b6d5a8fb59cf098d067365aac9fb3c010a"
+    },
+    {
+      "source": "src/sim/ext_modules/ini_start.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/ini_start.rs",
+      "bytes": 6163,
+      "sha256": "8c73489f0257cc688837dfbf4d4e3c44f0fdd5c628af0c90fc17a7e9034e844b"
+    },
+    {
+      "source": "src/sim/ext_modules/ini_triggers.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/ini_triggers.rs",
+      "bytes": 46834,
+      "sha256": "6d14a27ef4cf19036a33f1cf23de2bde50fdb5d6668bc6e1e6d74c753d0268a9"
+    },
+    {
+      "source": "src/sim/ext_modules/lib.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/lib.rs",
+      "bytes": 1657,
+      "sha256": "5c9b5092ff13a18c75d5069d02191e3715fb9b6dd7586a5ec54bc579876f25ca"
+    },
+    {
+      "source": "src/sim/ext_modules/messages.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/messages.rs",
+      "bytes": 6863,
+      "sha256": "d16ef884a6f70d1f22ad478f02189fb32f6def54e5b11c06f7eb2972866e4a29"
+    },
+    {
+      "source": "src/sim/ext_modules/mod.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/mod.rs",
+      "bytes": 105122,
+      "sha256": "21a3cf844e33a0cb6d179b7b4b949a6a792aa7418aa3d03a9128337be56f110c"
+    },
+    {
+      "source": "src/sim/ext_modules/orders.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/orders.rs",
+      "bytes": 37838,
+      "sha256": "eb19c1ec3bf9dd63c4d1d88120b2106d1bc367a616d425972368988f2a63967e"
+    },
+    {
+      "source": "src/sim/ext_modules/orders_plan_tests.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/orders_plan_tests.rs",
+      "bytes": 20672,
+      "sha256": "fe560e14dd346d0a67e184d7bf0577ff8d0d7d148096c77ada7009ff12798a16"
+    },
+    {
+      "source": "src/sim/ext_modules/projectiles.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/projectiles.rs",
+      "bytes": 2577,
+      "sha256": "802a6a4f8fa48e1789948c95bb1fd6c28797d583f33c108b93cb65ffc38d9bce"
+    },
+    {
+      "source": "src/sim/ext_modules/props.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/props.rs",
+      "bytes": 36639,
+      "sha256": "0ab64ba9548382baaf2b938d0eab06fd70296bda093555b39289be22edbf601d"
+    },
+    {
+      "source": "src/sim/ext_modules/random.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/random.rs",
+      "bytes": 4145,
+      "sha256": "5eb4a47889ab1911ed98ae14ccad2ca2042109f7bae1ab6729bc1efe8d1af921"
+    },
+    {
+      "source": "src/sim/ext_modules/routine_tests.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/routine_tests.rs",
+      "bytes": 29591,
+      "sha256": "691dc026e5d619938721425a078d7f3be0a111aab72e8f29b832ce78c65c4e9e"
+    },
+    {
+      "source": "src/sim/ext_modules/rules.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/rules.rs",
+      "bytes": 32355,
+      "sha256": "2365e92041ddeeb4eb0df8c66e6feda5f5761e37a417581a6624b3ab2ee754c0"
+    },
+    {
+      "source": "src/sim/ext_modules/supers.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/supers.rs",
+      "bytes": 7913,
+      "sha256": "a913325db4e335a4ae6ac79ac29187dac77ebd0d872e8e7ce25b45ff5c3bc407"
+    },
+    {
+      "source": "src/sim/ext_modules/triggers.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/triggers.rs",
+      "bytes": 39243,
+      "sha256": "0f4e92e28aa34cdbf9da4f15c8fe7e0424809137a10dc9feb1b8dbe46a6b4a99"
+    },
+    {
+      "source": "src/sim/ext_modules/writes.rs",
+      "path": "legacy/vera20k/src/sim/ext_modules/writes.rs",
+      "bytes": 4189,
+      "sha256": "3a776ed0b965c4abf788692aa6afb2924e51eae293e1d854df90e31ecc911041"
+    },
+    {
+      "source": "src/sim/ext_state/claims.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/claims.rs",
+      "bytes": 29040,
+      "sha256": "85a1d69b13a59d8a21357d514eefda2304083d13968cbef6c6d50e603aadd99b"
+    },
+    {
+      "source": "src/sim/ext_state/client_outbox.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/client_outbox.rs",
+      "bytes": 5480,
+      "sha256": "8c4c6ebc54834ba3c66ef5dddf7f8d8cf7083f8497f51a93421aa9dae8a55aed"
+    },
+    {
+      "source": "src/sim/ext_state/control.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/control.rs",
+      "bytes": 16819,
+      "sha256": "3ab17b3f0df56a3a0cdfb43ad8c948546022bf1a96c5cacc2f8e1621961cdb08"
+    },
+    {
+      "source": "src/sim/ext_state/decide.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/decide.rs",
+      "bytes": 11853,
+      "sha256": "6b47dbf3cb0176612be57378d132aab2b5bfffe4b7ba33d94a32ba2475bb8ffa"
+    },
+    {
+      "source": "src/sim/ext_state/event_types.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/event_types.rs",
+      "bytes": 19271,
+      "sha256": "0d7346a355a8387e571d90158dff46474175821e342060516e429ab8e3adcbb3"
+    },
+    {
+      "source": "src/sim/ext_state/held.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/held.rs",
+      "bytes": 43665,
+      "sha256": "60e3b10d1e7f196e6eb57e58779f4ef59290f4f445605b8b61042bdc4d3b7d6e"
+    },
+    {
+      "source": "src/sim/ext_state/ini_names.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/ini_names.rs",
+      "bytes": 7977,
+      "sha256": "d79aa13114023f7f6f6bdef516806a5fe4a4598d6d80f84c1d8c8aecc7e6ca7f"
+    },
+    {
+      "source": "src/sim/ext_state/messages.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/messages.rs",
+      "bytes": 3991,
+      "sha256": "d843cd5bd0554db932ff9cc55825e86ed5e53f368ba0f5a9f9fdfc4023492fc0"
+    },
+    {
+      "source": "src/sim/ext_state/mod.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/mod.rs",
+      "bytes": 53050,
+      "sha256": "f844d8f3cd3a629fa2424a846763e58223e8b1c8b61c4993b863f0411bb8ed13"
+    },
+    {
+      "source": "src/sim/ext_state/modifiers.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/modifiers.rs",
+      "bytes": 51660,
+      "sha256": "4ca4da7ea979a1f72a59c83215ca2f2231f2d3c952ed3cfdbe7490bbc5eb62ce"
+    },
+    {
+      "source": "src/sim/ext_state/motion.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/motion.rs",
+      "bytes": 26560,
+      "sha256": "44cc32a1f2bf26b74aa88c8329f7dd5dd86d5ff5f9e8ab5006909f6ebc959fe1"
+    },
+    {
+      "source": "src/sim/ext_state/order_types.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/order_types.rs",
+      "bytes": 15661,
+      "sha256": "3fa67069f5b1f97ed5deab8f8bb23319f84f91bcd1c9391412c5d3fc1b63945d"
+    },
+    {
+      "source": "src/sim/ext_state/paths.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/paths.rs",
+      "bytes": 9423,
+      "sha256": "492c9bac4ec662b956b82a1c8acc33e52bb3d1d47f327ad17a8a048cb8b3be9e"
+    },
+    {
+      "source": "src/sim/ext_state/projectiles.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/projectiles.rs",
+      "bytes": 29372,
+      "sha256": "72477e63f91a346dedd10fcca5b3c4510f0809aafb73b0311cca6bad511c084b"
+    },
+    {
+      "source": "src/sim/ext_state/routines.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/routines.rs",
+      "bytes": 75415,
+      "sha256": "d2904c856cc87fb6f4f34b00055668289c0845d95232804754310afad81b136d"
+    },
+    {
+      "source": "src/sim/ext_state/unit_ai.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/unit_ai.rs",
+      "bytes": 10012,
+      "sha256": "50c724c6527c82b2701e20c90350449358c4d21cca6c59d4a4df6724a9136398"
+    },
+    {
+      "source": "src/sim/ext_state/vars.rs",
+      "path": "legacy/vera20k/src/sim/ext_state/vars.rs",
+      "bytes": 11166,
+      "sha256": "ae57ca600c73948d25891bbe9052e70968112d0b3b0b24dd144e4ed755e128be"
     },
     {
       "source": "src/sim/strategy/assist/advance/assault.rs",
@@ -2155,6 +2515,12 @@
       "path": "legacy/vera20k/src/sim/strategy/assist/advance/targets.rs",
       "bytes": 43191,
       "sha256": "496f2c3ba5561bb18843ac8ea0664f0cac2dcc374e92fbb14138d12b74705985"
+    },
+    {
+      "source": "src/sim/strategy/assist/advance.rs",
+      "path": "legacy/vera20k/src/sim/strategy/assist/advance.rs",
+      "bytes": 224943,
+      "sha256": "c787cb0bc8f07b4435c046543c8ae2bca899ca016b8731413102efa5cf447938"
     },
     {
       "source": "src/sim/strategy/assist/advanced.rs",
@@ -2187,16 +2553,16 @@
       "sha256": "37e1a67bbf9b471d2795734f5453631f3a2cafea4588250715ceff61b6f89416"
     },
     {
-      "source": "src/sim/strategy/assist/build.rs",
-      "path": "legacy/vera20k/src/sim/strategy/assist/build.rs",
-      "bytes": 222262,
-      "sha256": "488a0e419f4dd7ed5e53b67cd91fa52f17572c4192f349517446a5e96cd848c6"
-    },
-    {
       "source": "src/sim/strategy/assist/build/tests.rs",
       "path": "legacy/vera20k/src/sim/strategy/assist/build/tests.rs",
       "bytes": 50887,
       "sha256": "c524036119cdde10480f9bc0aad34c0f6073c63915923fe209ea86a85090d21c"
+    },
+    {
+      "source": "src/sim/strategy/assist/build.rs",
+      "path": "legacy/vera20k/src/sim/strategy/assist/build.rs",
+      "bytes": 222262,
+      "sha256": "488a0e419f4dd7ed5e53b67cd91fa52f17572c4192f349517446a5e96cd848c6"
     },
     {
       "source": "src/sim/strategy/assist/campaign.rs",
@@ -2229,16 +2595,16 @@
       "sha256": "0b759c666d4d69f2467842a95f57557c4c5e5e711ebc0b4fc9dbb9d627db77b8"
     },
     {
-      "source": "src/sim/strategy/assist/composition.rs",
-      "path": "legacy/vera20k/src/sim/strategy/assist/composition.rs",
-      "bytes": 252090,
-      "sha256": "88841c704013d60ab19332f3b51a44faf05c06567c8d44519624f273f7a64083"
-    },
-    {
       "source": "src/sim/strategy/assist/composition/tests.rs",
       "path": "legacy/vera20k/src/sim/strategy/assist/composition/tests.rs",
       "bytes": 38755,
       "sha256": "dd892495126789187abc0318a12a257991163021155559400fb31b958cd50efb"
+    },
+    {
+      "source": "src/sim/strategy/assist/composition.rs",
+      "path": "legacy/vera20k/src/sim/strategy/assist/composition.rs",
+      "bytes": 252090,
+      "sha256": "88841c704013d60ab19332f3b51a44faf05c06567c8d44519624f273f7a64083"
     },
     {
       "source": "src/sim/strategy/assist/convergence.rs",
@@ -2361,12 +2727,6 @@
       "sha256": "93068b7da87bf4f8bf79eec7d4fdd5d71514b20858360b989cb4a77a72798697"
     },
     {
-      "source": "src/sim/strategy/assist/orders.rs",
-      "path": "legacy/vera20k/src/sim/strategy/assist/orders.rs",
-      "bytes": 397180,
-      "sha256": "c87a63590dabb1ae736882d3d9a38e01b61808305b67300a4a6bcf70939c2be8"
-    },
-    {
       "source": "src/sim/strategy/assist/orders/common.rs",
       "path": "legacy/vera20k/src/sim/strategy/assist/orders/common.rs",
       "bytes": 24742,
@@ -2383,6 +2743,12 @@
       "path": "legacy/vera20k/src/sim/strategy/assist/orders/tests.rs",
       "bytes": 77326,
       "sha256": "a0b767ee11a9f92719657428b908c70bd824dc28bc5ce3cb5f9e0bd05074ddd0"
+    },
+    {
+      "source": "src/sim/strategy/assist/orders.rs",
+      "path": "legacy/vera20k/src/sim/strategy/assist/orders.rs",
+      "bytes": 397180,
+      "sha256": "c87a63590dabb1ae736882d3d9a38e01b61808305b67300a4a6bcf70939c2be8"
     },
     {
       "source": "src/sim/strategy/assist/ore.rs",
@@ -2535,10 +2901,340 @@
       "sha256": "264828b1ce757ade11d652f7b04f28550eb81b76574684fd066fa31eb3cb06bf"
     },
     {
+      "source": "src/sim/vera_commander/air_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/air_tests.rs",
+      "bytes": 7691,
+      "sha256": "067c3a2629aacf8be8f71a0af2b3d6a908263d1cd719d56b5e301f5be09e5a2a"
+    },
+    {
+      "source": "src/sim/vera_commander/army/air_guard_ships_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/air_guard_ships_tests.rs",
+      "bytes": 12895,
+      "sha256": "b1cf9934c0c598c16d684451a69bce3c4cfd4f12c02705e952767a66907f31ce"
+    },
+    {
+      "source": "src/sim/vera_commander/army/air_lessons_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/air_lessons_tests.rs",
+      "bytes": 18768,
+      "sha256": "c5ce02c4935d641c36e23ad3ad5e7223afd92ad9d4ad34ec2a4189718cbf87a2"
+    },
+    {
+      "source": "src/sim/vera_commander/army/bridges.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/bridges.rs",
+      "bytes": 41843,
+      "sha256": "491129d2d1efbd5afb6ce702f8704e9a167dbffef0c01a60d2d1c4da5ff83573"
+    },
+    {
+      "source": "src/sim/vera_commander/army/cooperation.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/cooperation.rs",
+      "bytes": 13900,
+      "sha256": "2793a3cb97eb8e18393f50ce88535cf79ddabd6f6d42a66b207292b3888668a7"
+    },
+    {
+      "source": "src/sim/vera_commander/army/expand.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/expand.rs",
+      "bytes": 41043,
+      "sha256": "f13d908dddc8c2d8d2205a7193478a6bae63c9331d28413fd59b075553eb9f8c"
+    },
+    {
+      "source": "src/sim/vera_commander/army/expand_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/expand_tests.rs",
+      "bytes": 20251,
+      "sha256": "05ec152b2c4057ed81c3947b8d1df99af1a11c6dc1e75e4348c1edb985fb2333"
+    },
+    {
+      "source": "src/sim/vera_commander/army/formation.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/formation.rs",
+      "bytes": 49804,
+      "sha256": "87cbbb28072236d13fde6c51f061a85dadede013eae79ea950007d07ec276f91"
+    },
+    {
+      "source": "src/sim/vera_commander/army/formation_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/formation_tests.rs",
+      "bytes": 51527,
+      "sha256": "6dca9f06ce8170ec8c21c1a734ab9f785c81546077591bbd8cd94472476b2990"
+    },
+    {
+      "source": "src/sim/vera_commander/army/home_guard.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/home_guard.rs",
+      "bytes": 12794,
+      "sha256": "ea803b236bf9f214261dafa5fa2c2734dc2c2fb74413c638651b608c6f2e6c41"
+    },
+    {
+      "source": "src/sim/vera_commander/army/home_guard_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/home_guard_tests.rs",
+      "bytes": 10760,
+      "sha256": "d1ab1cfec58b14df8204a2745f1c909ae240b58904eb96d38c7a1db966a0da75"
+    },
+    {
+      "source": "src/sim/vera_commander/army/kite.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/kite.rs",
+      "bytes": 5712,
+      "sha256": "2b6bab73677276026d4a8498a3ddb5bebfce75d4d1b1e6dd5a5baf29096a64a7"
+    },
+    {
+      "source": "src/sim/vera_commander/army/kite_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/kite_tests.rs",
+      "bytes": 9832,
+      "sha256": "b5da09057639840caad95a8fc1df66d87b1bc197fbc71cd8e13e64f1a78f8ae5"
+    },
+    {
+      "source": "src/sim/vera_commander/army/last_stand.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/last_stand.rs",
+      "bytes": 9235,
+      "sha256": "4d000265763da7277b30f35ddbd31e61756ab2d0e992c83168658235c1424428"
+    },
+    {
+      "source": "src/sim/vera_commander/army/liquidation.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/liquidation.rs",
+      "bytes": 17020,
+      "sha256": "4302ef6a6d9b8b6a4c8df065c4880be00bdd3b1eb9a53886a01ed6e62511bff7"
+    },
+    {
+      "source": "src/sim/vera_commander/army/objective.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/objective.rs",
+      "bytes": 12019,
+      "sha256": "4598adc8fb8a122f72d2aa6d5503b5d340d9b5d275c1842e922a41baf84f1b72"
+    },
+    {
+      "source": "src/sim/vera_commander/army/objective_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/objective_tests.rs",
+      "bytes": 17262,
+      "sha256": "81d76fb5e71f9481f98d16ad10b3fe374d063dd4ae5614d3c75385f390a56fed"
+    },
+    {
+      "source": "src/sim/vera_commander/army/obstacles.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/obstacles.rs",
+      "bytes": 19084,
+      "sha256": "a2b38f982b34fccd734bfd791a54dd8af99dea2aaaecf303c4ec0df0cb2564a5"
+    },
+    {
+      "source": "src/sim/vera_commander/army/reach.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/reach.rs",
+      "bytes": 36882,
+      "sha256": "382c536e29ccd8036b0acb1e2fe92e9852392b1905848fc60dc3ea936b8ab495"
+    },
+    {
+      "source": "src/sim/vera_commander/army/reach_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/reach_tests.rs",
+      "bytes": 40145,
+      "sha256": "7050064b60171f1a8d19cd37e27d7ba69b258a2de6b7316d0dd65ecbc75dfec8"
+    },
+    {
+      "source": "src/sim/vera_commander/army/scouting.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/scouting.rs",
+      "bytes": 39195,
+      "sha256": "c4a8a67711d16759fa9dde3ceb9bf8de1eefdd8b3a983e364163721b313679ec"
+    },
+    {
+      "source": "src/sim/vera_commander/army/sorties.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/sorties.rs",
+      "bytes": 17866,
+      "sha256": "1ae162b4b60c29ea020844053c73eead203fc655f5b5c34bbcc84f529e87e491"
+    },
+    {
+      "source": "src/sim/vera_commander/army/sorties_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/sorties_tests.rs",
+      "bytes": 23154,
+      "sha256": "3d5d962bd2c41f7a6cf45ae3375991c9044a4fd5f03b5bbcba559033e696f7fa"
+    },
+    {
+      "source": "src/sim/vera_commander/army/spy_watch.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/spy_watch.rs",
+      "bytes": 57327,
+      "sha256": "613f972583f530cabaa7ebf098d8621cb02647444ea0601d58235fcd7c5990bf"
+    },
+    {
+      "source": "src/sim/vera_commander/army/spy_watch_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/spy_watch_tests.rs",
+      "bytes": 45953,
+      "sha256": "42d39698ff87f71e8bc7397e7664cb397cc7a5c742e6d269d885488a8d68bdf1"
+    },
+    {
+      "source": "src/sim/vera_commander/army/strategy.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/strategy.rs",
+      "bytes": 23340,
+      "sha256": "22566d0d24be5142ffd0bdb45816b0897b236e24de8496f13f5252ea6aa670b3"
+    },
+    {
+      "source": "src/sim/vera_commander/army/strikes.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/strikes.rs",
+      "bytes": 38843,
+      "sha256": "46dcfe1dd89c3e627cb8f00ecf980cf43930b9c3cc363a32b69dcf7b97a139ab"
+    },
+    {
+      "source": "src/sim/vera_commander/army/superweapons.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/superweapons.rs",
+      "bytes": 25355,
+      "sha256": "6eec415abe8a0c3e2e0e6a51609500f3363b9c7758ebe1fc07165b78d29b7c0e"
+    },
+    {
+      "source": "src/sim/vera_commander/army/tactics.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/tactics.rs",
+      "bytes": 42757,
+      "sha256": "c3e6e87db8eeb1772a85c0cfa2a442c71cd4d0cd2c8650357687a72012d9308f"
+    },
+    {
+      "source": "src/sim/vera_commander/army/transports.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army/transports.rs",
+      "bytes": 87590,
+      "sha256": "e113ec827e25fe974d11f8720abb61eddb3916c6a4ff0b9c1e740df2f8033149"
+    },
+    {
+      "source": "src/sim/vera_commander/army.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army.rs",
+      "bytes": 199003,
+      "sha256": "2688ae4f9ec8d06599197e77566c83cfd06eb6ab9cede1bd58730f6ced37285a"
+    },
+    {
+      "source": "src/sim/vera_commander/army_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/army_tests.rs",
+      "bytes": 206340,
+      "sha256": "da876f8744453bea4be41c16334750b0fbe1c3c1b919b4683e647e6f4c23def7"
+    },
+    {
+      "source": "src/sim/vera_commander/Cargo.toml",
+      "path": "legacy/vera20k/src/sim/vera_commander/Cargo.toml",
+      "bytes": 2820,
+      "sha256": "99cc3ab399d01e0e7138e8f76257cbb9cecb564e00ec563b8bc8ebe6af01de7a"
+    },
+    {
+      "source": "src/sim/vera_commander/crew_plan.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/crew_plan.rs",
+      "bytes": 8651,
+      "sha256": "12e8de06faf865a11cc0cc4b828027d75bf0e76fee0ab56d1462c1c710d90bc2"
+    },
+    {
+      "source": "src/sim/vera_commander/crew_plan_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/crew_plan_tests.rs",
+      "bytes": 19347,
+      "sha256": "472ace3aaf51b1bab04490df3a86b3a489bb0e2e85f60fedd3b0b71b7272bfe4"
+    },
+    {
+      "source": "src/sim/vera_commander/groups.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/groups.rs",
+      "bytes": 29376,
+      "sha256": "83f71e1c18206bdf1f1da707e42599e9e5cc180310a1f4062e41f2b2d2bb1839"
+    },
+    {
+      "source": "src/sim/vera_commander/groups_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/groups_tests.rs",
+      "bytes": 8253,
+      "sha256": "366236cd1843fa88d59de25751986c141669a744e4094e51d574c0f5f9061697"
+    },
+    {
+      "source": "src/sim/vera_commander/harvester_route.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/harvester_route.rs",
+      "bytes": 61559,
+      "sha256": "a9f7e4b907d6af76495bc061b129fe147888991c9e2bf5253b137bd5f9801095"
+    },
+    {
+      "source": "src/sim/vera_commander/harvester_route_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/harvester_route_tests.rs",
+      "bytes": 67770,
+      "sha256": "c002fe07b09d16fb66c9f618069d6140d013fef7cbd0ca7762b480fd817ea33d"
+    },
+    {
+      "source": "src/sim/vera_commander/island_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/island_tests.rs",
+      "bytes": 6067,
+      "sha256": "253332603f0b5cd05e6d51598ba95dfe7828c16587a7d658d967ffeb43e31e4a"
+    },
+    {
+      "source": "src/sim/vera_commander/lib.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/lib.rs",
+      "bytes": 1608,
+      "sha256": "972d18c8d5f6ad05ab20932dc9e3177af3a23e92ee875e8fe2d6d71ca785beea"
+    },
+    {
+      "source": "src/sim/vera_commander/mod.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/mod.rs",
+      "bytes": 86212,
+      "sha256": "2201ea82e6ec14c2c40684db2bebc38f41474a5d660ddf806b23dfdcbf900656"
+    },
+    {
+      "source": "src/sim/vera_commander/model.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/model.rs",
+      "bytes": 104465,
+      "sha256": "0701e3b9aa514cbd34a5ca8dbfdcadc289a7ce2894f207369944ff0a7080f103"
+    },
+    {
+      "source": "src/sim/vera_commander/paradrop.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/paradrop.rs",
+      "bytes": 11279,
+      "sha256": "d0f2d9ce90c37aaaf173fa45920d2f9eafe359f15a299cd8afe9831ae143a860"
+    },
+    {
+      "source": "src/sim/vera_commander/paradrop_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/paradrop_tests.rs",
+      "bytes": 14854,
+      "sha256": "56359809fa2eccc090a23d29cc4b1b3f0d88f3b50b5942d30928ac4d00de11cc"
+    },
+    {
+      "source": "src/sim/vera_commander/power_margin.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/power_margin.rs",
+      "bytes": 7975,
+      "sha256": "55359820b15b68aef5d33e324104cea4ead634eb0396c1ec1925d5a672fd83d5"
+    },
+    {
+      "source": "src/sim/vera_commander/power_margin_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/power_margin_tests.rs",
+      "bytes": 11141,
+      "sha256": "6eabd49c6e73c0d51192f143acc7787cafd3f8eab733aea7afc8875a272b39b3"
+    },
+    {
+      "source": "src/sim/vera_commander/production.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/production.rs",
+      "bytes": 47753,
+      "sha256": "86181133f7ee4f8ef524e2557cab375de94994e8f3734c46b2366468c62fd456"
+    },
+    {
+      "source": "src/sim/vera_commander/production_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/production_tests.rs",
+      "bytes": 15270,
+      "sha256": "afa18a4a99f2fbe5632900032740d70544391dd934421e83253efdfcc38d4448"
+    },
+    {
+      "source": "src/sim/vera_commander/route.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/route.rs",
+      "bytes": 45602,
+      "sha256": "8c7d6d300547f9e6e16a8bcd9c97f2a63a5ced79998bb6d9944092510351d0fc"
+    },
+    {
+      "source": "src/sim/vera_commander/route_tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/route_tests.rs",
+      "bytes": 7700,
+      "sha256": "1d80c2658adb899992711fca934c3379af226736d98f65d60d9fcc49735a761d"
+    },
+    {
+      "source": "src/sim/vera_commander/team.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/team.rs",
+      "bytes": 101284,
+      "sha256": "db883865eec358d31cf0952764ddadccba6de5398bb2e592fc084a37a639140e"
+    },
+    {
+      "source": "src/sim/vera_commander/tests.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/tests.rs",
+      "bytes": 221033,
+      "sha256": "849fc8c7bebc0b49d3b35d9d553f19d2d6abf5f2134c64039bad71e41bf964b8"
+    },
+    {
+      "source": "src/sim/vera_commander/view.rs",
+      "path": "legacy/vera20k/src/sim/vera_commander/view.rs",
+      "bytes": 55976,
+      "sha256": "4ddf1b5bb451c7b37b5bc6808816569959a639b0db8b8714ca2f5d2082436452"
+    },
+    {
       "source": "src/sim/world/autoplay_compat.rs",
       "path": "legacy/vera20k/src/sim/world/autoplay_compat.rs",
       "bytes": 10553,
       "sha256": "5ac19c8a9eff1844067d58428719d0d5f6472408d50a9cd3b9e8657b7e374c46"
+    },
+    {
+      "source": "src/sim/world/substrate.rs",
+      "path": "legacy/vera20k/src/sim/world/substrate.rs",
+      "bytes": 32564,
+      "sha256": "55d2be14b72ed57e0e8d2a8327793e630b29ff59c95ffdd72b572257f65cf116"
     },
     {
       "source": "tools/autoplay_acceptance.py",

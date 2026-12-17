@@ -3,6 +3,7 @@ target = "wasm32-unknown-unknown"
 
 [target.wasm32-unknown-unknown]
 rustflags = [
+  "-C", "link-arg=--compress-relocations",
   "-C", "target-cpu=mvp",
   "-C", "target-feature=+mutable-globals,+sign-ext,+nontrapping-fptoint,+bulk-memory,+multivalue",
 ]

@@ -1,0 +1,2 @@
+# Continuation 15
+Ports six pure placement geometry and connectivity functions from legacy sim/control/placement.rs, plus a bounded counterfactual exit-preservation query with explicit unknown terrain handling. No placement command, paid product lifecycle, site clearing or automatic expansion yet. The query requires a complete local passability survey and bounds radius to 12 and existing foundation dimensions to 32. Two candidate tests, not executed. Research root unchanged.
