@@ -10,15 +10,15 @@ Bot 用于 VERA20K 电脑席位。Copilot 由玩家按键授权。两者共用 R
 
 ### Copilot 按键
 
-Ctrl+Alt+F 启用[开局、经济、增援与地面作战](docs/FRONT.md)。Ctrl+Alt+X 停止后续派遣。
+Ctrl+Alt+F 启用[开局、经济、增援与地面作战](docs/features/FRONT.md)。Ctrl+Alt+X 停止后续派遣。
 
-Ctrl+Alt+R 启用[开局、经济和地面部队生产](docs/REINFORCE.md)。仅生产和补充部队，未授权自动作战。
+Ctrl+Alt+R 启用[开局、经济和地面部队生产](docs/features/REINFORCE.md)。仅生产和补充部队，未授权自动作战。
 
-Ctrl+Alt+E 启用[开局与经济托管](docs/ECONOMY.md)，授权普通矿车补购和闲置派矿。
+Ctrl+Alt+E 启用[开局与经济托管](docs/features/ECONOMY.md)，授权普通矿车补购和闲置派矿。
 
 当前版本支持授权后自动展开基地车、排产和放置四类开局建筑，保留单单位移动。默认关闭。Ctrl+Alt+B 开始或停止开局，Ctrl+Alt+X 取消后续指令。Copilot 按键已通过模拟客户端验证。Bot 已独立完成原生长跑。
 
-详见 [开局托管、构建步骤和已知限制](docs/OPENING.md)。
+详见 [开局托管、构建步骤和已知限制](docs/features/OPENING.md)。
 
 - src/core 保存引擎无关的授权、任务和命令契约。
 - src/ra2 保存规则解释、开局决策、实体规划与领域任务实现。

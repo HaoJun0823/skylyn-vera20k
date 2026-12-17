@@ -12,12 +12,14 @@
 | `optimization/` | 性能与效率优化记录（optimization-v49/51/52、regression-recovery-v53、tactical-efficiency-v55） | 5 |
 | `v1-implementation/` | SkyLyn V1 逐阶段实现记录与迁移清单（V1_IMPLEMENTATION_01–87、MIGRATION_INVENTORY_58–87） | 111 |
 | `data/` | 对局基线数据索引与全历史文档导出清单（MANIFEST/SUMMARY + 归档说明） | 索引 |
+| [`baseline-120.md`](baseline-120.md) | **120 场对局基线测试**的脚本与规则说明：资产落点、`dev` 120 种子口径、固定参数、运行/判定/对照方法 | 1 |
 
 ## 来源与出处
 
 - `design|acceptance|history|optimization` 子类源自 `vera20k-autoplay` 仓库全分支全历史导出的 autoplay 文档（114 篇），原始来源逐篇记录在 [data/autoplay-docs-manifest.json](data/autoplay-docs-manifest.json)。
 - `v1-implementation/` 是 SkyLyn VERA20K 开发仓库自身阶段记录，原位于 `docs/` 根目录，按主题归入此处。
 - `data/` 的子文档对应对局基线数据（见 `data/` 内 README）。
+- `baseline-120.md` 配套的 runner（`tools/autoplay_benchmark.py`）与 manifest（`autoplay/benchmarks/v41.json`）从 `vera20k-autoplay` 原样复制，属运行资产而非历史文档，哈希记录在 [baseline-120.md](baseline-120.md) 第 1 节。
 
 ## 维护说明
 
