@@ -48,4 +48,4 @@ flowchart TD
 4. 任务有总期限、无进展期限、终态与资源释放；旧 TaskId 不可重新获得资源。
 5. SDK 返回只是一次尝试的即时证据，任务效果由领域观测判定。
 
-> 来源：`docs/ARCHITECTURE.md` 与 `docs/reference/AutoPlay_Architecture_Review.md`。本文件是面向复用的提炼，详细设计依据以原文为准。
+> 来源：`docs/ARCHITECTURE.md` 与 `docs/legacy/vera20k-autoplay/design/AutoPlay_Architecture_Review.md`。本文件是面向复用的提炼，详细设计依据以原文为准。

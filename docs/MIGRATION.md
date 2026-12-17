@@ -44,7 +44,7 @@
 4. 迁运输与 MCV 场景：同一根承诺跨占领、打包、返回，比较使用原有 Operation/AssetRecovery 与新统一契约。需要先完成宿主打包、前驱身份、可见性和命令窗口的 P0 验证。
 5. 验证 Bot 宿主与确定性/公平投影，最后恢复完整自主托管；然后再以 Minecraft 反证通用核心。
 
-`docs/reference/AutoPlay_Architecture_Review.md` 是 Astra 的详细审查报告，保留作为验证依据。其中已知 WASM 静态反例、未实测项目、原生基准限制仍适用。Alpha 01 没有修复或重新验证这些上游问题。
+`docs/legacy/vera20k-autoplay/design/AutoPlay_Architecture_Review.md` 是 Astra 的详细审查报告，保留作为验证依据。其中已知 WASM 静态反例、未实测项目、原生基准限制仍适用。Alpha 01 没有修复或重新验证这些上游问题。
 
 ## 不按文件数伪造迁移百分比
 

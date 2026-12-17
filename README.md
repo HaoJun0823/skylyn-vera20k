@@ -27,7 +27,7 @@ Ctrl+Alt+E 启用[开局与经济托管](docs/ECONOMY.md)，授权普通矿车�
 
 ## 设计与迁移依据
 
-阅读 `docs/ARCHITECTURE.md`、`docs/MIGRATION.md`，以及 `docs/reference/` 中的原讨论和 Astra 审查报告。
+阅读 `docs/ARCHITECTURE.md`、`docs/MIGRATION.md`，以及 `docs/legacy/vera20k-autoplay/design/` 中的原讨论和 Astra 审查报告。
 
 不按旧层号机械迁移；开发者确认 L0 解释、L1 决策、L2 调度、L3 **实体自主规划**、L4 执行。优先结构与功能可靠性，暂不要求性能等效，但不得绕过上游硬预算、原生权限或观察边界。
 
