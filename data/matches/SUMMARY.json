@@ -13,13 +13,13 @@
       "timeout": 18,
       "wallclock": 290,
       "won": 435,
-      "lost": 397
-    },
-    "autoplay-runs": {
-      "won": 765,
-      "lost": 302,
-      "wallclock": 55,
-      "timeout": 32
+      "lost": 397,
+      "runs": {
+        "won": 765,
+        "lost": 302,
+        "wallclock": 55,
+        "timeout": 32
+      }
     }
   },
   "csv_files": 28

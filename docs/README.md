@@ -4,8 +4,9 @@
 | --- | --- |
 | Architecture and responsibilities | [Architecture](ARCHITECTURE.md), [Five layers](FIVE_LAYERS.md) |
 | **Development baselines (key archives)** | [Codex rebuild brief](CODEX_REBUILD_BRIEF.md), [V4 migration & WASM AI engineering spec](V4_MIGRATION_ENGINEERING_SPEC.md), [L0/L3/L4 development spec v1.0](L0_L3_L4_DEVELOPMENT_SPEC.md) |
-| Current source and limitations | [Rebuild status](../REBUILD_STATUS.md), [Migration matrix](../MIGRATION_MATRIX.md), [Host gaps](../UPSTREAM_GAPS.md) |
-| Tests, benchmarks and video | [Test agent handoff](../TEST_AGENT.md), [Test results](../TEST_RESULTS.md), [Benchmark manifest](../benchmark.json) |
+| Current source and limitations | [Rebuild status](status/REBUILD_STATUS.md), [Migration matrix](status/MIGRATION_MATRIX.md), [Host gaps](status/UPSTREAM_GAPS.md) |
+| Tests, benchmarks and video | [Test agent handoff](status/TEST_AGENT.md), [Test results](status/TEST_RESULTS.md), [Benchmark manifest](status/benchmark.json) |
+| Evidence records | [C87 validation](evidence/C87_VALIDATION.json), [V1 migration inventory](evidence/v1-migration-inventory.json) |
 | Agent working agreement | [AGENTS.md](../AGENTS.md) |
 | Prior design studies | [Legacy archive](legacy/vera20k-autoplay/), [Phase two handoff](research/phase2/), [AutoPlay archive manifest](legacy/vera20k-autoplay/data/autoplay-docs-manifest.json) |
 | Pinned AutoPlay v4 source | [Legacy source index](../legacy/README.md) |

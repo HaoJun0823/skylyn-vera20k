@@ -6,7 +6,7 @@
 
 Bot 用于 VERA20K 电脑席位。Copilot 由玩家按键授权。两者共用 Runtime 和 Gateway。
 
-[文档目录](docs/README.md) · [测试 Agent 独立交接](TEST_AGENT.md) · [现有实测](TEST_RESULTS.md)
+[文档目录](docs/README.md) · [测试 Agent 独立交接](docs/status/TEST_AGENT.md) · [现有实测](docs/status/TEST_RESULTS.md)
 
 ### Copilot 按键
 

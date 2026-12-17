@@ -5156,7 +5156,7 @@
     },
     "autoplay-runs": {
       "original_path": "G:/Projects/_E_Projects/vera20k-autoplay-v4/autoplay-runs",
-      "archived_path": "E:/Projects/skylyn-vera20k/data/matches/autoplay-runs",
+      "archived_path": "E:/Projects/skylyn-vera20k/data/matches/autoplay-results/runs",
       "kept_files": 1176,
       "kept_bytes": 4924443,
       "file_index": [
@@ -23986,5 +23986,10 @@
     "archived_bytes": 9336213,
     "skipped_large_files": 2352,
     "skipped_large_bytes": 3227072353
-  }
+  },
+  "notes": [
+    {
+      "2026-12-17": "autoplay-runs（G盘 11 个批次）已并入 autoplay-results/runs/；source 字段保留原始来源，file_index 路径相对 archived_path"
+    }
+  ]
 }

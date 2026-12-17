@@ -79,7 +79,7 @@ python -B -m unittest discover -s tools -p test_native_smoke.py
 
 -   拟议新增 cargo clippy --locked --all-targets -- -D warnings；先记录基线，逐步消除旧债，不声称现已通过。
 -   Proposed Clippy gate: baseline first, then ratchet; no unverified pass claims.
--   Bot/Copilot 分别从适配器目录按锁定依赖构建；WASM smoke 和 native gate 按 TEST_AGENT.md 执行，迁移后更新入口。
+-   Bot/Copilot 分别从适配器目录按锁定依赖构建；WASM smoke 和 native gate 按 docs/status/TEST_AGENT.md 执行，迁移后更新入口。
 -   Build adapters separately with locked dependencies; follow existing test handoff until migrated.
 -   CI 按快速回归、适配器构建、外部原生验证分层；未配置 CI 时不得声称已配置。
 -   Layer CI; never claim unconfigured CI exists.
