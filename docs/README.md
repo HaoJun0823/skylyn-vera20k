@@ -9,6 +9,7 @@
 | Evidence records | [C87 validation](evidence/C87_VALIDATION.json), [V1 migration inventory](evidence/v1-migration-inventory.json) |
 | Agent working agreement | [AGENTS.md](../AGENTS.md) |
 | Prior design studies | [Legacy archive](legacy/vera20k-autoplay/), [Phase two handoff](research/phase2/), [AutoPlay archive manifest](legacy/vera20k-autoplay/data/autoplay-docs-manifest.json) |
+| Migration round records | [SkyLyn rounds R02–R12](development/rounds/) — development notes and manifests, several rounds partial/unverified |
 | Pinned AutoPlay v4 source | [Legacy source index](../legacy/README.md) |
 
 The three development-baseline documents under "Development baselines" are the authoritative input set for the ongoing rebuild: the Codex task brief (authorization & WP-A–F scope, architecture invariants), the engineering spec with the full v4 behavior chain and WASM SDK audit, and the L0/L3/L4 development spec (evidence grading, capability chain, advisory query catalog). Treat them as current-guide, not archive.

@@ -1,0 +1,57 @@
+{
+  "round": 6,
+  "includes_rounds": [
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "base": "skylyn-vera20k-full-20261218-050842.zip",
+  "base_sha256": "9aaed51fccdb6ba3ee56810e6f7d261738fa9c925f2e017db3a001c0fac87617",
+  "changed": [
+    "adapters/shared/host/counter.rs",
+    "adapters/shared/host/front.rs",
+    "src/ra2/runtime/front.rs",
+    "src/ra2/runtime/front/force.rs"
+  ],
+  "validation": {
+    "python_gate": "5 passed",
+    "rust_tests_added": 3,
+    "rust": "not run",
+    "wasm": "not run",
+    "game": "not run"
+  },
+  "files": {
+    "ROUND02.md": "3880870500fdf1e4936eb556aac76bb013d2d2a568504c4df05cb78576608ac9",
+    "ROUND03-manifest.json": "8b11c80923ae01aca5a847cad719fe5bd463132f7d8bd616b2c7e93a6b65eb7f",
+    "ROUND03.md": "cd8d27d592cbc64979867e993a974862cf5f2ead46d9058f97c2e53eb63adcb6",
+    "ROUND04-manifest.json": "1ed66a27759f6d9476a0332850839f53a5340ea707e9c6bae5797c01a30c5694",
+    "ROUND04.md": "8cbbbbc1e1031cd583ab2722f0535712eefbae2fe0c085e6ba052a15d5426436",
+    "ROUND05-manifest.json": "ed1c25935ae29d5f9bb3c259c9c610228fa155c230b594b4df3babdbe03d1e11",
+    "ROUND05.md": "7da1201c3ec925902fccdbcf76ec51d1080def2c4f5636f2f3fac9c06710c518",
+    "ROUND06.md": "a8b848e79f147d119e775fc09af4ebb0393cdfecbc4c4129e90fc435191dd6ca",
+    "adapters/shared/host.rs": "b268405506739e9404e29c41e5169015c1778f00cfc11b691d05648afe1e7f68",
+    "adapters/shared/host/counter.rs": "aecda843ef0466bb0bc5ac9f370f0f6e11b68bf13cf5babe406be386d5f50a2a",
+    "adapters/shared/host/front.rs": "e8de9c39a89b0ddbd5a61fc2f83a284e97bf597858965aee0728cf6e2a504c14",
+    "adapters/shared/host/reinforce.rs": "eef913dc9c0baff1173b2511bb1a979de6ea59680779aafce431d9f381fadcba",
+    "adapters/shared/host/service.rs": "1a3bbdd661ea897cf5444a7c2cc4653291c8dbc64bad39a54221b9d8ed4c5177",
+    "src/ra2/l0/combat.rs": "eb5767e6205c49f46e388962c3170d678fa2f2b05727cbcd930123f60a4839ab",
+    "src/ra2/l0/opening.rs": "eeef98bc0bcb86e31edb56c3a8371dd98202234a9ad288021097c03f36ac1314",
+    "src/ra2/runtime.rs": "cf6f8759a01bff87209bce0e1318a124706e20a8d0f9130a4919777f4189f679",
+    "src/ra2/runtime/front.rs": "07be8e0f51aafe2607d52e325c75409f44bf00690ae9a35bdc86c407c0f5a37c",
+    "src/ra2/runtime/front/force.rs": "d370bb65359849a402a8efffdb90e13aadfed78e73c14d8498537d77496a827c",
+    "src/ra2/runtime/front/rotation.rs": "4525cba62dad2eebb85c7b4c449935ed300a33d9ab71d7bb3a81d290c11344c7",
+    "src/ra2/runtime/front/tactics.rs": "2aa2bf2a430215a07ce2812e64fe2320f49f3f8a18bd4d15c6065b986bc8d669",
+    "src/ra2/runtime/reinforce.rs": "b57024fd2cdd9d68c3b904ce3a0993422e0be56726d30e16af2f7ea08efeb013",
+    "src/ra2/runtime/service.rs": "66066d0ac59ab61488fb7f617140c4098364f569b0a0b10de5761654d85e85f1",
+    "tests/runtime_counter.rs": "21381098fc0f1dc3e8935f4975b433e19105f9df805eddb6e95c01534fa697fc",
+    "tests/runtime_economy_roles.rs": "eb367250f7c77566ddff35fe2286496fd238c4ac5348b2b46db53dfe2b4c8356",
+    "tests/runtime_production_lanes.rs": "92fd1799e4d79ee6aeca52722b8447acdcff3cd12f35bbf9a17675e8b5cc4e72",
+    "tests/runtime_tactics.rs": "7bcaaffc1456966035e366b71faf1908eee9449b3f175e1f8743ee56e79ab57e",
+    "tests/snapshot_v2.rs": "bef81c1b79ac22d6c765d63c05220cdb53b17fe38769a81fc107592265a09b9a",
+    "tools/round02_gate.py": "eb5adf045c90f53b324eaa98240293f73802fd1fefd15dc2fe049b716b6e6198",
+    "tools/skylyn_audit120.py": "9a6b71da452d0c68d5b6cffa8f88e25eca328ca26673770e5b44705d162afae5",
+    "tools/test_round02_gate.py": "7cec08871c0addeb04d2e09223fbaa9764fb97ba267305c02db791617fcab396"
+  }
+}

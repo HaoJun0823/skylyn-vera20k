@@ -8,3 +8,6 @@ __pycache__/
 *.miora
 /_trash/
 /scripts/*.zip
+# Migration-II working bundle: vendored SDK, patches and per-step development
+# evidence. Kept locally for the verification tools, not committed to the repo.
+/migration2/

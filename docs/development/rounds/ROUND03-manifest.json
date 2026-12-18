@@ -1,0 +1,42 @@
+{
+  "round": 3,
+  "base": "skylyn-vera20k-full-20261218-050842.zip",
+  "base_sha256": "9aaed51fccdb6ba3ee56810e6f7d261738fa9c925f2e017db3a001c0fac87617",
+  "includes_rounds": [
+    2,
+    3
+  ],
+  "round03_changed_files": [
+    "adapters/shared/host.rs",
+    "adapters/shared/host/reinforce.rs",
+    "adapters/shared/host/service.rs",
+    "src/ra2/l0/opening.rs",
+    "src/ra2/runtime.rs",
+    "src/ra2/runtime/service.rs",
+    "tests/runtime_economy_roles.rs",
+    "tests/runtime_production_lanes.rs"
+  ],
+  "validation": {
+    "python_gate_tests": "5 passed",
+    "rust_regressions_added": 11,
+    "rust_compilation": "not run",
+    "wasm_build": "not run",
+    "game_runs": "not run"
+  },
+  "files": {
+    "ROUND02.md": "3880870500fdf1e4936eb556aac76bb013d2d2a568504c4df05cb78576608ac9",
+    "ROUND03.md": "cd8d27d592cbc64979867e993a974862cf5f2ead46d9058f97c2e53eb63adcb6",
+    "adapters/shared/host.rs": "6a824260906431f7dd5aa78441cc9cca021a88cdd3d736c8baedf01406bcaa8f",
+    "adapters/shared/host/reinforce.rs": "c332dda18dbb5e87009771b585859d11307baf18162685cdb0ed7cb6e481ada0",
+    "adapters/shared/host/service.rs": "1a3bbdd661ea897cf5444a7c2cc4653291c8dbc64bad39a54221b9d8ed4c5177",
+    "src/ra2/l0/opening.rs": "eeef98bc0bcb86e31edb56c3a8371dd98202234a9ad288021097c03f36ac1314",
+    "src/ra2/runtime.rs": "cf6f8759a01bff87209bce0e1318a124706e20a8d0f9130a4919777f4189f679",
+    "src/ra2/runtime/service.rs": "66066d0ac59ab61488fb7f617140c4098364f569b0a0b10de5761654d85e85f1",
+    "tests/runtime_economy_roles.rs": "eb367250f7c77566ddff35fe2286496fd238c4ac5348b2b46db53dfe2b4c8356",
+    "tests/runtime_production_lanes.rs": "be4d41b28cb25967dffde1dfe3b841e070dc7105288bf3fdff098db84b903439",
+    "tests/snapshot_v2.rs": "bef81c1b79ac22d6c765d63c05220cdb53b17fe38769a81fc107592265a09b9a",
+    "tools/round02_gate.py": "eb5adf045c90f53b324eaa98240293f73802fd1fefd15dc2fe049b716b6e6198",
+    "tools/skylyn_audit120.py": "9a6b71da452d0c68d5b6cffa8f88e25eca328ca26673770e5b44705d162afae5",
+    "tools/test_round02_gate.py": "7cec08871c0addeb04d2e09223fbaa9764fb97ba267305c02db791617fcab396"
+  }
+}
