@@ -1,0 +1,255 @@
+{
+  "note": {
+    "mode": "diagnostic (bot WASM in computer seat; not a fair V41 pair)",
+    "sim_bench": "E:/Projects/vera20k/target/owned-worktrees/1cd1e4a5ab9c9602/fast/sim-bench.exe",
+    "wasm": "E:\\Projects\\skylyn-vera20k\\adapters\\vera20k-bot\\target\\wasm32-unknown-unknown\\release\\skylyn_bot.wasm",
+    "ra2_dir": "I:\\SteamLibrary\\steamapps\\common\\Command & Conquer Red Alert II",
+    "ticks": 200000,
+    "difficulty": "hard",
+    "opponent_ai": "Original AI (seat 2)",
+    "seat1_country_from": "v41 case.local",
+    "seat2_country_from": "v41 case.opponent",
+    "cases": 120,
+    "started": "2026-12-17 23:29:30"
+  },
+  "total": 120,
+  "outcomes": {
+    "lost": 79,
+    "unresolved": 41
+  },
+  "v41_baseline_outcomes": {
+    "lost": 60,
+    "won": 30,
+    "wallclock": 27,
+    "timeout": 3
+  },
+  "bot_stopped": {
+    "no": 78,
+    "None": 41,
+    "yes": 1
+  },
+  "bot_stop_reasons": {
+    "-": 78,
+    "None": 41,
+    "\"the": 1
+  },
+  "exit_codes": {
+    "0": 79,
+    "1": 29,
+    "timeout": 12
+  },
+  "wall_s": {
+    "total": 31503.4,
+    "mean": 262.5,
+    "max": 600.5
+  },
+  "c1_built_total": 3950,
+  "c1_units_lost_total": 5307,
+  "errors": [
+    {
+      "seed": 20069,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20096,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20121,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20155,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20195,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20222,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20364,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20430,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20452,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20493,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20501,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20507,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20521,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20544,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20551,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20553,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20556,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20561,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20566,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20568,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20571,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20578,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20591,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20603,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20607,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20617,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20638,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20656,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20662,
+      "exit_code": "timeout",
+      "error": "wall timeout 600s"
+    },
+    {
+      "seed": 20966,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20969,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20973,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20988,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20997,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 20999,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 21000,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 21004,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 21007,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 21012,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 21015,
+      "exit_code": 1,
+      "error": ""
+    },
+    {
+      "seed": 21020,
+      "exit_code": 1,
+      "error": ""
+    }
+  ]
+}

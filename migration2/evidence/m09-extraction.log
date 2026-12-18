@@ -1,0 +1,3 @@
+PASS: 588 legacy files match recorded SHA-256 and lengths
+PASS: Cargo manifests and active-source import/command boundary
+NOTE: Rust compile, tests, WASM loading and gameplay are not covered by this check.

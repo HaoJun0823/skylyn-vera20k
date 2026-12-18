@@ -257,6 +257,11 @@ impl Director {
     /// Observe one host-projected frame. A directive changes immediately only
     /// for urgent recovery; ordinary changes wait out the minimum commitment.
     pub fn observe(&mut self, now: u64, signals: Signals) -> Option<ObjectiveChange> {
+        self.observe_with_points(now,signals,Some(signals.fighting_points))
+    }
+
+    /// Missing or partial native force samples cannot create a zero-strength loss.
+    pub fn observe_with_points(&mut self,now:u64,signals:Signals,points:Option<i32>)->Option<ObjectiveChange>{
         self.had_yard |= signals.yards > 0;
         self.field_operation = (signals.campaign || signals.field_without_builder)
             && !self.had_yard
@@ -270,7 +275,7 @@ impl Director {
         } else {
             self.income_stable_since = None;
         }
-        let force_recovery = self.observe_force(now, signals.fighting_points);
+        let force_recovery = points.and_then(|p|self.observe_force(now,p));
 
         let threatened = self.raided_now || self.last_raid_at
             .is_some_and(|at| now.saturating_sub(at) < BASE_QUIET_FRAMES);

@@ -1,0 +1,1607 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -1,8 +1,11 @@
+ //! Shared seat projection. No partial census may authorize expenditure.
+ pub(super) struct Port<'a> {
++    pub(super) frame:u64,
++    pub(super) protected:&'a std::collections::BTreeSet<i64>,
+     pub(super) identities: Option<&'a IdentityLedger>,
+     pub(super) expansion_recruit:Option<&'a skylyn::ra2::runtime::expansion::Recruit>,
+     pub(super) observed_expansion:Option<&'a skylyn::ra2::runtime::expansion::Quote>,
++    pub(super) initial_sites:&'a [skylyn::ra2::runtime::InitialSite],
+     pub(super) observed_hospital:Option<&'a skylyn::ra2::runtime::hospital::Frame>,
+     pub(super) observed_ability:Option<&'a skylyn::ra2::runtime::ability::Frame>,
+     pub(super) observed_theater: Option<&'a skylyn::ra2::runtime::theater::Frame>,
+@@ -298,6 +301,17 @@
+                 || m == 255
+         })
+ }
++fn initial_site(a:&Asset,now:u64)->Option<skylyn::ra2::runtime::InitialSite>{
++    let Role::Maker(into)=a.role else{return None;};
++    if a.cell.0==NO_HANDLE{return None;}
++    let cell=Cell(a.cell.0);
++    // Actual conversion origin is the unit cell for small foundations, one
++    // NW for larger ones. Art Foundation is not exposed by the pinned SDK.
++    let nw=cell.x().checked_sub(1).zip(cell.y().checked_sub(1))
++        .map(|(x,y)|CellKey(Cell::at(x,y).0));
++    Some(skylyn::ra2::runtime::InitialSite{tick:now,actor:a.id,from:a.ty,into,at:a.cell,
++        origins:[Some(a.cell),nw]})
++}
+ fn survey(
+     st: &State,
+     me: House,
+@@ -311,14 +325,16 @@
+     let session = st.run.as_ref()?;
+     let mut assets = vec![];
+     let mut offers = vec![];
+-    let tactical = AUTONOMOUS && session.combat && (now / 15) % 2 == 1;
+-    let line = line(me)?;
++    let tactical = AUTONOMOUS && session.combat && (st.delegation.forces||st.delegation.abilities) && (now / 15) % 2 == 1;
++    let line=if AUTONOMOUS{line(me).unwrap_or(Line::Contested)}else{line(me)?};
+     let auxiliary = if AUTONOMOUS {service::auxiliary(me)} else {AuxiliaryLines::default()};
+     let native_land = AUTONOMOUS.then(|| (
+         service::vehicle(me).unwrap_or(Line::Contested),
+         reinforce::infantry(me).unwrap_or(Line::Contested),
+     ));
+-    let own = pages::<32>(
++    // Same-frame cursor only: 128*16 permits up to 2048 returned own
++    // handles without doubling Find calls. Remaining fuel still gates reads.
++    let own = pages::<128>(
+         Find::objects()
+             .owned_by(me)
+             .where_prop(Prop::OnMap, Op::Eq, 1),
+@@ -337,7 +353,7 @@
+         }
+     };
+     let mut rows = Vec::with_capacity(handles.len());
+-    for raw in handles {
++    for &raw in &handles {
+         if client::budget_left() < MIN_BUDGET {
+             return None;
+         }
+@@ -382,8 +398,14 @@
+                 client::get(u, Prop::UnderConstruction).ok()? == 0,
+             ),
+         };
+-        if st.delegation.allows_entity(domain, grouped(u)) {
++        if st.delegation.allows_entity(domain, grouped(u))
++            && unselected(u)&&!st.protected.contains(me.0,raw) {
+             auth.allowed.insert((id, domain));
++            // A deployment changes a force into a construction asset and
++            // can invoke native fallback movement; require both domains.
++            if matches!(role,Role::Maker(_))&&st.delegation.production{
++                auth.allowed.insert((id,Domain::Production));
++            }
+         }
+         assets.push(Asset {
+             id,
+@@ -394,7 +416,7 @@
+             radar: radar(TypeRef(ty), role),
+         });
+     }
+-    if (line == Line::Empty && (st.run.as_ref()?.runtime.needs_offers(&assets)
++    if st.delegation.production && client::budget_left()>=230_000 && (line == Line::Empty && (st.run.as_ref()?.runtime.needs_offers(&assets)
+             || AUTONOMOUS && !tactical && st.run.as_ref()?.runtime.idle())
+         || AUTONOMOUS && !tactical && auxiliary.defense == Line::Empty
+             && assets.iter().any(|a|a.ready && a.role==Role::Building(skylyn::ra2::l0::plan_policy::BuildPlanItem::Weapons)))
+@@ -409,16 +431,18 @@
+         .unwrap_or_default()
+         {
+             if client::budget_left() < MIN_BUDGET {
+-                return None;
++                offers.clear();break;
+             }
+             let t = TypeRef(raw);
+-            if let Role::Building(item) = classify(t)? {
++            let Some(role)=classify(t)else{offers.clear();break;};
++            if let Role::Building(item) = role {
+                 if item==skylyn::ra2::l0::plan_policy::BuildPlanItem::Defense && !AUTONOMOUS {continue;}
++                let (Ok(cost),Ok(power))=(client::get(t,Prop::Cost),client::get(t,Prop::Power))else{offers.clear();break;};
+                 offers.push(Offer {
+                     item,
+                     product: raw,
+-                    cost: client::get(t, Prop::Cost).ok()?,
+-                    power: client::get(t, Prop::Power).ok()?,
++                    cost,
++                    power,
+                 });
+             }
+         }
+@@ -441,7 +465,7 @@
+     let cash = client::get(me, Prop::Money).ok()?;
+     // One economy phase can reuse the ordinary visible-enemy scan for
+     // a real maker quote; no speculative fog or extra income inference.
+-    let maker_phase=AUTONOMOUS&&!tactical&&session.combat&&session.reinforce&&session.economy
++    let maker_phase=AUTONOMOUS&&!tactical&&st.delegation.forces&&st.delegation.production&&session.combat&&session.reinforce&&session.economy
+         &&now%120<15&&target.is_none()&&cash>=9000&&client::budget_left()>=650_000
+         &&native_land.is_some_and(|(v,_)|v==Line::Empty)&&session.runtime.expansion_recruit_allowed(now)
+         &&assets.iter().filter(|a|a.role==Role::Truck).count()>=2
+@@ -468,7 +492,9 @@
+     let mut naval_types=Vec::new();
+     let mut maker_types=Vec::new();
+     let mut composition_review=false;
+-    let district = if session.economy {
++    let district = if session.economy && client::budget_left()>=
++        (if AUTONOMOUS{230_000}else{MIN_BUDGET}) {
++        (||{
+         let shared_truck_quote = AUTONOMOUS && session.reinforce
+             && assets.iter().any(|a| a.role == Role::Truck);
+         let mut d = service::district(me, &assets, &auth, cash, !tactical, shared_truck_quote)?;
+@@ -512,6 +538,7 @@
+             roster.matchup=composition::survey(me,now,&assets,roster,d.vehicle);
+         }
+         Some(d)
++        })()
+     } else {
+         None
+     };
+@@ -575,18 +602,18 @@
+     let front = if st.run.as_ref()?.combat
+         && (!AUTONOMOUS || tactical && !mobility_phase && !specialist_phase && expansion_quote.is_none() && front_contacts.is_some() && client::budget_left() >= 230_000)
+     {
+-        front::survey(
++        district.as_ref().and_then(|d|d.roster.as_ref()).and_then(|roster|front::survey(
+             me,
+             st.delegation,
+             &assets,
+-            district.as_ref()?.roster.as_ref()?,
++            roster,
+             &mut auth,
+             front_contacts.map(|(ground,complete,air,sea)|(ground,complete,!air.is_empty()||!sea.is_empty())),
+             &session.runtime.combat_priority(),
+             &session.runtime.combat_objectives(),
+             &session.runtime.combat_recon_goals(),
+             now,
+-        )
++        ))
+     } else {
+         None
+     };
+@@ -594,7 +621,7 @@
+     // is independent of this phase; the Defense grid remains cheap evidence.
+     let aux_phase=!tactical && expansion_recruit.is_none() && !composition_review && (now/30)%2==0 && target.is_none()
+         && !matches!(auxiliary.defense,Line::Ready(_));
+-    let mut aux_production = if AUTONOMOUS && session.reinforce {
++    let mut aux_production = if AUTONOMOUS && session.reinforce && client::budget_left()>=230_000 {
+         let contacts=session.runtime.sea_contacts(now);
+         aux_production::project(me,&assets,&auth,&rows,&offers,&contacts,&naval_types,auxiliary,line,cash,now,aux_phase)
+     }else{Default::default()};
+@@ -605,6 +632,7 @@
+     aux_production.ability=ability_frame;
+     aux_production.hospital=hospital_frame;
+     aux_production.expansion=expansion_quote;
++    aux_production.initial_sites=assets.iter().filter_map(|a|initial_site(a,now)).collect();
+     aux_production.expansion_recruit=expansion_recruit;
+     let region_phase=AUTONOMOUS&&!tactical&&aux_production.expansion_recruit.is_none()&&!aux_phase&&!composition_review&&target.is_none()
+         &&line==Line::Empty&&cash>=6000&&!matches!(auxiliary.defense,Line::Ready(_))
+@@ -618,17 +646,21 @@
+         aux_production.specialist_recruit=specialist::recruit(me,&own_types,now,
+             session.runtime.specialist_recruit_allowed(Kind::Engineer),session.runtime.specialist_recruit_allowed(Kind::Spy));
+     }
+-    let mut defense = if AUTONOMOUS {
++    let mut defense = if AUTONOMOUS && client::budget_left()>=180_000 {
+         defense::project(me,&assets,&auth,&rows,auxiliary.defense,line,cash,
+             !tactical && aux_production.expansion_recruit.is_none() && !aux_phase && !composition_review && aux_production.regional.is_none(),&offers,session.runtime.approaching_air(now),cash.saturating_sub(session.runtime.committed()))
+     } else { Default::default() };
+     defense.observed_air=air_sample;
++    // Secondary projectors can add force/ability grants; apply the same
++    // final authority mask to every projected actor. Facts are not erased.
++    auth.allowed.retain(|(id,domain)|st.delegation.allows_entity(*domain,grouped(Techno(id.native)))
++        &&!st.protected.contains(me.0,id.native)&&unselected(Techno(id.native)));
+     if u64::try_from(client::frame()).ok()? != stamp.tick {
+         return None;
+     }
+     Some(HostSnapshot {
+         stamp,
+-        own_handles: rows.into_iter().map(|(handle, _)| handle).collect(),
++        own_handles: handles,
+         own_pages: page_count,
+         own_types,
+         auxiliary,
+@@ -660,6 +692,7 @@
+         let Some(me) = allowed_viewer().filter(|m| m.0 == self.me) else {
+             return false;
+         };
++        let Some(grant)=current_grant(me,self.delegation)else{return false;};
+         let u = Techno(id.native);
+         let domain = if matches!(cmd,Request::Ability{..}) {Domain::Abilities} else if matches!(
+             cmd,
+@@ -685,12 +718,24 @@
+         };
+         if domain==Domain::Forces&&!matches!(cmd,Request::Specialist{..})
+             &&self.blocked_specialist.contains(&id.native){return false;}
++        let dual=matches!(cmd,Request::Deploy{..})||matches!(cmd,Request::Expansion{a} if a.post.is_none());
++        let protected=self.protected;
++        if matches!(cmd,Request::Specialist{action,..} if match action{
++            skylyn::ra2::runtime::specialist::Action::Board{carrier,..}=>protected.contains(&carrier.id.native)||!unselected(Techno(carrier.id.native)),
++            skylyn::ra2::runtime::specialist::Action::Unload{passenger,..}=>protected.contains(&passenger.id.native)||!unselected(Techno(passenger.id.native)),
++            _=>false,
++        }){return false;}
++        if matches!(cmd,Request::Mobility{action:skylyn::ra2::runtime::mobility::Action::Ferry{..},..})
++            &&self.observed_mobility.is_none_or(|f|f.units.iter().find(|a|a.id==id)
++                .is_none_or(|a|a.cargo.iter().any(|(raw,_)|protected.contains(raw)||!unselected(Techno(*raw))))){return false;}
+         if id.session != self.session
++            || protected.contains(&id.native)||!unselected(u)
++            || dual&&!grant.domain_enabled(Domain::Production)
+             || client::budget_left() < MIN_BUDGET
+             || client::get(u, Prop::Owner) != Ok(me.0)
+             || client::get(u, Prop::OnMap) != Ok(1)
+             || !client::get(u, Prop::HealthPercent).is_ok_and(|hp| hp > 0)
+-            || !self.delegation.allows_entity(domain, grouped(u))
++            || !grant.allows_entity(domain, grouped(u))
+         {
+             return false;
+         }
+@@ -849,6 +894,8 @@
+             }
+             Request::Deploy { from, into, at }
+                 if t == from
++                    && self.initial_sites.iter().any(|q|q.actor==id&&q.from==from&&q.into==into
++                        &&q.at==at&&u64::try_from(client::frame()).ok()==Some(q.tick))
+                     && role == Some(Role::Maker(into))
+                     && idle(u)
+                     && client::get(u, Prop::Cell) == Ok(at.0)
+@@ -954,7 +1001,9 @@
+             },
+             _ => 0,
+         };
+-        let accepted = client::budget_left() >= MIN_BUDGET && send(me, &order);
++        let accepted = client::budget_left() >= MIN_BUDGET
++            && u64::try_from(client::frame()).ok()==Some(self.frame) && unselected(u)
++            && send(me, &order,u,domain,grant,dual);
+         if accepted { self.committed = self.committed.saturating_add(new_commitment); }
+         accepted
+     }
+@@ -972,22 +1021,41 @@
+     if now < session.next {
+         return;
+     }
++    if session.identities.has_gap(){
++        st.session=st.session.saturating_add(1);
++        st.epoch=st.epoch.saturating_add(1);
++        let Some(session)=st.run.as_mut()else{return;};
++        let flags=(session.runtime.transport_events_enabled(),session.runtime.spy_events_enabled(),session.runtime.ability_events_enabled());
++        let pending=session.runtime.suspend_production();
++        session.runtime=Runtime::new(now,st.session,st.epoch);
++        session.runtime.restore_production(pending);
++        session.runtime.set_transport_events(flags.0);
++        session.runtime.set_spy_events(flags.1);
++        session.runtime.set_ability_events(flags.2);
++        // Gap remains marked until a complete observation replaces identities.
++    }
+     st.run.as_mut().unwrap().next = now.saturating_add(15);
+     let mut identities = st.run.as_ref().unwrap().identities.clone();
+     let fuel_before = client::budget_left();
+     let Some(mut f) = survey(st, me, now, &mut identities) else {
+         let session = st.run.as_mut().unwrap();
+         session.skipped_snapshots += 1;
++        session.identities.mark_gap();
+         if AUTONOMOUS && now % 600 < 15 {
+             client::log("skylyn incomplete survey");
+         }
+         return;
+     };
++    if current_grant(me,st.delegation).is_none(){
++        st.cancel();return;
++    }
+     if AUTONOMOUS && client::budget_left() < 225_000 {
+         f.front = None;
+     }
+     if AUTONOMOUS && client::budget_left() < 155_000 {
+-        st.run.as_mut().unwrap().skipped_snapshots += 1;
++        let session=st.run.as_mut().unwrap();
++        session.skipped_snapshots += 1;
++        session.identities=identities; // census succeeded; no writer ran
+         return;
+     }
+     let Some(session) = st.run.as_ref() else {
+@@ -1050,9 +1118,13 @@
+     }
+     if let Some(q)=&f.aux_production.expansion_recruit{record(q.ty,q.cost);}
+     if let Some(q)=f.aux_production.specialist_recruit{record(q.ty,q.cost);}
++    let protected=st.protected.for_house(me.0);
+     let mut writer = Port {
++        frame:f.now,
++        protected:&protected,
+         expansion_recruit:f.aux_production.expansion_recruit.as_ref(),
+         observed_expansion:f.aux_production.expansion.as_ref(),
++        initial_sites:&f.aux_production.initial_sites,
+         observed_ability:f.aux_production.ability.as_ref(),
+         observed_hospital:f.aux_production.hospital.as_ref(),
+         observed_theater:f.aux_production.theater.as_ref(),
+--- a/adapters/vera20k-bot/src/lib.rs
++++ b/adapters/vera20k-bot/src/lib.rs
+@@ -4,7 +4,8 @@
+     core::{ActorId, Authority, CommandSink, Delegation, Domain, Fact},
+     ra2::CellKey,
+ };
+-use std::cell::RefCell;
++use std::{cell::RefCell,collections::{BTreeMap,BTreeSet}};
++use skylyn::ra2::runtime::seat;
+ use vera20k_sdk::{Category, Event, EventRecord, Find, NO_HANDLE, Op, Order, Trigger, prelude::*};
+ #[path = "../../shared/host.rs"]
+ mod host;
+@@ -24,8 +25,7 @@
+ fn allowed_viewer() -> Option<House> {
+     let h = House(client::get(Global, Prop::SeatHouse).ok()?);
+     (h.0 != NO_HANDLE
+-        && client::get(h, Prop::IsDefeated) == Ok(0)
+-        && client::get(h, Prop::ControlDomains).is_ok_and(|bits| bits & 3 == 3))
++        && client::get(h, Prop::IsDefeated) == Ok(0))
+     .then_some(h)
+ }
+ fn unselected(_: Techno) -> bool {
+@@ -37,12 +37,21 @@
+ fn announce(s: &str) {
+     client::log(s)
+ }
+-fn send(h: House, order: &Order) -> bool {
+-    if allowed_viewer() != Some(h) {
+-        return false;
+-    }
+-    let ok = h.order(order).is_ok();
+-    client::log(if ok { "skylyn sent" } else { "skylyn rejected" });
++fn native_grant(h:House)->Option<Delegation>{
++    if allowed_viewer()!=Some(h){return None;}
++    seat::delegation(client::get(h,Prop::ControlDomains).ok()?)
++}
++fn current_grant(h:House,planned:Delegation)->Option<Delegation>{
++    native_grant(h).filter(|live|*live==planned)
++}
++fn send(h:House,order:&Order,actor:Techno,domain:Domain,planned:Delegation,dual:bool)->bool{
++    // The host's seat gate is not a substitute for the guest's domain grant.
++    // Re-read at the last possible point, after all expensive preflight reads.
++    let live=native_grant(h);
++    if !seat::current(planned,live,domain,grouped(actor))
++        ||dual&&!planned.domain_enabled(Domain::Production){return false;}
++    let ok=h.order(order).is_ok();
++    client::log(if ok{"skylyn sent"}else{"skylyn rejected"});
+     ok
+ }
+ #[derive(Default)]
+@@ -51,20 +60,18 @@
+     epoch: u64,
+     delegation: Delegation,
+     run: Option<host::Session>,
+-    suspended: Option<host::SuspendedOrders>,
++    suspended: BTreeMap<i64,host::SuspendedOrders>,
++    protected: seat::ManualHolds,
+     last: Option<u64>,
+-    subscribed: bool,
+-    transport_events: bool,
+-    spy_events: bool,
+-    ability_events:bool,
+-    transport_house: Option<i64>,
++    subscribed:BTreeSet<i64>,
++    event_flags:BTreeMap<i64,(bool,bool,bool)>,
+     #[cfg(feature = "host-probes")]
+     probe_events: u8,
+ }
+ impl State {
+     fn cancel(&mut self) {
+         if let Some(session) = self.run.take() {
+-            self.suspended = Some(session.suspend());
++            self.suspended.insert(session.viewer,session.suspend());
+         }
+         self.epoch = self.epoch.saturating_add(1);
+     }
+@@ -86,7 +93,7 @@
+         if st.last.is_some_and(|last|u64::try_from(client::frame()).is_ok_and(|now|now<last)){return;}
+         if let Some(s)=st.run.as_mut().filter(|s|s.viewer==me.0){
+             s.runtime.ability_event(at,e.id,e.cell);
+-        }else if let Some(s)=st.suspended.as_mut(){
++        }else if let Some(s)=st.suspended.get_mut(&me.0){
+             s.ability_event(me.0,at,e.id,e.cell);
+         }
+     });
+@@ -105,7 +112,7 @@
+         if st.last.is_some_and(|last|u64::try_from(client::frame()).is_ok_and(|now|now<last)){return;}
+         if let Some(s)=st.run.as_mut().filter(|s|s.viewer==me.0){
+             s.runtime.spy_event(at,e.subject,e.other);
+-        }else if let Some(s)=st.suspended.as_mut(){
++        }else if let Some(s)=st.suspended.get_mut(&me.0){
+             s.spy_event(me.0,at,e.subject,e.other);
+         }
+     });
+@@ -125,7 +132,7 @@
+         if st.last.is_some_and(|last|u64::try_from(client::frame()).is_ok_and(|now|now<last)){return;}
+         if let Some(s)=st.run.as_mut().filter(|s|s.viewer==me.0){
+             s.runtime.transport_event(event);
+-        }else if let Some(s)=st.suspended.as_mut(){
++        }else if let Some(s)=st.suspended.get_mut(&me.0){
+             s.transport_event(me.0,event);
+         }
+     });
+@@ -152,26 +159,35 @@
+     };
+     STATE.with(|cell| {
+         let mut st = cell.borrow_mut();
+-        let Some(me) = allowed_viewer() else {
+-            if st.run.is_some() {
+-                st.cancel()
+-            }
++        // Detect rewind even when all domains or the seat itself are unavailable.
++        if st.last.is_some_and(|t|t>now){
++            st.cancel();
++            st.suspended.clear();
++            st.subscribed.clear();
++            st.event_flags.clear();
++            st.protected.clear_match();
++            host::invalidate();
++        }
++        st.last=Some(now);
++        let Some(me)=allowed_viewer()else{
++            if st.run.is_some(){st.cancel();}
++            st.delegation=Delegation::default();
+             return;
+         };
+-        if st.last.is_some_and(|t| t > now) || st.run.as_ref().is_some_and(|s| s.viewer != me.0) {
+-            st.cancel();
+-        }
+-        if st.last.is_some_and(|t| t > now) {
+-            st.suspended = None;
+-            st.subscribed=false;
+-            st.transport_house=None;
+-            st.transport_events=false;
+-            st.spy_events=false;
+-            st.ability_events=false;
+-        }
+-        st.last = Some(now);
+-        if !st.subscribed {
+-            for (event, key) in [(Event::ORDER_REFUSED, 1), (Event::COMMANDED, 2)] {
++        let Some(grant)=native_grant(me)else{
++            if st.run.is_some(){st.cancel();}
++            st.delegation=Delegation::default();
++            return;
++        };
++        // Changes in *any* domain revoke the old proposal epoch. Retain only
++        // same-house observational obligations; no old task leases survive.
++        if st.run.as_ref().is_some_and(|s|s.viewer!=me.0)||st.delegation!=grant{
++            if st.run.is_some(){st.cancel();}
++            st.delegation=grant;
++        }
++        if !(grant.production||grant.forces||grant.abilities){return;}
++        if st.subscribed.insert(me.0) {
++            for (event, key) in [(Event::ORDER_REFUSED, REFUSED), (Event::COMMANDED, ACCEPTED)] {
+                 let registration = Trigger::on(event).house(me).enqueue(key).done();
+                 #[cfg(feature = "host-probes")]
+                 client::log(&format!(
+@@ -180,26 +196,18 @@
+                 ));
+                 let _ = registration;
+             }
+-            st.subscribed = true;
+-        }
+-        if st.transport_house!=Some(me.0){
++        }
++        if !st.event_flags.contains_key(&me.0){
+             let entered=Trigger::on(Event::TRANSPORT_ENTERED).house(me).where_prop(Prop::Owner,Op::Eq,me.0).where_other(Prop::Owner,Op::Eq,me.0).enqueue(ENTERED).done().is_ok();
+             let exited=Trigger::on(Event::TRANSPORT_EXITED).house(me).where_prop(Prop::Owner,Op::Eq,me.0).where_other(Prop::Owner,Op::Eq,me.0).enqueue(EXITED).done().is_ok();
+-            st.transport_events=entered&&exited;
+-            st.spy_events=Trigger::on(Event::SPIED_BY).house(me)
+-                .where_other(Prop::Owner,Op::Eq,me.0).enqueue(SPIED).done().is_ok();
+-            st.ability_events=Trigger::on(Event::SUPER_WEAPON_LAUNCHED).house(me).enqueue(LAUNCHED).done().is_ok();
+-            st.transport_house=Some(me.0);
++            let spy=Trigger::on(Event::SPIED_BY).house(me).where_other(Prop::Owner,Op::Eq,me.0).enqueue(SPIED).done().is_ok();
++            let ability=Trigger::on(Event::SUPER_WEAPON_LAUNCHED).house(me).enqueue(LAUNCHED).done().is_ok();
++            st.event_flags.insert(me.0,(entered&&exited,spy,ability));
+         }
+         if st.run.is_none() {
+             host::invalidate();
+-            st.session = st.session.saturating_add(1);
+-            st.delegation = Delegation {
+-                production: true,
+-                forces: true,
+-                abilities:client::get(me,Prop::ControlDomains).is_ok_and(|b|b&4==4),
+-                ..Default::default()
+-            };
++            st.session=st.session.saturating_add(1);
++            st.epoch=st.epoch.saturating_add(1);
+             st.run = Some(host::Session {
+                 identities: Default::default(),
+                 skipped_snapshots: 0,
+@@ -211,13 +219,11 @@
+                 next: now,
+                 runtime: skylyn::ra2::runtime::Runtime::new(now, st.session, st.epoch),
+             });
+-            let suspended = st.suspended.take();
++            let suspended = st.suspended.remove(&me.0);
+             st.run.as_mut().unwrap().restore(suspended);
+-            let events=st.transport_events;
++            let (events,spy_events,ability_events)=st.event_flags.get(&me.0).copied().unwrap_or_default();
+             st.run.as_mut().unwrap().runtime.set_transport_events(events);
+-            let spy_events=st.spy_events;
+             st.run.as_mut().unwrap().runtime.set_spy_events(spy_events);
+-            let ability_events=st.ability_events;
+             st.run.as_mut().unwrap().runtime.set_ability_events(ability_events);
+             announce("skylyn seat active");
+         }
+--- a/adapters/vera20k-copilot/src/lib.rs
++++ b/adapters/vera20k-copilot/src/lib.rs
+@@ -5,7 +5,12 @@
+ fn unselected(u: Techno) -> bool {
+     client::get(u, Prop::Selected) == Ok(0)
+ }
+-fn send(_: House, order: &Order) -> bool {
++fn current_grant(me:House,planned:Delegation)->Option<Delegation>{
++    (allowed_viewer()==Some(me)).then_some(planned)
++}
++fn send(me:House,order:&Order,actor:Techno,domain:Domain,planned:Delegation,dual:bool)->bool{
++    if !seat::current(planned,current_grant(me,planned),domain,grouped(actor))
++        ||dual&&!planned.domain_enabled(Domain::Production){return false;}
+     Client::order(order).is_ok()
+ }
+ const OPEN: &str = "SkyLynOpening";
+@@ -15,7 +20,8 @@
+     },
+     ra2::{Action, CellKey, Controller, Goal, Intent, Mode, UnitFacts, World, l0, lifecycle},
+ };
+-use std::cell::RefCell;
++use std::{cell::RefCell,collections::BTreeMap};
++use skylyn::ra2::runtime::seat;
+ use vera20k_sdk::client;
+ use vera20k_sdk::client::prelude::*;
+ use vera20k_sdk::{Category, CommandIssuer, Event, Find, Op, Order};
+@@ -24,7 +30,8 @@
+ const CANCEL: &str = "SkyLynCancelProbe";
+ const SCOPE: &str = "SkyLynGroupScope";
+ const MIN_BUDGET: i32 = 90_000;
+-const MAX_SCAN_PAGES: usize = 64;
++const MAX_SCAN_PAGES: u16 = 16;
++const HOLD: &str = "SkyLynManualHold";
+ 
+ #[derive(Clone)]
+ struct Request {
+@@ -42,7 +49,9 @@
+     active: Option<(ActorId, TaskId, i64)>,
+     last_frame: Option<u64>,
+     run: Option<host::Session>,
+-    suspended: Option<host::SuspendedOrders>,
++    suspended: BTreeMap<i64,host::SuspendedOrders>,
++    protected:seat::ManualHolds,
++    hold_key:i32,
+     front_key: i32,
+     reinforce_key: i32,
+     economy_key: i32,
+@@ -62,7 +71,9 @@
+             active: None,
+             last_frame: None,
+             run: None,
+-            suspended: None,
++            suspended:BTreeMap::new(),
++            protected:Default::default(),
++            hold_key:-1,
+             front_key: -1,
+             reinforce_key: -1,
+             economy_key: -1,
+@@ -81,8 +92,9 @@
+         self.epoch = self.epoch.saturating_add(1);
+         self.delegation.forces = false;
+         self.delegation.production = false;
++        self.delegation.abilities = false;
+         if let Some(session) = self.run.take() {
+-            self.suspended = Some(session.suspend());
++            self.suspended.insert(session.viewer,session.suspend());
+         }
+         // No Stop: cancelling the controller does not undo an admitted native action.
+     }
+@@ -152,7 +164,7 @@
+         ..World::default()
+     };
+     if let Some(me) = allowed_viewer().filter(|me| me.0 == viewer) {
+-        if id.session == st.session {
++        if id.session == st.session && !st.protected.contains(viewer,id.native) {
+             if let Some(facts) = read_unit(me, id, &st.delegation) {
+                 world.authority.allowed.insert((id, Domain::Forces));
+                 world.actors.insert(id, facts);
+@@ -174,43 +186,29 @@
+ }
+ /// Only one explicitly selected own unit is accepted. Truncated enumeration
+ /// never masquerades as a complete selection.
+-fn selected_one(me: House) -> Option<Techno> {
+-    let mut find = Find::objects()
+-        .owned_by(me)
+-        .where_prop(Prop::OnMap, Op::Eq, 1);
+-    let mut after = 0;
+-    let mut page = [NO_HANDLE; 32];
+-    let mut selected = None;
+-    for _ in 0..MAX_SCAN_PAGES {
+-        if client::budget_left() < MIN_BUDGET {
+-            return None;
+-        }
+-        let (n, next) = client::find_page(&mut find, &mut page, after).ok()?;
+-        if n > page.len() {
+-            return None;
+-        }
+-        for &raw in &page[..n] {
+-            let obj = Techno(raw);
+-            match client::get(obj, Prop::Selected) {
+-                Ok(0) => {}
+-                Ok(1) => {
+-                    if selected.is_some() {
+-                        return None;
+-                    }
+-                    selected = Some(obj);
+-                }
+-                _ => return None,
+-            }
+-        }
+-        if next == 0 {
+-            return selected;
+-        }
+-        if next == after {
+-            return None;
+-        }
+-        after = next;
+-    }
+-    None
++fn selected_actors(me:House)->Option<Vec<i64>>{
++    use skylyn::core::snapshot::{scan,Incomplete};
++    let now=client::frame();
++    let mut find=Find::objects().owned_by(me).where_prop(Prop::OnMap,Op::Eq,1);
++    let rows=scan::<128>(MAX_SCAN_PAGES,|after,page|{
++        if client::budget_left()<MIN_BUDGET{return Err(Incomplete::Budget);}
++        client::find_page(&mut find,page,after).map_err(|_|Incomplete::Host)
++    }).complete().ok()?;
++    let mut selected=Vec::new();
++    for raw in rows{
++        if client::budget_left()<MIN_BUDGET{return None;}
++        let obj=Techno(raw);
++        match client::get(obj,Prop::Selected){
++            Ok(0)=>{},
++            Ok(1) if client::get(obj,Prop::Owner)==Ok(me.0)=>selected.push(raw),
++            _=>return None,
++        }
++    }
++    (client::frame()==now&&allowed_viewer()==Some(me)).then_some(selected)
++}
++fn selected_one(me:House)->Option<Techno>{
++    let selected=selected_actors(me)?;
++    (selected.len()==1).then(||Techno(selected[0]))
+ }
+ /// L4 movement execution. The writer is private to this adapter. No method
+ /// other than Native is implemented; fixture flight/burrow edges aren't
+@@ -220,7 +218,7 @@
+         let Some(me) = allowed_viewer().filter(|h| h.0 == self.me) else {
+             return false;
+         };
+-        if id.session != self.session || client::budget_left() < MIN_BUDGET {
++        if id.session != self.session || self.protected.contains(&id.native) || u64::try_from(client::frame()).ok()!=Some(self.frame) || client::budget_left() < MIN_BUDGET {
+             return false;
+         }
+         let Some(facts) = read_unit(me, id, &self.delegation) else {
+@@ -238,7 +236,7 @@
+                 to,
+                 mode: Mode::Native,
+             } if to.0 != NO_HANDLE => {
+-                let result = send(me, &Order::move_to(&[Techno(id.native)], Cell(to.0)));
++                let result = send(me, &Order::move_to(&[Techno(id.native)], Cell(to.0)),Techno(id.native),Domain::Forces,self.delegation,false);
+                 client::log(&format!(
+                     "skylyn move submit: {}",
+                     if result { "submitted" } else { "rejected" }
+@@ -262,6 +260,9 @@
+         let cancellable = Local::register_hotkey(CANCEL, "Ctrl+Alt+X").is_ok()
+             && Hotkey::id(CANCEL).is_ok_and(|id| id >= 0);
+         let _ = Local::register_hotkey(SCOPE, "Ctrl+Alt+G");
++        if cancellable&&Local::register_hotkey(HOLD,"Ctrl+Alt+H").is_ok(){
++            st.hold_key=Hotkey::id(HOLD).unwrap_or(-1);
++        }
+         if cancellable && Local::register_hotkey("SkyLynEconomy", "Ctrl+Alt+E").is_ok() {
+             st.economy_key = Hotkey::id("SkyLynEconomy").unwrap_or(-1);
+         }
+@@ -288,6 +289,21 @@
+         if st.cancel_key >= 0 && e.id == st.cancel_key {
+             st.cancel();
+             announce("SkyLyn: cancelled; no new orders");
++            return;
++        }
++        if st.hold_key>=0&&e.id==st.hold_key{
++            let Some(me)=allowed_viewer()else{return;};
++            let Some(selected)=selected_actors(me)else{
++                announce("SkyLyn: incomplete selection; manual holds unchanged");return;
++            };
++            let Some(held)=st.protected.toggle(me.0,&selected)else{
++                announce("SkyLyn: select units to reserve or release");return;
++            };
++            // Cancel live grants without issuing Stop; already queued effects
++            // remain in same-house recovery. Holds persist through rearming.
++            st.cancel();
++            announce(if held{"SkyLyn: selected units reserved for player"}
++                else{"SkyLyn: selected holds released; rearm explicitly"});
+             return;
+         }
+         if st.scope_key >= 0 && e.id == st.scope_key {
+@@ -323,6 +339,7 @@
+                 return;
+             };
+             st.cancel();
++            st.session=st.session.saturating_add(1);
+             st.delegation.forces = true;
+             st.delegation.production = true;
+             st.run = Some(host::Session {
+@@ -336,7 +353,7 @@
+                 expires: now.saturating_add(10800),
+                 runtime: skylyn::ra2::runtime::Runtime::new(now, st.session, st.epoch),
+             });
+-            let suspended = st.suspended.take();
++            let suspended = st.suspended.remove(&me.0);
+             st.run.as_mut().unwrap().restore(suspended);
+             announce(if combat {
+                 "SkyLyn: economy, production and ground combat delegated. Ctrl+Alt+X cancels"
+@@ -367,6 +384,9 @@
+             announce("SkyLyn: select exactly one own unit");
+             return;
+         };
++        if st.protected.contains(me.0,unit.0){
++            announce("SkyLyn: held unit; release with Ctrl+Alt+H first");return;
++        }
+         let Ok(target) = Cursor::cell() else {
+             return;
+         };
+@@ -424,6 +444,12 @@
+         STATE.with(|s| {
+             let mut st = s.borrow_mut();
+             if st.run.as_ref().is_some_and(|o| o.viewer == sim.house) {
++                // The native event is per actor when subject is nonzero.
++                // A house-wide order still yields the entire opening.
++                if sim.subject!=NO_HANDLE&&allowed_viewer()==Some(House(sim.house))
++                    &&client::get(Techno(sim.subject),Prop::Owner)==Ok(sim.house){
++                    st.protected.reserve(sim.house,sim.subject);
++                }
+                 st.cancel();
+                 announce("SkyLyn: player control");
+                 return;
+@@ -436,6 +462,10 @@
+                     .active
+                     .is_some_and(|(id, _, viewer)| id.native == sim.subject && viewer == sim.house);
+             if matches {
++                if sim.subject!=NO_HANDLE&&allowed_viewer()==Some(House(sim.house))
++                    &&client::get(Techno(sim.subject),Prop::Owner)==Ok(sim.house){
++                    st.protected.reserve(sim.house,sim.subject);
++                }
+                 st.cancel();
+             }
+         });
+@@ -449,7 +479,8 @@
+         let mut st = s.borrow_mut();
+         if st.last_frame.is_some_and(|t| now < t) {
+             st.cancel();
+-            st.suspended = None;
++            st.suspended.clear();
++            st.protected.clear_match();
+             st.session = st.session.saturating_add(1);
+             st.brain = Controller::default();
+         }
+@@ -493,9 +524,13 @@
+             return;
+         };
+         let world = snapshot(&st, id, viewer, now);
++        let protected=st.protected.for_house(viewer);
+         let mut writer = Port {
++            frame:now,
++            protected:&protected,
+             expansion_recruit:None,
+             observed_expansion:None,
++            initial_sites:&[],
+             observed_ability:None,
+             observed_hospital:None,
+             observed_theater:None,
+--- a/src/core/gateway.rs
++++ b/src/core/gateway.rs
+@@ -277,7 +277,11 @@
+         if !l2.permits_revision(p.task, p.revision, p.actor, p.domain, auth, now) {
+             return Submit::Denied;
+         }
+-        if self.unresolved.values().any(|actor| *actor == p.actor) {
++        if self.unresolved.iter().any(|(scope,actor)| *actor==p.actor
++            || actor.native==p.actor.native && matches!(scope,
++                CommandScope::Deployment(_)|CommandScope::SpecialistTransport|
++                CommandScope::SpecialistCapture|CommandScope::SpecialistRepair|
++                CommandScope::SpecialistSpy|CommandScope::HospitalService)) {
+             return Submit::Deferred;
+         }
+         if let Some(last) = self.last.get(&p.actor) {
+--- a/src/core/snapshot.rs
++++ b/src/core/snapshot.rs
+@@ -91,10 +91,16 @@
+     own: BTreeMap<i64, OwnIdentity>,
+     sequence: u64,
+     stamp: Option<SnapshotStamp>,
++    gap:bool,
+ }
+ 
+ impl IdentityLedger {
++    /// A skipped/invalid census supplies no disappearance evidence. Withhold
++    /// the previous command identity until the next complete same-frame census.
++    pub fn mark_gap(&mut self){self.gap=true;}
++    pub fn has_gap(&self)->bool{self.gap}
+     pub fn own(&self, handle: i64) -> Option<OwnIdentity> {
++        if self.gap{return None;}
+         self.own.get(&handle).copied()
+     }
+ 
+@@ -140,6 +146,7 @@
+         self.own = next;
+         self.sequence = sequence;
+         self.stamp = Some(stamp.clone());
++        self.gap=false;
+         Ok(stamp)
+     }
+ }
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -11,8 +11,9 @@
+ pub mod expansion;
+ pub mod reinforce;
+ mod recovery;
+-pub use recovery::SuspendedProduction;
++pub use recovery::{SuspendedProduction,InitialSite};
+ pub mod service;
++pub mod seat;
+ use super::CellKey;
+ use super::l0::plan_policy::{BUILD_PLAN_STEPS, BuildPlanItem as Item};
+ use crate::core::*;
+@@ -727,6 +728,7 @@
+         if f.now == u64::MAX {
+             return Report::Stopped("opening deadline");
+         }
++        if self.observe_initial_deployment(f){return Report::Observed;}
+         if let Some(mut j) = self.job {
+             // Native Busy of the exact queued type proves the request reached
+             // the strip, not that it is paid. In the exclusive Bot seat only,
+@@ -792,22 +794,20 @@
+                 | Order::Harvest { .. } => {
+                     return Report::Stopped("unexpected queue");
+                 }
+-                Order::Deploy { into, .. } => {
+-                    // The house gained a yard. Do not transfer the maker's grant or attribute causality.
+-                    if src.is_none_or(|a| a.ty != j.source.ty)
+-                        && f.assets
+-                            .iter()
+-                            .any(|a| a.ty == into && a.role == Role::Yard && a.ready)
+-                    {
+-                        return self.finish(j, f.now);
+-                    }
+-                    if src.is_some_and(|a| a.ty == j.source.ty)
+-                        && (!unchanged || !f.auth.permits(j.source.id, Domain::Forces))
+-                    {
+-                        return Report::Stopped("maker released");
+-                    }
+-                    if elapsed >= 900 {
+-                        return Report::Stopped("yard not observed");
++                Order::Deploy { .. } => {
++                    // Reconciliation above checks original raw absence,
++                    // unique new ready yard and exact witnessed native origin.
++                    // A native TryToDeploy may move the maker; a cell change
++                    // is not itself a refusal or a successful conversion.
++                    if elapsed>=900||!f.auth.permits(j.source.id,Domain::Forces)
++                        ||!f.auth.permits(j.source.id,Domain::Production){
++                        if elapsed>=900{self.gateway.time_out(CommandScope::Deployment(j.source.id.native));}
++                        self.l2.cancel(j.id);
++                        self.job=None;
++                        // Keep the unresolved ledger even through another
++                        // restart. Independent already-paid/ordinary duties
++                        // may continue; no second initial deployment.
++                        return Report::Waiting;
+                     }
+                 }
+                 Order::Queue(ty) | Order::Place(ty, _) => {
+@@ -997,6 +997,7 @@
+             if f.autonomous && f.assets.iter().any(|a| a.role == Role::Yard && a.ready) {
+                 return Report::Waiting;
+             }
++            if self.recovered.initial_pending(){return Report::Waiting;}
+             let Some((maker, into)) = f
+                 .assets
+                 .iter()
+@@ -1004,6 +1005,8 @@
+                     Role::Maker(t)
+                         if a.ready
+                             && f.auth.permits(a.id, Domain::Forces)
++                            && f.auth.permits(a.id, Domain::Production)
++                            && f.aux_production.initial_sites.iter().any(|q|q.actor==a.id&&q.admitted(f))
+                             && !self.gateway.pending(CommandScope::Deployment(a.id.native)) =>
+                     {
+                         Some((*a, t))
+--- a/src/ra2/runtime/aux_production.rs
++++ b/src/ra2/runtime/aux_production.rs
+@@ -52,6 +52,7 @@
+     pub specialists:Option<super::specialist::Frame>,
+     pub specialist_recruit:Option<super::specialist::Recruit>,
+     pub expansion:Option<super::expansion::Quote>,
++    pub initial_sites:Vec<super::InitialSite>,
+     pub expansion_recruit:Option<super::expansion::Recruit>,
+     pub ability:Option<super::ability::Frame>,
+     pub hospital:Option<super::hospital::Frame>,
+--- a/src/ra2/runtime/expansion.rs
++++ b/src/ra2/runtime/expansion.rs
+@@ -17,7 +17,9 @@
+         self.at==f.now&&f.stamp.tick==f.now&&self.stock()>=16&&(3..=4).contains(&p.size.0)&&(3..=4).contains(&p.size.1)
+             &&f.assets.iter().any(|a|a.role==Role::Yard&&a.ready)
+             &&f.assets.iter().any(|u|u.id==p.actor&&u.ty==p.ty&&u.role==Role::Maker(p.into)&&u.ready&&u.cell==a.from.cell)
+-            &&f.auth.permits(p.actor,Domain::Forces)&&f.own_types.contains(&(p.actor,p.ty))
++            &&f.auth.permits(p.actor,Domain::Forces)
++            &&(a.post.is_some()||f.auth.permits(p.actor,Domain::Production))
++            &&f.own_types.contains(&(p.actor,p.ty))
+             &&f.aux_production.theater.as_ref().is_some_and(|t|t.at==f.now&&t.contacts_complete&&t.defense().is_none()
+                 &&t.contacts.iter().all(|c|m::distance(c.at,p.goal)>16)
+                 &&f.assets.iter().filter(|a|a.ready&&matches!(a.role,Role::Yard|Role::Building(Item::Refinery)))
+@@ -74,7 +76,7 @@
+ }
+ impl Runtime{
+     pub fn expansion_recruit_allowed(&self,now:Tick)->bool{
+-        now>=self.expansion.retry&&self.expansion.active.is_none()&&self.expansion.recruit.is_none()
++        now>=self.expansion.retry&&!self.recovered.initial_pending()&&self.expansion.active.is_none()&&self.expansion.recruit.is_none()
+             &&self.expansion_plot(now).is_none()&&!self.gateway.pending(CommandScope::Vehicle)
+             &&!self.service.has_lane(CommandScope::Vehicle)&&!self.theater.alarm(now)
+     }
+@@ -119,7 +121,7 @@
+         let now=f.now;
+         if let Some(d)=self.expansion.active.clone(){
+             let a=d.action;let p=a.plot;let scope=CommandScope::Deployment(p.actor.native);
+-            let present=if d.restored{f.own_types.iter().any(|(id,ty)|id.native==p.actor.native&&*ty==p.ty)}else{f.own_types.contains(&(p.actor,p.ty))};
++            let present=f.own_handles.contains(&p.actor.native);
+             if let Some(post)=a.post{
+                 let arrived=now>d.sent&&f.assets.iter().any(|u|u.id==p.actor&&u.ty==p.ty&&u.cell==post.cell&&u.ready);
+                 let e=if arrived{Evidence::Satisfied}else if !present{Evidence::Impossible}else{Evidence::Unknown};
+@@ -145,7 +147,7 @@
+             return(Report::Waiting,false);
+         }
+         if self.expansion.plot.is_some_and(|(_,t)|now.saturating_sub(t)>2400){self.expansion.plot=None;self.expansion.retry=now.saturating_add(300);}
+-        if !allow||now<self.expansion.retry||!self.strategy.may_expand()||self.strategy.recovery_spending()
++        if !allow||self.recovered.initial_pending()||now<self.expansion.retry||!self.strategy.may_expand()||self.strategy.recovery_spending()
+             ||self.theater.alarm(now)||f.cash.saturating_sub(self.committed())<7000{return(Report::Waiting,false);}
+         let Some(q)=f.aux_production.expansion.as_ref().filter(|q|q.valid(f))else{return(Report::Waiting,false);};
+         let a=q.action;let p=a.plot;
+--- a/src/ra2/runtime/recovery.rs
++++ b/src/ra2/runtime/recovery.rs
+@@ -1,6 +1,7 @@
+ //! Same-house production obligations survive rebuilding the Runtime. Actor
+ //! leases do not survive; a later paid product must acquire a fresh lease.
+-use super::{HostSnapshot, Line, Order, Runtime};
++use super::{HostSnapshot, Line, Order, Runtime, Role};
++use crate::{core::{ActorId,Domain,Evidence},ra2::CellKey};
+ use crate::core::{CommandScope, Gateway, Tick, TaskId};
+ use std::collections::{BTreeMap,BTreeSet};
+ 
+@@ -21,11 +22,40 @@
+ // Ready building objects are off-map until native placement reveals them.
+ #[derive(Clone)]
+ struct Placement { task:TaskId, action:Order, sent:Tick, before:BTreeSet<i64>, detached:bool }
++/// Host-projected cell witness for an initial MCV. Native small foundations
++/// land at the unit cell; larger foundations land one cell NW. When native
++/// art size is unknown, both exact possibilities are retained, never a radius.
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct InitialSite{
++    pub tick:Tick,pub actor:ActorId,pub from:i64,pub into:i64,pub at:CellKey,
++    pub origins:[Option<CellKey>;2],
++}
++impl InitialSite{
++    pub fn observed(self,f:&HostSnapshot)->bool{
++        self.tick==f.now&&f.stamp.tick==f.now&&f.own_pages>0&&self.from!=0&&self.into!=0
++            &&self.at.0!=0&&self.origins.iter().flatten().any(|c|c.0!=0)
++            &&self.origins.iter().flatten().all(|c|c.0!=0)
++            &&f.own_handles.contains(&self.actor.native)&&f.own_types.contains(&(self.actor,self.from))
++            &&f.assets.iter().any(|a|a.id==self.actor&&a.ty==self.from
++                &&a.role==Role::Maker(self.into)&&a.cell==self.at)
++    }
++    pub fn admitted(self,f:&HostSnapshot)->bool{
++        self.observed(f)&&f.auth.permits(self.actor,Domain::Forces)
++            &&f.auth.permits(self.actor,Domain::Production)
++            &&f.assets.iter().any(|a|a.id==self.actor&&a.ready)
++    }
++}
++#[derive(Clone)]
++struct InitialDeployment{
++    task:TaskId,action:Order,sent:Tick,raw:i64,actor:ActorId,from:i64,into:i64,
++    before:BTreeSet<i64>,origins:BTreeSet<CellKey>,
++}
+ #[derive(Default)]
+ pub(super) struct Ledger {
+     quotes: BTreeMap<CommandScope, Quote>,
+     deliveries:BTreeMap<CommandScope,Delivery>,
+     placements:BTreeMap<CommandScope,Placement>,
++    initial:Option<InitialDeployment>,
+     // A contradictory record is not a license to reuse either quote.
+     conflicting: bool,
+ }
+@@ -54,12 +84,22 @@
+ 
+ impl Ledger {
+     pub(super) fn placed(&mut self,scope:CommandScope,task:TaskId,action:Order,f:&HostSnapshot){
++        if let (CommandScope::Deployment(raw),Order::Deploy{from,into,at})=(scope,action){
++            // Initial deploy admission already checked the exact projected
++            // site and dual grant. Keep native evidence only across rearm.
++            if let Some(q)=f.aux_production.initial_sites.iter().copied().find(|q|
++                q.actor.native==raw&&q.from==from&&q.into==into&&q.at==at&&q.admitted(f)){
++                self.initial=Some(InitialDeployment{task,action,sent:f.now,raw,actor:q.actor,from,into,
++                    before:f.own_handles.iter().copied().collect(),origins:q.origins.into_iter().flatten().collect()});
++            }
++        }
+         if matches!(action,Order::Place(..)|Order::PlaceDefense(..)){
+             self.placements.insert(scope,Placement{task,action,sent:f.now,
+                 before:f.own_handles.iter().copied().collect(),detached:false});
+         }
+     }
+ 
++    pub(super) fn initial_pending(&self)->bool{self.initial.is_some()}
+     pub(super) fn record(&mut self, scope: CommandScope, ty: i64, cost: i64, sent: Tick) {
+         let quote = Quote { ty, cost, sent };
+         if cost <= 0 || self.quotes.get(&scope).is_some_and(|old| *old != quote) {
+@@ -119,13 +159,49 @@
+ }
+ 
+ impl Runtime {
++    /// Both active and detached initial deployments use one exact effect
++    /// witness. A changed incarnation, queued hint, wrong-site yard or a
++    /// partial census can never complete the transaction.
++    pub(super) fn observe_initial_deployment(&mut self,f:&HostSnapshot)->bool{
++        let Some(p)=self.recovered.initial.as_mut()else{return false;};
++        let scope=CommandScope::Deployment(p.raw);
++        if !self.gateway.pending_attempt(scope).is_some_and(|a|
++            a.task==p.task&&a.action==p.action&&a.tick==p.sent){return false;}
++        if f.stamp.tick!=f.now||f.own_pages==0||f.now<=p.sent{return false;}
++        if f.own_handles.contains(&p.raw){
++            // Native fallback movement is not a new command. Learn only
++            // positive same-house maker positions within the original window.
++            if f.now<=p.sent.saturating_add(900){
++                for q in f.aux_production.initial_sites.iter().filter(|q|
++                    q.actor==p.actor&&q.actor.native==p.raw&&q.from==p.from&&q.into==p.into&&q.observed(f)){
++                    for origin in q.origins.iter().flatten(){
++                        if p.origins.len()<16{p.origins.insert(*origin);}
++                    }
++                }
++            }
++            return false;
++        }
++        let mut new=f.assets.iter().filter(|a|a.role==Role::Yard&&a.ty==p.into&&a.ready
++            &&p.origins.contains(&a.cell)&&!p.before.contains(&a.id.native)
++            &&f.own_handles.contains(&a.id.native)&&f.own_types.contains(&(a.id,a.ty)));
++        if new.next().is_none()||new.next().is_some(){return false;}
++        let (task,action,actor)=(p.task,p.action,p.actor);
++        if !self.gateway.effect(scope,task,&action,f.now){return false;}
++        self.recovered.initial=None;
++        if self.job.is_some_and(|j|j.id==task&&j.command==action&&j.source.id==actor){
++            self.l2.observe(task,Evidence::Satisfied,f.now);
++            self.l2.cancel(task);
++            self.job=None;
++        }
++        true
++    }
+     pub(super) fn observe_detached_deliveries(&mut self,f:&HostSnapshot)->bool{
+         let mut observed=false;
+         let quotes=&mut self.recovered.quotes;
+         let gateway=&mut self.gateway;
+         self.recovered.deliveries.retain(|&scope,d|{
+             if !gateway.pending_attempt(scope).is_some_and(|a|a.task==d.task&&a.action==d.action&&a.tick==d.sent){return false;}
+-            if f.now<=d.sent||f.native_line(scope)!=Line::Empty{return true;}
++            if f.stamp.tick!=f.now||f.own_pages==0||f.now<=d.sent||f.native_line(scope)!=Line::Empty{return true;}
+             let mut new=f.own_types.iter().filter(|(id,ty)|*ty==d.ty&&f.own_handles.contains(&id.native)&&!d.before.contains(&id.native));
+             if new.next().is_none()||new.next().is_some(){return true;}
+             if gateway.effect(scope,d.task,&d.action,f.now){
+@@ -145,7 +221,7 @@
+         let mut observed=false;let gateway=&mut self.gateway;
+         self.recovered.placements.retain(|&scope,p|{
+             if !gateway.pending_attempt(scope).is_some_and(|a|a.task==p.task&&a.action==p.action&&a.tick==p.sent){return false;}
+-            if !p.detached||f.now<=p.sent||f.native_line(scope)!=Line::Empty||f.own_pages==0{return true;}
++            if !p.detached||f.stamp.tick!=f.now||f.now<=p.sent||f.native_line(scope)!=Line::Empty||f.own_pages==0{return true;}
+             let (ty,cell)=match p.action{Order::Place(ty,cell)|Order::PlaceDefense(ty,cell)=>(ty,cell),_=>return true};
+             let mut new=f.assets.iter().filter(|a|a.ty==ty&&a.cell==cell&&a.ready
+                 &&matches!(a.role,super::Role::Building(_)|super::Role::Yard)
+--- a/tools/verify_m09_source.py
++++ b/tools/verify_m09_source.py
+@@ -55,7 +55,7 @@
+     assert "SpyCameraWeapon" in host["ability"] and "SpyPlane.Mission" in host["ability"]
+     assert "Prop::Revealed" in host["ability"] and "recon_target(me,q)" in host["ability"]
+     assert "p.event.is_some_and(|t|now>t)" in policy["ability"] and "self.gateway.effect(scope,p.task,&order,now)" in policy["ability"]
+-    assert "st.suspended.as_mut()" in bot and "s.ability_event(me.0,at,e.id,e.cell)" in bot
++    assert "st.suspended.get_mut(&me.0)" in bot and "s.ability_event(me.0,at,e.id,e.cell)" in bot
+     sdk_files=["Cargo.toml","src/lib.rs","src/props.rs","src/sys.rs","src/triggers.rs"]
+     with zipfile.ZipFile(args.sdk) as z:
+         files={n:z.read("wasm-sdk-main/rust/vera20k-sdk/"+n) for n in sdk_files}
+--- /dev/null
++++ b/src/ra2/runtime/seat.rs
+@@ -0,0 +1,45 @@
++//! M12 native-domain projection and persistent local reservation primitives.
++//! No SDK reads or commands occur here. The adapter supplies fresh facts.
++use crate::core::{Delegation,Domain};
++use std::collections::BTreeMap;
++
++/// Frozen host ABI ControlDomains: production=1, forces=2, abilities=4.
++/// An invalid/unknown mask must not authorize any domain.
++pub fn delegation(mask:i64)->Option<Delegation>{
++    if !(0..=7).contains(&mask){return None;}
++    Some(Delegation{production:mask&1!=0,forces:mask&2!=0,abilities:mask&4!=0,
++        ..Default::default()})
++}
++
++/// Even a grant expansion changes the proposal's authorization epoch.
++/// Unknown or mismatching fresh data always denies an old proposal.
++pub fn current(planned:Delegation,live:Option<Delegation>,domain:Domain,grouped:Option<bool>)->bool{
++    live==Some(planned)&&planned.allows_entity(domain,grouped)
++}
++
++/// Copilot reservations are session-local to the native match and house.
++/// Raw handles are intentionally conservative: reincarnation never silently
++/// releases a manual hold. Only an explicit release or a known new match does.
++#[derive(Default)]
++pub struct ManualHolds{houses:BTreeMap<i64,std::collections::BTreeSet<i64>>}
++impl ManualHolds{
++    pub fn contains(&self,house:i64,actor:i64)->bool{
++        self.houses.get(&house).is_some_and(|v|v.contains(&actor))
++    }
++    pub fn reserve(&mut self,house:i64,actor:i64)->bool{
++        house!=0&&actor!=0&&self.houses.entry(house).or_default().insert(actor)
++    }
++    /// All selected actors are released if all were held; otherwise all are
++    /// reserved. Validate the whole explicit selection before changing it.
++    pub fn toggle(&mut self,house:i64,actors:&[i64])->Option<bool>{
++        if house==0||actors.is_empty()||actors.contains(&0){return None;}
++        let holds=self.houses.entry(house).or_default();
++        let reserve=!actors.iter().all(|id|holds.contains(id));
++        for &id in actors{if reserve{holds.insert(id);}else{holds.remove(&id);}}
++        Some(reserve)
++    }
++    pub fn for_house(&self,house:i64)->std::collections::BTreeSet<i64>{
++        self.houses.get(&house).cloned().unwrap_or_default()
++    }
++    pub fn clear_match(&mut self){self.houses.clear();}
++}
+--- /dev/null
++++ b/tests/runtime_m12.rs
+@@ -0,0 +1,139 @@
++//! M12 fixtures: authorization / continuity / irreversible deployment.
++use skylyn::{core::*,ra2::{CellKey,runtime::{seat,Asset,InitialSite,HostSnapshot,AuxiliaryLines,Line,Order,Report,Role,Runtime}}};
++use skylyn::core::snapshot::{self,IdentityLedger,Incomplete};
++
++#[test]
++fn native_bits_independent_and_stale_epoch_denied(){
++    for mask in 0..=7{
++        let grant=seat::delegation(mask).unwrap();
++        for (bit,domain) in [(1,Domain::Production),(2,Domain::Forces),(4,Domain::Abilities)]{
++            assert_eq!(grant.domain_enabled(domain),mask&bit!=0);
++            assert_eq!(seat::current(grant,Some(grant),domain,Some(false)),mask&bit!=0);
++            assert!(!seat::current(grant,Some(grant),domain,None));
++            assert!(!seat::current(grant,None,domain,Some(false)));
++            assert!(!seat::current(grant,seat::delegation(mask^4),domain,Some(false)));
++        }
++    }
++    for bad in [-1,8,255,i64::MAX]{assert!(seat::delegation(bad).is_none());}
++}
++#[test]
++fn manual_holds_atomic_house_local_and_explicit_release(){
++    let mut h=seat::ManualHolds::default();
++    assert_eq!(h.toggle(1,&[20,21]),Some(true));
++    assert!(h.contains(1,20)&&h.contains(1,21)&&!h.contains(2,20));
++    assert_eq!(h.toggle(1,&[20,0]),None);
++    assert!(h.contains(1,20));
++    assert_eq!(h.toggle(1,&[20,22]),Some(true));
++    assert_eq!(h.toggle(1,&[20,21,22]),Some(false));
++    assert!(h.for_house(1).is_empty());
++    assert!(h.reserve(1,20));assert!(h.reserve(2,20));
++    assert_eq!(h.toggle(1,&[20]),Some(false));
++    assert!(h.contains(2,20));h.clear_match();assert!(!h.contains(2,20));
++}
++#[test]
++fn gap_withholds_old_identity_and_never_certifies_death(){
++    let mut l=IdentityLedger::default();
++    l.observe(1,1,1,[(9,90)]).unwrap();
++    let old=l.own(9).unwrap().id;
++    l.mark_gap();assert!(l.has_gap()&&l.own(9).is_none());
++    assert_eq!(l.observe(1,2,3,[(9,90)]),Err(Incomplete::ClockChanged));
++    assert!(l.has_gap()&&l.own(9).is_none());
++    l.observe(2,3,3,[(9,90)]).unwrap();
++    let fresh=l.own(9).unwrap().id;
++    assert_ne!(old,fresh);assert_eq!(fresh.native,old.native);
++    assert!(!l.has_gap());
++    l.observe(2,4,4,[(9,90)]).unwrap();assert_eq!(l.own(9).unwrap().id,fresh);
++}
++#[test]
++fn paged_own_census_never_promotes_prefix(){
++    let read=|total:i64|move |after:i64,page:&mut[i64;128]|{
++        let n=(total-after).min(128) as usize;
++        for (i,x) in page[..n].iter_mut().enumerate(){*x=after+i as i64+1;}
++        let last=after+n as i64;
++        Ok((n,if last==total{0}else{last}))
++    };
++    for n in [1,513,2048]{
++        let s=snapshot::scan::<128>(16,read(n));
++        assert_eq!(s.complete().unwrap().len(),n as usize);
++    }
++    assert_eq!(snapshot::scan::<128>(16,read(2049)).complete(),Err(Incomplete::PageLimit));
++}
++#[derive(Default)]struct Sink(Vec<Order>);
++impl CommandSink<Order> for Sink{fn submit(&mut self,_:ActorId,a:&Order)->bool{self.0.push(*a);true}}
++fn id(session:u64,raw:i64)->ActorId{ActorId{session,native:raw,incarnation:session*100+raw as u64}}
++fn maker(session:u64,raw:i64,at:i64,ready:bool)->Asset{
++    Asset{id:id(session,raw),ty:70,role:Role::Maker(80),cell:CellKey(at),ready,radar:false}
++}
++fn yard(session:u64,raw:i64,at:i64,ready:bool)->Asset{
++    Asset{id:id(session,raw),ty:80,role:Role::Yard,cell:CellKey(at),ready,radar:false}
++}
++fn frame(now:u64,session:u64,a:Vec<Asset>)->HostSnapshot{
++    let mut f=HostSnapshot{
++        stamp:snapshot::SnapshotStamp{tick:now,revision:now,host_generation:Fact::Unknown},
++        own_handles:a.iter().map(|a|a.id.native).collect(),own_types:a.iter().map(|a|(a.id,a.ty)).collect(),
++        auxiliary:AuxiliaryLines::default(),native_land:None,defense:Default::default(),
++        aux_production:Default::default(),own_pages:1,autonomous:true,power:Some(0),now,
++        auth:Authority{epoch:session,allowed:a.iter().flat_map(|a|[(a.id,Domain::Forces),(a.id,Domain::Production)]).collect()},
++        assets:a,offers:vec![],cash:0,line:Line::Empty,site:None,front:None,district:None,
++    };
++    for a in &f.assets{if let Role::Maker(into)=a.role{
++        f.aux_production.initial_sites.push(InitialSite{tick:now,actor:a.id,from:a.ty,into,at:a.cell,origins:[Some(a.cell),Some(CellKey(a.cell.0-1))]});
++    }}
++    f
++}
++#[test]
++fn deploy_requires_both_grants_complete_census_and_current_quote(){
++    for mode in 0..4{
++        let mut f=frame(1,1,vec![maker(1,9,100,true)]);
++        match mode{
++            0=>{f.auth.allowed.remove(&(id(1,9),Domain::Production));}
++            1=>{f.auth.allowed.remove(&(id(1,9),Domain::Forces));}
++            2=>f.own_pages=0,
++            _=>f.aux_production.initial_sites[0].tick=0,
++        }
++        let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++        r.advance(&f,&mut s);assert!(s.0.is_empty());
++    }
++}
++#[test]
++fn deployment_observes_fallback_across_rearm_and_rejects_wrong_site(){
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    assert_eq!(r.advance(&frame(1,1,vec![maker(1,9,100,true)]),&mut s),Report::Submitted);
++    assert!(matches!(s.0.as_slice(),[Order::Deploy{..}]));
++    // Witness native fallback only before continuity is interrupted.
++    assert_ne!(r.advance(&frame(2,1,vec![maker(1,9,125,false)]),&mut s),Report::Observed);
++    let pending=r.suspend_production();
++    let mut r=Runtime::new(3,2,2);r.restore_production(pending);
++    // No new actor authority from the suspended order, no second deployment.
++    assert_ne!(r.advance(&frame(3,2,vec![yard(2,15,900,true)]),&mut s),Report::Observed);
++    let mut partial=frame(4,2,vec![yard(2,16,124,true)]);partial.own_pages=0;
++    assert_ne!(r.advance(&partial,&mut s),Report::Observed);
++    let mut raw_still_present=frame(5,2,vec![yard(2,16,124,true)]);raw_still_present.own_handles.push(9);
++    assert_ne!(r.advance(&raw_still_present,&mut s),Report::Observed);
++    assert_ne!(r.advance(&frame(6,2,vec![yard(2,16,124,false)]),&mut s),Report::Observed);
++    assert_ne!(r.advance(&frame(7,2,vec![yard(2,16,124,true),yard(2,17,125,true)]),&mut s),Report::Observed);
++    assert_eq!(r.advance(&frame(8,2,vec![yard(2,16,124,true)]),&mut s),Report::Observed);
++    assert_eq!(s.0.len(),1);
++}
++#[test]
++fn unresolved_actor_scope_blocks_new_incarnation_until_exact_effect(){
++    let old=id(1,9);let fresh=id(2,9);
++    let auth=Authority{epoch:1,allowed:[(old,Domain::Forces)].into()};
++    let mut l2=Coordinator::default();
++    let task=l2.assign(TaskSpec{actor:old,domain:Domain::Forces,goal:70,claims:vec![],deadline:100,no_progress_limit:100},&auth,1).unwrap();
++    let mut g=Gateway::new(1);
++    struct Count(usize);
++    impl CommandSink<i32> for Count{fn submit(&mut self,_:ActorId,_:&i32)->bool{self.0+=1;true}}
++    let mut s=Count(0);let scope=CommandScope::Deployment(9);
++    assert_eq!(g.submit_guarded(scope,&l2,&auth,1,Proposal{task,revision:1,actor:old,domain:Domain::Forces,action:70},&mut s),Submit::Submitted);
++    g.time_out(scope);g.retain_unresolved();
++    let auth=Authority{epoch:2,allowed:[(fresh,Domain::Forces)].into()};
++    let mut l2=Coordinator::default();
++    let new=l2.assign(TaskSpec{actor:fresh,domain:Domain::Forces,goal:71,claims:vec![],deadline:100,no_progress_limit:100},&auth,2).unwrap();
++    let p=Proposal{task:new,revision:1,actor:fresh,domain:Domain::Forces,action:71};
++    assert_eq!(g.submit(&l2,&auth,2,p.clone(),&mut s),Submit::Deferred);
++    assert!(!g.effect(scope,task,&71,3));assert!(!g.effect(scope,task,&70,1));
++    assert!(g.effect(scope,task,&70,3));
++    assert_eq!(g.submit(&l2,&auth,4,p,&mut s),Submit::Submitted);
++    assert_eq!(s.0,2);
++}
+--- /dev/null
++++ b/tools/m12_acceptance.py
+@@ -0,0 +1,125 @@
++#!/usr/bin/env python3
++"""Cumulative M12 S0/S1 gates; S2 native effects and S3 parity never inferred."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import sys
++import time
++
++ROOT = Path(__file__).resolve().parents[1]
++SDK = ROOT / "migration2/reference/sdk/src/sys.rs"
++def sha(path):
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++from m12_wasm_abi import inspect_full
++
++class Gates:
++    def __init__(self, output):
++        output.mkdir(parents=True, exist_ok=False)
++        self.output = output
++        self.rows = {}
++    def record(self, name, status, command=None, code=None, detail="", log=""):
++        path = self.output / (name + ".log")
++        with path.open("x", encoding="utf-8") as f:
++            f.write(log)
++        self.rows[name] = {"status":status, "command":command, "exit_code":code,
++                           "detail":detail, "log":path.name, "log_sha256":sha(path)}
++    def run(self, name, cmd, *, cwd=ROOT, env=None):
++        cmd = list(map(str, cmd))
++        try:
++            p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
++                               stderr=subprocess.STDOUT, text=True, errors="replace",
++                               timeout=1800, check=False)
++            status = "PASS" if p.returncode == 0 else "FAIL"
++            self.record(name,status,cmd,p.returncode,log=p.stdout)
++        except FileNotFoundError as e:
++            self.record(name,"BLOCKED",cmd,detail=str(e),log=str(e)+"\n")
++        except subprocess.TimeoutExpired as e:
++            log=e.stdout or b""
++            if isinstance(log, bytes):
++                log=log.decode("utf-8",errors="replace")
++            self.record(name,"FAIL",cmd,detail="timeout (1800 s)",log=log)
++        except OSError as e:
++            self.record(name,"BLOCKED",cmd,detail=str(e),log=str(e)+"\n")
++        print(f"{name}: {self.rows[name]['status']}", flush=True)
++        return self.rows[name]["status"]
++    def wasm(self,name,path,world,exports):
++        try:
++            result=inspect_full(path.read_bytes(),world,exports)
++            result.update(path=str(path),sha256=sha(path),bytes=path.stat().st_size)
++            self.record(name,"PASS",detail="WASM32 import and exported callback signature/index checks; not native execution",
++                        log=json.dumps(result,indent=2)+"\n")
++        except (OSError,ValueError) as e:
++            self.record(name,"FAIL",detail=str(e),log=str(e)+"\n")
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--sdk",required=True,type=Path)
++    p.add_argument("--engine",required=True,type=Path)
++    p.add_argument("--output",required=True,type=Path,help="new directory; never overwrite evidence")
++    p.add_argument("--stage",choices=("s0","s1"),default="s0")
++    p.add_argument("--offline",action="store_true",help="add --offline to Cargo commands")
++    a=p.parse_args()
++    sdk,engine=a.sdk.resolve(),a.engine.resolve()
++    if not sdk.is_file() or not engine.is_file():
++        p.error("both exact reference ZIPs must exist")
++    g=Gates(a.output.resolve())
++    py=[sys.executable,"-B"]
++    g.run("archive_boundary",py+["tools/verify_extraction.py"])
++    g.run("python_regressions",py+["-m","unittest","discover","-s","tools","-p","test_*.py","-v"])
++    for tag in ("m03c","m03d","m03e"):
++        g.run(tag,py+[f"tools/verify_{tag}_native_contract.py",engine,sdk])
++    for tag in ("m03f","m03g","m04","m05","m06"):
++        g.run(tag,py+[f"tools/verify_{tag}_source.py"])
++    for tag in ("m07","m08","m09","m10","m12"):
++        g.run(tag,py+[f"tools/verify_{tag}_source.py","--sdk",sdk,"--engine",engine])
++    s0_names=list(g.rows)
++    env=os.environ.copy()
++    env["CARGO_TARGET_DIR"]=str(g.output/"cargo-target")
++    cargo_extra=["--offline"] if a.offline else []
++    s1_names=["cargo_version","rustc_version","installed_targets","core_check","core_tests",
++              "bot_build","bot_wasm_abi","copilot_build","copilot_wasm_abi"]
++    if a.stage=="s1":
++        g.run("cargo_version",["cargo","--version"],env=env)
++        g.run("rustc_version",["rustc","--version"],env=env)
++        # Informational: rustup may be absent on a valid system Rust install.
++        g.run("installed_targets",["rustup","target","list","--installed"],env=env)
++        g.run("core_check",["cargo","check","--locked","--tests"]+cargo_extra,env=env)
++        g.run("core_tests",["cargo","test","--locked","--no-fail-fast"]+cargo_extra,env=env)
++        guests=[
++            ("bot","vera20k-bot","skylyn_bot","vera:sim@1.0",["on_frame","on_events"]),
++            ("copilot","vera20k-copilot","skylyn_ra2_copilot","vera:client@1.0",
++             ["client_on_start","client_on_render","client_on_events"]),
++        ]
++        for name,folder,stem,world,exports in guests:
++            status=g.run(name+"_build",["cargo","build","--locked","--target","wasm32-unknown-unknown","--release"]+cargo_extra,
++                         cwd=ROOT/"adapters"/folder,env=env)
++            if status=="PASS":
++                g.wasm(name+"_wasm_abi",g.output/"cargo-target/wasm32-unknown-unknown/release"/(stem+".wasm"),world,exports)
++            else:
++                g.record(name+"_wasm_abi","NOT_RUN",detail="no successful current build")
++    else:
++        for name in s1_names:
++            g.record(name,"NOT_RUN",detail="S0 requested")
++    g.record("native_gameplay","NOT_RUN",detail="S2 requires actual engine/load/maps/receipts/effects")
++    g.record("autoplay_v4_parity","NOT_RUN",detail="M11 analysis and later S3 comparative scenario runs")
++    required_s1=[n for n in s1_names if n!="installed_targets"]
++    s0_ok=all(g.rows[n]["status"]=="PASS" for n in s0_names)
++    s1_ok=a.stage=="s1" and all(g.rows[n]["status"]=="PASS" for n in required_s1)
++    report={"format":"skylyn-m12-gate-v1","created_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
++            "sdk_sha256":sha(sdk),"engine_sha256":sha(engine),"requested":a.stage,
++            "s0":"PASS" if s0_ok else "FAIL",
++            "s1":"PASS" if s1_ok else ("NOT_RUN" if a.stage=="s0" else
++                 ("BLOCKED" if any(g.rows[n]["status"]=="BLOCKED" for n in required_s1) else "FAIL")),
++            "s2":"NOT_RUN","s3":"NOT_RUN","steps":g.rows}
++    with (g.output/"results.json").open("x",encoding="utf-8") as f:
++        json.dump(report,f,indent=2);f.write("\n")
++    print(json.dumps({k:report[k] for k in ["s0","s1","s2","s3"]}),flush=True)
++    return 0 if s0_ok and (a.stage=="s0" or s1_ok) else 1
++
++if __name__=="__main__":
++    raise SystemExit(main())
+--- /dev/null
++++ b/tools/m12_wasm_abi.py
+@@ -0,0 +1,85 @@
++"""WASM32 function signatures of frozen SDK imports + guest callback exports.
++
++Not a bytecode validator or emulator; successful Cargo builds and engine
++validation remain separate gates. Reject unexpected imports and imported
++callbacks; validate actual export indices, not just names.
++"""
++import re
++from m10_acceptance import Reader, SDK, inspect_wasm
++VAL = {"i32":0x7f,"i64":0x7e,"f32":0x7d,"f64":0x7c}
++TYPES = set(VAL.values()) | {0x7b,0x70,0x6f}
++CALLBACKS={
++    "vera:sim@1.0":{"on_frame":((),()),"on_events":((0x7f,0x7f),())},
++    "vera:client@1.0":{"client_on_start":((),()),"client_on_render":((0x7d,0x7d),()),
++                       "client_on_events":((0x7f,0x7f),())},
++}
++def sdk_signatures(world):
++    code=SDK.read_text()
++    match=re.search(r'\#\[link\(wasm_import_module = "'+re.escape(world)+r'"\)\]\s*unsafe extern "C" \{(.*?)\n\}',code,re.S)
++    if not match:raise ValueError("unknown SDK world")
++    def typ(t):
++        t=t.strip()
++        if t.startswith(("*const ","*mut ")):return VAL["i32"]
++        if t not in VAL:raise ValueError("unrecognized SDK ABI type "+t)
++        return VAL[t]
++    out={}
++    block=match.group(1)
++    for fn,args,ret in re.findall(r"pub fn (\w+)\((.*?)\)\s*(?:->\s*(\w+))?\s*;",block,re.S):
++        if fn in out:raise ValueError("duplicate SDK function")
++        out[fn]=(tuple(typ(p.split(":",1)[1]) for p in args.split(",") if p.strip()),(typ(ret),) if ret else ())
++    if not out or set(out)!=set(re.findall(r"pub fn (\w+)\(",block)):
++        raise ValueError("incomplete SDK signature extraction")
++    return out
++def inspect_full(data,world,required_exports):
++    abi=sdk_signatures(world)
++    report=inspect_wasm(data,world,required_exports,abi)
++    r=Reader(data);r.take(8)
++    types=[];imported=[];defined=[];exports={};memories=0;code_count=None;seen=set()
++    def vec(s):
++        vals=tuple(s.byte() for _ in range(s.u32()))
++        if not set(vals)<=TYPES:raise ValueError("unknown WASM value type")
++        return vals
++    while not r.done():
++        tag=r.byte();s=Reader(r.take(r.u32()))
++        if tag not in (1,2,3,5,7,10):continue
++        if tag in seen:raise ValueError("duplicate WASM section")
++        seen.add(tag)
++        count=s.u32()
++        for _ in range(count):
++            if tag==1:
++                if s.byte()!=0x60:raise ValueError("non-function WASM type")
++                types.append((vec(s),vec(s)))
++            elif tag==2:
++                mod,n,kind=s.name(),s.name(),s.byte();idx=s.u32()
++                if kind!=0 or mod!=world or idx>=len(types) or types[idx]!=abi.get(n):
++                    raise ValueError("import signature mismatch: "+n)
++                imported.append((n,idx))
++            elif tag==3:
++                idx=s.u32()
++                if idx>=len(types):raise ValueError("invalid defined function type index")
++                defined.append(idx)
++            elif tag==5:
++                flags=s.u32()
++                if flags not in (0,1):raise ValueError("unsupported non-WASM32 memory")
++                minimum=s.u32()
++                if flags==1 and s.u32()<minimum:raise ValueError("invalid memory limit")
++                memories+=1
++            elif tag==7:
++                name=s.name();kind=s.byte();idx=s.u32()
++                exports[name]=(kind,idx)
++            elif tag==10:
++                s.take(s.u32()) # bodies are validated by compiler/engine
++        if tag==10:code_count=count
++        if not s.done():raise ValueError("trailing ABI section bytes")
++    if len(defined)!=code_count:raise ValueError("function/code count mismatch")
++    if exports["memory"][1]>=memories:raise ValueError("invalid exported memory index")
++    indices=[idx for _,idx in imported]+defined
++    signatures={}
++    for name in required_exports:
++        kind,idx=exports[name]
++        if kind!=0 or idx<len(imported) or idx>=len(indices) or types[indices[idx]]!=CALLBACKS[world].get(name):
++            raise ValueError("callback signature/index mismatch: "+name)
++        signatures[name]=types[indices[idx]]
++    report["import_signatures"]={n:types[i] for n,i in imported}
++    report["callback_signatures"]=signatures
++    return report
+--- /dev/null
++++ b/tools/test_m12_wasm_abi.py
+@@ -0,0 +1,27 @@
++import unittest
++from m12_wasm_abi import inspect_full,sdk_signatures
++from test_m10_acceptance import u,name,section
++def binary(world="vera:sim@1.0",bad_import=False,bad_callback=False,imported_callback=False,bad_memory=False):
++    callbacks=["on_frame","on_events"] if world=="vera:sim@1.0" else ["client_on_start","client_on_render","client_on_events"]
++    def typ(args,ret):return b"\x60"+u(len(args))+bytes(args)+u(len(ret))+bytes(ret)
++    ts=[typ([],[] if bad_import else [0x7f]),typ([],[]),
++        typ([0x7f,0x7f],[] if not bad_callback else [0x7f]),typ([0x7d,0x7d],[])]
++    ids=[1,2] if len(callbacks)==2 else [1,3,2]
++    fn="frame" if len(callbacks)==2 else "client_frame"
++    im=u(1)+name(world)+name(fn)+b"\0\0"
++    ex=u(len(callbacks)+1)+name("memory")+b"\2"+u(int(bad_memory))
++    ex+=b"".join(name(c)+b"\0"+u(0 if imported_callback and i==0 else 1+i) for i,c in enumerate(callbacks))
++    return b"\0asm\x01\0\0\0"+section(1,u(len(ts))+b"".join(ts))+section(2,im)+section(3,u(len(ids))+bytes(ids))+section(5,b"\1\0\1")+section(7,ex)+section(10,u(len(ids))+b"\2\0\x0b"*len(ids))
++class TestM12Abi(unittest.TestCase):
++    def test_both_worlds(self):
++        for world,callbacks in [("vera:sim@1.0",["on_frame","on_events"]),("vera:client@1.0",["client_on_start","client_on_render","client_on_events"])]:
++            r=inspect_full(binary(world),world,callbacks)
++            self.assertEqual(set(r["callback_signatures"]),set(callbacks))
++            self.assertGreater(len(sdk_signatures(world)),15)
++    def test_wrong_boundary(self):
++        for flags in ["bad_import","bad_callback","imported_callback","bad_memory"]:
++            with self.subTest(flags=flags),self.assertRaises(ValueError):
++                inspect_full(binary(**{flags:True}),"vera:sim@1.0",["on_frame","on_events"])
++    def test_sdk_pointers_wasm32(self):
++        self.assertEqual(sdk_signatures("vera:sim@1.0")["get"],((0x7e,0x7f,0x7f),(0x7f,)))
++if __name__=="__main__":unittest.main()
+--- /dev/null
++++ b/tools/verify_m12_source.py
+@@ -0,0 +1,67 @@
++#!/usr/bin/env python3
++"""M12 static integration checks + exact pinned native source witnesses.
++No Rust execution or engine behavior is inferred from matching text."""
++import argparse,hashlib,json,re,zipfile
++from pathlib import Path
++ROOT=Path(__file__).resolve().parents[1]
++def read(p):return (ROOT/p).read_text(encoding="utf-8")
++def sha(b):return hashlib.sha256(b).hexdigest()
++def main():
++    p=argparse.ArgumentParser()
++    p.add_argument("--sdk",required=True,type=Path)
++    p.add_argument("--engine",required=True,type=Path)
++    a=p.parse_args()
++    bot=read("adapters/vera20k-bot/src/lib.rs")
++    cop=read("adapters/vera20k-copilot/src/lib.rs")
++    host=read("adapters/shared/host.rs")
++    seat=read("src/ra2/runtime/seat.rs")
++    runtime=read("src/ra2/runtime.rs")
++    rec=read("src/ra2/runtime/recovery.rs")
++    ledger=read("src/core/snapshot.rs")
++    gate=read("src/core/gateway.rs")
++    ex=read("src/ra2/runtime/expansion.rs")
++    assert all(s in seat for s in ["production:mask&1!=0","forces:mask&2!=0","abilities:mask&4!=0","!(0..=7).contains(&mask)","live==Some(planned)"])
++    assert "Prop::ControlDomains" in bot and "seat::delegation" in bot
++    assert bot.index("let live=native_grant(h);")<bot.index("let ok=h.order(order)")
++    assert "st.delegation!=grant" in bot and "st.suspended.remove(&me.0)" in bot
++    assert "st.suspended.get_mut(&me.0)" in bot and "st.suspended.clear()" in bot
++    assert "current_grant(me,st.delegation)" in host and "send(me, &order,u,domain,grant,dual)" in host
++    assert "u64::try_from(client::frame()).ok()==Some(self.frame) && unselected(u)" in host
++    assert "Ctrl+Alt+H" in cop and "st.protected.toggle(me.0,&selected)" in cop
++    assert "st.protected.reserve(sim.house,sim.subject)" in cop and "st.protected.clear_match()" in cop
++    assert "scan::<128>(MAX_SCAN_PAGES" in cop and "client::get(obj,Prop::Selected)" in cop
++    assert "protected.contains(&id.native)" in host and "protected.contains(&carrier.id.native)" in host and "protected.contains(&passenger.id.native)" in host
++    assert "own_handles: handles" in host and "pages::<128>(" in host and "session.identities.mark_gap()" in host
++    assert "identities.has_gap()" in host and "Runtime::new(now,st.session,st.epoch)" in host
++    assert "if self.gap{return None;}" in ledger and "self.gap=false;" in ledger
++    assert "actor.native==p.actor.native" in gate and "CommandScope::Deployment(_)" in gate
++    assert "q.admitted(f)" in runtime and "self.observe_initial_deployment(f)" in runtime
++    assert "self.recovered.initial_pending()" in runtime and "self.recovered.initial_pending()" in ex
++    assert "q.actor==p.actor" in rec and "f.own_handles.contains(&p.raw)" in rec
++    assert "p.origins.contains(&a.cell)" in rec and "!p.before.contains(&a.id.native)" in rec and "f.own_pages==0" in rec
++    assert "j.source.id==actor" in rec and "self.gateway.effect(scope,task,&action,f.now)" in rec
++    assert "initial_sites:&f.aux_production.initial_sites" in host and "dual&&!grant.domain_enabled(Domain::Production)" in host
++    assert "a.post.is_some()||f.auth.permits(p.actor,Domain::Production)" in ex
++    sources={
++        "src/sim/ext_modules/claims.rs":["(0..=DOMAIN_ALL).contains(&value)","ControlDomains"],
++        "src/sim/ext_modules/orders.rs":["ModuleSource::Bot(_) => target.is_some() && target == self.seat_house()"],
++        "src/sim/ext_modules/mod.rs":['"ControlDomains" => self.ext_modules.claims().mask(index)',"fn find_objects(","store.owned_ids(owner, category)","ids.partition_point(|&id| id < after)","merge_ascending(owned)","page.examine"],
++        "src/sim/mcv_deploy.rs":["TryToDeploy's fallback sites","can_place_building_at("],
++        "src/sim/world/world_spawn/mcv_deploy.rs":["if width > 2 || height > 2","(x.wrapping_sub(1), y.wrapping_sub(1))"],
++    }
++    witnesses={}
++    with zipfile.ZipFile(a.engine) as z:
++        for path,needles in sources.items():
++            b=z.read("vera20k-main/"+path);lines=b.decode().splitlines()
++            anchors={n:[i+1 for i,l in enumerate(lines) if n in l] for n in needles}
++            assert all(anchors.values()),(path,anchors)
++            witnesses[path]={"sha256":sha(b),"line_anchors":anchors}
++    with zipfile.ZipFile(a.sdk) as z:
++        for name in ["src/sys.rs","src/props.rs","src/lib.rs","src/client.rs","src/triggers.rs"]:
++            assert z.read("wasm-sdk-main/rust/vera20k-sdk/"+name)==(ROOT/"migration2/reference/sdk"/name).read_bytes()
++    tests=re.findall(r"#\[test\]\s*fn\s+(\w+)",read("tests/runtime_m12.rs"))
++    assert len(tests)==7,tests
++    print(json.dumps({"scope":"S0 static integration and native-source witnesses; not compilation",
++        "sdk_sha256":sha(a.sdk.read_bytes()),"engine_sha256":sha(a.engine.read_bytes()),
++        "witnesses":witnesses,"authored_rust_tests_not_executed":tests},indent=2))
++if __name__=="__main__":main()

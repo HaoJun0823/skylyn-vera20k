@@ -1,0 +1,1683 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -483,6 +483,8 @@
+             &mut auth,
+             front_contacts.map(|(ground,complete,air,sea)|(ground,complete,!air.is_empty()||!sea.is_empty())),
+             &session.runtime.combat_priority(),
++            &session.runtime.combat_objectives(),
++            &session.runtime.combat_recon_goals(),
+             now,
+         )
+     } else {
+@@ -546,6 +548,7 @@
+                 | Request::Attack { .. }
+                 | Request::Engage { .. }
+                 | Request::CombatMove { .. }
++                | Request::ReconMove { .. }
+                 | Request::Scout { .. }
+                 | Request::Advance { .. }
+                 | Request::Deploy { .. }
+@@ -647,8 +650,14 @@
+             {
+                 Order::move_to(&units,Cell(post.cell.0))
+             }
++            Request::ReconMove {ty,at,goal,post}
++                if AUTONOMOUS && self.combat && ty==t
++                    && engagement::admit_recon(u,TypeRef(t),at,goal,post,self.observed_front) =>
++            {
++                Order::move_to(&units,Cell(post.cell.0))
++            }
+             Request::Scout { ty, cell }
+-                if AUTONOMOUS
++                if !AUTONOMOUS
+                     && self.combat
+                     && ty == t
+                     && front::ready(u)
+--- a/adapters/shared/host/engagement.rs
++++ b/adapters/shared/host/engagement.rs
+@@ -22,8 +22,10 @@
+ }
+ thread_local! {
+     static PAIRS: std::cell::RefCell<BTreeMap<(i64,i64,i64), RulePair>> = Default::default();
+-}
+-pub(super) fn invalidate() { PAIRS.with(|c| c.borrow_mut().clear()); }
++    static DANGER: std::cell::RefCell<BTreeMap<(i64,i64),Incoming>> = Default::default();
++    static GROUND: std::cell::RefCell<BTreeMap<i64,bool>> = Default::default();
++}
++pub(super) fn invalidate() { PAIRS.with(|c| c.borrow_mut().clear()); DANGER.with(|c|c.borrow_mut().clear()); GROUND.with(|c|c.borrow_mut().clear()); }
+ 
+ // The native Engage property needs an object viewpoint; the current SDK's
+ // public client getter and House-valued seen_by do not supply that contract.
+@@ -86,19 +88,34 @@
+ fn bool_prop(u: Techno, p: Prop) -> Option<bool> {
+     match client::get(u,p).ok()? {0=>Some(false),1=>Some(true),_=>None}
+ }
+-pub(super) fn native(u: Techno, idle: bool) -> Option<NativeIntent> {
+-    let mission = match client::get(u,Prop::Mission).ok()? {
+-        x if idle && [Mission::Guard as i64, Mission::AreaGuard as i64, Mission::Sleep as i64,255].contains(&x) => LocalMission::Idle,
+-        x if x == Mission::Attack as i64 => LocalMission::Attack,
+-        x if x == Mission::Move as i64 => LocalMission::Move,
+-        x if x == Mission::AttackMove as i64 => LocalMission::AttackMove,
+-        _ => LocalMission::Other,
++/// Cheap intent for the complete friendly roster. Only sampled actors
++/// need the expensive fire predicate; omission means Unknown, not false.
++pub(super) fn native_basic(u:Techno)->Option<NativeIntent>{
++    let raw=client::get(u,Prop::Mission).ok()?;
++    let destination=client::get(u,Prop::Destination).ok()?;
++    let target=client::get(u,Prop::Target).ok()?;
++    let mission=match raw{
++        x if [Mission::Guard as i64,Mission::AreaGuard as i64,Mission::Sleep as i64,255].contains(&x)
++            &&destination==NO_HANDLE&&client::get(u,Prop::Moving)==Ok(0)=>LocalMission::Idle,
++        x if x==Mission::Attack as i64=>LocalMission::Attack,
++        x if x==Mission::Move as i64=>LocalMission::Move,
++        x if x==Mission::AttackMove as i64=>LocalMission::AttackMove,
++        _=>LocalMission::Other,
+     };
+-    let target=client::get(u,Prop::Target).ok()?;
+-    let destination=client::get(u,Prop::Destination).ok()?;
+-    Some(NativeIntent { mission, target, destination, weapon_ready:bool_prop(u,Prop::WeaponReady),
+-        target_in_range:if target!=0 {bool_prop(u,Prop::TargetInRange)}else{None},
+-        can_fire:if target!=0 {bool_prop(u,Prop::CanFireAtTarget)}else{None} })
++    Some(NativeIntent{mission,target,destination,weapon_ready:None,target_in_range:None,can_fire:None})
++}
++fn enrich(u:Techno,mut n:NativeIntent)->NativeIntent{
++    n.weapon_ready=bool_prop(u,Prop::WeaponReady);
++    if n.target!=0{
++        n.target_in_range=bool_prop(u,Prop::TargetInRange);
++        n.can_fire=bool_prop(u,Prop::CanFireAtTarget);
++    }
++    n
++}
++pub(super) fn native(u:Techno,idle:bool)->Option<NativeIntent>{
++    let n=native_basic(u)?;
++    if (n.mission==LocalMission::Idle)!=idle{return None;}
++    Some(enrich(u,n))
+ }
+ fn land(u:Techno)->bool{
+     client::get(u,Prop::Layer).is_ok_and(|v|v==Layer::Ground as i64||v==Layer::Surface as i64)
+@@ -125,16 +142,28 @@
+ fn visible_land(ty:i64,c:Contact)->Option<bool>{
+     // Only properties the client may read on a *seen* foreign object.
+     if client::get(Techno(c.target),Prop::OnBridge).ok()?!=0 {return Some(false);}
++    if let Some(v)=GROUND.with(|memo|memo.borrow().get(&ty).copied()){return Some(v);}
++    let v=type_ground(ty,c.building)?;
++    GROUND.with(|memo|{let mut memo=memo.borrow_mut();if memo.len()<2048{memo.insert(ty,v);}});
++    Some(v)
++}
++fn type_ground(ty:i64,building:bool)->Option<bool>{
+     let n=aux_production::name(ty)?;
+     if aux_production::flag(&n,"Naval",false)?||aux_production::flag(&n,"Underwater",false)?
+         ||aux_production::flag(&n,"JumpJet",false)?||aux_production::flag(&n,"BalloonHover",false)?
+         ||aux_production::flag(&n,"Aircraft",false)?{return Some(false);}
+-    if c.building{return Some(true);}
++    if building{return Some(true);}
+     let speed=rule(&n,"SpeedType")?.to_ascii_lowercase();
+     let infantry=client::get(TypeRef(ty),Prop::Category).ok()?==Category::Infantry as i64;
+     Some(matches!(speed.as_str(),"foot"|"wheel"|"track") || speed.is_empty()&&infantry)
+ }
+ fn seen_danger(ty:i64, own_ty:i64)->Option<Incoming>{
++    if let Some(v)=DANGER.with(|c|c.borrow().get(&(ty,own_ty)).copied()){return Some(v);}
++    let result=seen_danger_rules(ty,own_ty)?;
++    DANGER.with(|c|{let mut c=c.borrow_mut();if c.len()<2048{c.insert((ty,own_ty),result);}});
++    Some(result)
++}
++fn seen_danger_rules(ty:i64,own_ty:i64)->Option<Incoming>{
+     // Foreign Rank, Target, PassengerCount, live range and immunity flags
+     // are owner-only. Account for the union of ordinary rookie/elite guns;
+     // possible garrison, transport, deployed or special modes stay unknown.
+@@ -153,15 +182,15 @@
+             maximum:a.maximum.max(b.maximum),volley:a.volley.max(b.volley),rate90:a.rate90.max(b.rate90)}),
+     })
+ }
+-fn pair(own:&Unit, rank:i64, mods:(i64,i64), answer_allowed:bool, c:Contact)->Option<(Pair,bool)>{
+-    let target=Techno(c.target);
+-    let ty=client::get(target,Prop::Type).ok()?;
+-    let hp=client::get(target,Prop::Health).ok()?;
+-    if hp<=0 || client::get(target,Prop::Cell)!=Ok(c.cell.0) {return None;}
++fn pair(own:&Unit, rank:i64, mods:(i64,i64), answer_allowed:bool, c:Contact,ground:Option<bool>)->Option<(Pair,bool)>{
++    // The front scan has already lawfully captured these current facts.
++    // They are re-read at the unique writer before any native order.
++    let (ty,hp)=(c.ty,c.hp);
++    if ty==NO_HANDLE||hp<=0{return None;}
+     let victim=Victim{contact:c,ty};
+     // Directed fire is not observable through the client seen-object ACL.
+     let shooting_me=false;
+-    if visible_land(ty,c)!=Some(true) {
++    if ground!=Some(true) {
+         return Some((Pair{victim,hp,answer:None,incoming:Incoming::Unknown,shooting_me},false));
+     }
+     let model=plain_pair(own.ty,ty,rank);
+@@ -222,7 +251,7 @@
+     }
+     out
+ }
+-fn slice(unit:&Unit, contacts:&[Contact], complete:bool, now:u64)->Option<Slice>{
++fn slice(unit:&Unit, contacts:&[Contact], complete:bool, now:u64,goal:Option<i64>,want_recon:bool,ground_memo:&mut BTreeMap<i64,Option<bool>>)->Option<Slice>{
+     let native=unit.native?;
+     let u=Techno(unit.id.native);
+     if !unit.interruptible || client::budget_left()<LOCAL_FLOOR{return None;}
+@@ -234,39 +263,75 @@
+     let rank=client::get(u,Prop::Rank).ok()?;
+     let mods=range_mod(u)?;
+     let mut candidates=contacts.to_vec();
+-    candidates.sort_by_key(|c|(c.target!=native.target,
++    candidates.sort_by_key(|c|(c.target!=native.target,Some(c.target)!=goal,
+         skylyn::ra2::l0::site_risk::cell_distance(unit.xy,c.xy),c.target));
+-    let mut hazards_complete=complete && candidates.len()<=MAX_PAIRS;
++    let mut hazards_complete=complete;
+     let mut pairs=Vec::new();
++    let mut extra_threats=Vec::new();
+     let mut single=true;
+-    for c in candidates.into_iter().take(MAX_PAIRS){
++    for (index,c) in candidates.into_iter().enumerate(){
+         if client::budget_left()<LOCAL_FLOOR{hazards_complete=false;break;}
+-        match pair(unit,rank,mods,answer_allowed,c){
+-            Some((p,s))=>{single&=s;hazards_complete&=p.incoming!=Incoming::Unknown;pairs.push(p);},
+-            None=>{hazards_complete=false;},
++        let ground=*ground_memo.entry(c.target).or_insert_with(||visible_land(c.ty,c));
++        if index<MAX_PAIRS{
++            match pair(unit,rank,mods,answer_allowed,c,ground){
++                Some((p,s))=>{single&=s;hazards_complete&=p.incoming!=Incoming::Unknown;pairs.push(p);},
++                None=>{hazards_complete=false;},
++            }
++        }else{
++            // The attack-pair window is not the hazard window. Review
++            // all remaining seen rows (scan itself capped at 48). An
++            // unknown, even far away, cannot be assumed harmless.
++            let incoming=if ground==Some(true){
++                seen_danger(c.ty,unit.ty).unwrap_or(Incoming::Unknown)
++            }else{Incoming::Unknown};
++            hazards_complete&=incoming!=Incoming::Unknown;
++            if let Some(h)= (Pair{victim:Victim{contact:c,ty:c.ty},hp:c.hp,answer:None,incoming,shooting_me:false}).threat(){
++                // Only retain direct envelopes which could cover the
++                // current actor or one of its maximum four-cell steps.
++                if skylyn::ra2::l0::site_risk::cell_distance(unit.xy,c.xy)<=h.reach.saturating_add(4){
++                    extra_threats.push(h);
++                }
++            }
+         }
+     }
+-    // Positive attack evidence can survive a partial survey; optional
+-    // movement requires a complete known hazard picture and witnessed posts.
+-    let posts=if hazards_complete && !contacts.is_empty(){posts(unit)}else{vec![]};
+-    Some(Slice{observed_at:now,origin:unit.cell,single_weapon:single,hazards_complete,pairs,posts})
+-}
+-pub(super) fn project(units:&mut[Unit], contacts:&[Contact], complete:bool, now:u64, active:&[ActorId]){
+-    // Rotate through the complete friendly census; reserve at most half the
+-    // slots for currently managed/resting actors so idle units cannot starve.
+-    let mut priority=units.iter().enumerate().filter(|(_,u)|active.contains(&u.id)&&u.interruptible)
+-        .map(|(i,_)|i).collect::<Vec<_>>();
+-    priority.sort_by_key(|&i|units[i].id);
+-    let mut others=units.iter().enumerate().filter(|(_,u)|u.interruptible && !active.contains(&u.id))
+-        .map(|(i,_)|i).collect::<Vec<_>>();
+-    others.sort_by_key(|&i|units[i].id);
+-    let rotate=|v:&mut Vec<usize>|{let n=v.len();if n>0{v.rotate_left((now/30) as usize%n);}};
+-    rotate(&mut priority);rotate(&mut others);
+-    let take=if others.is_empty(){MAX_ACTORS}else{MAX_ACTORS/2};
+-    let indices=priority.into_iter().take(take).chain(others).take(MAX_ACTORS).collect::<Vec<_>>();
++    // Positive attack evidence survives a partial survey; movement still
++    // requires a complete modeled visible hazard review.
++    let posts=if hazards_complete && (!contacts.is_empty()||want_recon){posts(unit)}else{vec![]};
++    Some(Slice{observed_at:now,origin:unit.cell,single_weapon:single,hazards_complete,pairs,extra_threats,posts})
++}
++pub(super) fn project(units:&mut[Unit], contacts:&[Contact], complete:bool, now:u64, active:&[ActorId],
++    objectives:&[(ActorId,i64)],want_recon:bool){
++    // Current managed/readiness actors first, then objective members,
++    // then unassigned actors; a slot remains for unassigned if possible.
++    // No scheduling class itself grants authority.
++    let mut priority=vec![];let mut assigned=vec![];let mut others=vec![];
++    for (i,u) in units.iter().enumerate().filter(|(_,u)|u.interruptible&&u.native.is_some()){
++        if active.contains(&u.id){priority.push(i);}
++        else if objectives.iter().any(|(id,_)|*id==u.id){assigned.push(i);}
++        else{others.push(i);}
++    }
++    let rotate=|v:&mut Vec<usize>|{
++        v.sort_by_key(|&i|units[i].id);
++        let n=v.len();if n>0{v.rotate_left((now/30) as usize%n);}
++    };
++    rotate(&mut priority);rotate(&mut assigned);rotate(&mut others);
++    let mut indices:Vec<_>=priority.iter().copied().take(2).collect();
++    if let Some(i)=assigned.first(){indices.push(*i);}
++    if let Some(i)=others.first(){indices.push(*i);}
++    for i in priority.into_iter().chain(assigned).chain(others){
++        if indices.len()>=MAX_ACTORS{break;}
++        if !indices.contains(&i){indices.push(i);}
++    }
++    let mut ground_memo=BTreeMap::new();
+     for i in indices{
+         if client::budget_left()<LOCAL_FLOOR{break;}
+-        let sample=slice(&units[i],contacts,complete,now);
++        let Some(basic)=units[i].native else{continue;};
++        let n=enrich(Techno(units[i].id.native),basic);
++        units[i].native=Some(n);
++        units[i].target=(n.target_in_range==Some(true)&&contacts.iter().any(|c|c.target==n.target)).then_some(n.target);
++        units[i].firing=n.can_fire==Some(true)&&units[i].target.is_some();
++        let goal=objectives.iter().find(|(id,_)|*id==units[i].id).map(|(_,g)|*g);
++        let sample=slice(&units[i],contacts,complete,now,goal,want_recon,&mut ground_memo);
+         units[i].tactical=sample;
+     }
+ }
+@@ -295,13 +360,44 @@
+         None=>p.ready(unit.xy,n) && matches!(n.mission,LocalMission::Idle|LocalMission::Move|LocalMission::AttackMove)
+             && client::get(u,Prop::DisableWeapons)==Ok(0),
+         Some((post,style))=>{
++            let eligible=|q:Post|q==post&&!frame.units.iter().any(|other|other.id!=unit.id&&other.cell==q.cell);
++            let walking=matches!(n.mission,LocalMission::Idle|LocalMission::Move|LocalMission::AttackMove);
+             let expected=match style{
+-                Maneuver::Close=>if n.mission==LocalMission::Idle{s.approach(unit,p)}else{None},
+-                Maneuver::Kite=>s.kite(unit,p),
+-                Maneuver::Retreat=>s.retreat(unit,&frame.bases).filter(|(q,_)|q.victim==victim).map(|(_,post)|post),
++                Maneuver::Close=>if walking{s.approach_where(unit,p,eligible)}else{None},
++                Maneuver::Kite=>s.kite_where(unit,p,eligible),
++                Maneuver::Retreat=>s.retreat_where(unit,&frame.bases,eligible).filter(|(q,_)|q.victim==victim).map(|(_,post)|post),
++                Maneuver::Muster{anchor}=>if walking{s.muster_where(unit,p,anchor,eligible)}else{None},
++                Maneuver::Support{screen,at}=>if walking{
++                    frame.units.iter().find(|a|a.id==screen&&a.cell==at&&a.id!=unit.id)
++                        .filter(|a|{
++                            let other=Techno(a.id.native);
++                            client::get(u,Prop::Owner).is_ok_and(|owner|client::get(other,Prop::Owner)==Ok(owner))
++                                && client::get(other,Prop::OnMap)==Ok(1)
++                                && client::get(other,Prop::HealthPercent).is_ok_and(|hp|hp>60)
++                                && client::get(other,Prop::Type)==Ok(a.ty)
++                                && client::get(other,Prop::Cell)==Ok(at.0)
++                                && native(other,super::idle(other))==a.native
++                        }).and_then(|a|s.support_where(unit,p,a,now,eligible))
++                }else{None},
+             };
+             expected==Some(post)&&s.posts.contains(&post)
+                 && route_facts(t,Cell(at.0)).is_some_and(|facts| clear_segment(facts,Cell(at.0),Cell(post.cell.0),&mut BTreeMap::new(),MIN_BUDGET+10_000))
+         }
+     }
+ }
++
++
++/// Recon submits only the witnessed short post, never the remembered goal
++/// or any hidden entity. Same actor/intent/cell and current segment recheck.
++pub(super) fn admit_recon(u:Techno,t:TypeRef,at:CellKey,goal:Post,post:Post,frame:Option<&Front>)->bool{
++    let Some(frame)=frame else{return false;};
++    let Some(unit)=frame.units.iter().find(|a|a.id.native==u.0&&a.ty==t.0&&a.cell==at)else{return false;};
++    let (Some(s),Some(n),Ok(now))=(unit.tactical.as_ref(),unit.native,u64::try_from(client::frame()))else{return false;};
++    if !s.current(now,at)||!matches!(n.mission,LocalMission::Idle|LocalMission::Move)
++        ||n.target!=0||client::get(u,Prop::Cell)!=Ok(at.0)||!interruptible(u)
++        ||native(u,super::idle(u))!=Some(n)||Cell::at(goal.xy.0,goal.xy.1).0!=goal.cell.0
++        ||frame.scout_seen.contains(&goal.cell){return false;}
++    let eligible=|q:Post|q==post&&!frame.units.iter().any(|other|other.id!=unit.id&&other.cell==q.cell);
++    s.safe_step_where(unit,goal.xy,eligible)==Some(post)
++        && route_facts(t,Cell(at.0)).is_some_and(|facts|clear_segment(facts,Cell(at.0),Cell(post.cell.0),&mut BTreeMap::new(),MIN_BUDGET+10_000))
++}
+--- a/adapters/shared/host/front.rs
++++ b/adapters/shared/host/front.rs
+@@ -55,8 +55,14 @@
+         }
+         let c = Cell(client::get(t, Prop::Cell).ok()?);
+         if c.0 != NO_HANDLE {
++            let (ty,hp)=if AUTONOMOUS {
++                match (client::get(t,Prop::Type),client::get(t,Prop::Health)){
++                    (Ok(ty),Ok(hp)) if ty!=NO_HANDLE&&hp>0=>(ty,hp),
++                    _=>{complete=false;continue;}
++                }
++            }else{(0,0)};
+             out.push(Contact {
+-                target,
++                target,ty,hp,
+                 cell: CellKey(c.0),
+                 xy: xy(c),
+                 building: category == Category::Building as i64,
+@@ -80,11 +86,17 @@
+     auth: &mut Authority,
+     sampled: Option<(Vec<Contact>, bool, bool)>,
+     priorities: &[ActorId],
++    objectives: &[(ActorId,i64)],
++    recon_goals: &[Post],
+     now: u64,
+ ) -> Option<Front> {
+     let bases = assets
+         .iter()
+-        .filter(|a| a.role == Role::Yard && a.ready)
++        .filter(|a| a.ready && (a.role == Role::Yard || AUTONOMOUS && matches!(
++            a.role, Role::Building(skylyn::ra2::l0::plan_policy::BuildPlanItem::Refinery
++                |skylyn::ra2::l0::plan_policy::BuildPlanItem::Weapons
++                |skylyn::ra2::l0::plan_policy::BuildPlanItem::Barracks
++                |skylyn::ra2::l0::plan_policy::BuildPlanItem::Power))))
+         .map(|a| xy(Cell(a.cell.0)))
+         .collect();
+     let (contacts, complete, other_hazards) = match sampled {
+@@ -111,9 +123,9 @@
+             .ok()?
+             .min(100)
+             * 10;
+-        let idle_now=idle(u);
+         let interruptible = if AUTONOMOUS { engagement::interruptible(u) } else { free(u) };
+-        let native=if AUTONOMOUS { engagement::native(u,idle_now) } else { None };
++        let native=if AUTONOMOUS { engagement::native_basic(u) } else { None };
++        let idle_now=if AUTONOMOUS {native.is_some_and(|n|n.mission==skylyn::ra2::runtime::front::tactical::Mission::Idle)}else{idle(u)};
+         let posts = if !AUTONOMOUS && complete && hp < 1000 && interruptible && client::budget_left() > 260_000 {
+             posts(u, TypeRef(ty), c)
+         } else {
+@@ -137,11 +149,11 @@
+             idle: if AUTONOMOUS {idle_now&&interruptible} else {ready(u)},
+         });
+     }
+-    if AUTONOMOUS {
+-        engagement::project(&mut units,&contacts,complete&&!other_hazards,now,priorities);
+-    }
+-    let points =
+-        if AUTONOMOUS && client::budget_left() > MIN_BUDGET && client::frame().rem_euclid(120) < 30
++    // Only legal waypoint coordinates and known coordinate objectives; a
++    // successful Obstructed read is sight-gated in the archived cell ACL.
++    // Revealed alone is NOT fresh sight, and a positive read is not a kill.
++    let points:Vec<_> =
++        if AUTONOMOUS && client::budget_left() > 165_000
+         {
+             (0..8)
+                 .filter_map(|i| {
+@@ -154,12 +166,24 @@
+         } else {
+             vec![]
+         };
++    let mut scout_seen=vec![];
++    if AUTONOMOUS {
++        for cell in points.iter().map(|p|p.0).chain(recon_goals.iter().map(|p|p.cell)) {
++            if client::budget_left()<160_000{break;}
++            if !scout_seen.contains(&cell) && client::get(Cell(cell.0),Prop::Obstructed).is_ok(){
++                scout_seen.push(cell);
++            }
++        }
++        let want_recon=complete&&!other_hazards&&(points.iter().any(|p|!scout_seen.contains(&p.0))||!recon_goals.is_empty());
++        engagement::project(&mut units,&contacts,complete&&!other_hazards,now,priorities,objectives,want_recon);
++    }
+     Some(Front {
+         points,
+         units,
+         bases,
+         contacts,
+         complete,
++        scout_seen,
+     })
+ }
+ pub(super) fn valid(
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -94,6 +94,13 @@
+     Scout {
+         ty: i64,
+         cell: CellKey,
++    },
++    /// Short, witnessed coordinate-only reconnaissance step.
++    ReconMove {
++        ty: i64,
++        at: CellKey,
++        goal: front::rotation::Post,
++        post: front::rotation::Post,
+     },
+     FallBack {
+         ty: i64,
+@@ -210,7 +217,7 @@
+                 Order::Harvest { cell, .. } => (26, actor.native, 0, cell.0, None),
+                 Order::Attack { goal, .. } => (3, actor.native, goal.target, 0, None),
+                 Order::Engage { victim, .. } => (3, actor.native, victim.contact.target, 0, None),
+-                Order::CombatMove { post, .. } => (0, actor.native, 0, post.cell.0, None),
++                Order::CombatMove { post, .. } | Order::ReconMove { post, .. } => (0, actor.native, 0, post.cell.0, None),
+                 Order::Scout { cell, .. } => (4, actor.native, 0, cell.0, None),
+                 Order::Advance { goal, .. } => (4, actor.native, 0, goal.cell.0, None),
+                 Order::FallBack { post, .. } => (0, actor.native, 0, post.cell.0, None),
+@@ -647,6 +654,7 @@
+                 | Order::Attack { .. }
+                 | Order::Engage { .. }
+                 | Order::CombatMove { .. }
++                | Order::ReconMove { .. }
+                 | Order::Scout { .. }
+                 | Order::Advance { .. }
+                 | Order::QueueDefense(..)
+--- a/src/ra2/runtime/front.rs
++++ b/src/ra2/runtime/front.rs
+@@ -2,6 +2,7 @@
+ pub mod rotation;
+ pub mod tactical;
+ mod engagement;
++mod formation;
+ use super::{HostSnapshot, Order, Report, Runtime};
+ use crate::core::*;
+ use crate::ra2::{
+@@ -31,6 +32,9 @@
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+ pub struct Contact {
+     pub target: i64,
++    /// Current visible type and absolute HP; zero is unknown (Copilot).
++    pub ty: i64,
++    pub hp: i64,
+     pub cell: CellKey,
+     pub xy: Point,
+     pub building: bool,
+@@ -41,6 +45,8 @@
+     pub bases: Vec<Point>,
+     pub contacts: Vec<Contact>,
+     pub complete: bool,
++    /// Positive current-sight reads of known coordinate objectives.
++    pub scout_seen: Vec<CellKey>,
+ }
+ struct March {
+     task: TaskId,
+--- a/src/ra2/runtime/front/engagement.rs
++++ b/src/ra2/runtime/front/engagement.rs
+@@ -1,11 +1,11 @@
+-//! Exclusive Bot's single-entity L3 loop. L1 chooses local defence and a
+-//! bounded visible building objective; L2 alone owns leases, and Gateway
++//! Exclusive Bot L3: consume the L1 formation/defence/recon board,
++//! with L2 actor ownership and bounded reversible recovery. Gateway
+ //! alone submits. No action is generated from stale/absent target evidence.
+-use super::{Front, Point, Unit, rotation::Post,
++use super::{Front, Point, Unit, rotation::Post, formation::{Board,Duty,Target},
+     tactical::{Maneuver, Mission, NativeIntent, Victim}};
+ use crate::core::*;
+ use crate::ra2::{l0::{advance_policy::rotation_due,
+-    strategy_policy::{ARMY_TO_ATTACK, BASE_RAID_CELLS}, tactical::gun_exposure}};
++    tactical::gun_exposure}};
+ use crate::ra2::runtime::{HostSnapshot, Order, Report, Runtime};
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+@@ -36,17 +36,17 @@
+     fn native_matches(self, native: NativeIntent) -> bool {
+         match self.command {
+             Order::Engage { victim, .. } => native.mission == Mission::Attack && native.target == victim.contact.target,
+-            Order::CombatMove { post, .. } => native.mission == Mission::Move && native.destination == post.cell.0,
++            Order::CombatMove { post, .. } | Order::ReconMove { post, .. } => native.mission == Mission::Move && native.destination == post.cell.0,
+             Order::Scout { cell, .. } => native.mission == Mission::AttackMove && native.destination == cell.0,
+             _ => false,
+         }
+     }
+ }
+-struct Wave {
+-    target: i64,
+-    members: BTreeSet<ActorId>,
+-    until: Tick,
+-}
++/// A recently confirmed, now released reversible movement. This is not a
++/// lease. Only the exact ongoing native intent may be redirected via a
++/// fresh L2 claim, current geometry, and a different witnessed post.
++#[derive(Clone,Copy)]
++struct Recovery { lease:Lease,until:Tick }
+ #[derive(Default)]
+ pub(super) struct State {
+     active: BTreeMap<ActorId, Lease>,
+@@ -54,7 +54,21 @@
+     history: BTreeMap<ActorId, (i64, Tick, u16)>,
+     resting: BTreeSet<ActorId>,
+     seen: BTreeMap<Point, Tick>,
+-    wave: Option<Wave>,
++    board:Board,
++    blocked_posts:BTreeMap<(ActorId,crate::ra2::CellKey),Tick>,
++    recovery:BTreeMap<ActorId,Recovery>,
++}
++impl State {
++    fn remember_stall(&mut self,id:ActorId,lease:Lease,now:Tick){
++        if !lease.confirmed{return;}
++        if let Some(post)=lease.post{
++            self.blocked_posts.insert((id,post.cell),now.saturating_add(900));
++            if matches!(lease.command,Order::CombatMove{style:Maneuver::Close|Maneuver::Muster{..}|Maneuver::Support{..},..}
++                |Order::ReconMove{..}){
++                self.recovery.insert(id,Recovery{lease,until:now.saturating_add(240)});
++            }
++        }
++    }
+ }
+ fn dist(a: Point, b: Point) -> i32 {
+     i32::from(a.0.abs_diff(b.0).max(a.1.abs_diff(b.1)))
+@@ -64,8 +78,16 @@
+     /// Read-only scheduling hint for the host's bounded round-robin review.
+     /// A listed actor has no new command authority without a live L2 lease.
+     pub fn combat_priority(&self) -> Vec<ActorId> {
+-        self.director.engagement.active.keys().chain(self.director.engagement.resting.iter())
+-            .copied().collect::<BTreeSet<_>>().into_iter().collect()
++        let state=&self.director.engagement;
++        state.active.keys().chain(state.resting.iter()).chain(state.recovery.keys())
++            .copied().chain(state.board.scout_actors())
++            .collect::<BTreeSet<_>>().into_iter().collect()
++    }
++    pub fn combat_objectives(&self)->Vec<(ActorId,i64)>{
++        self.director.engagement.board.objective_hints()
++    }
++    pub fn combat_recon_goals(&self)->Vec<Post>{
++        self.director.engagement.board.scout_hints()
+     }
+ 
+     pub(super) fn respond_bot(&mut self, f: &HostSnapshot, front: &Front,
+@@ -78,6 +100,9 @@
+             && f.own_types.contains(&(u.id, u.ty)) && f.auth.permits(u.id, Domain::Forces);
+         state.cooldown.retain(|_, until| now < *until);
+         state.seen.retain(|_, until| now < *until);
++        state.blocked_posts.retain(|_,until|now<*until);
++        state.recovery.retain(|id,r|now<r.until&&front.units.iter().any(|u|
++            u.id==*id&&u.ty==r.lease.ty&&owned(u)&&u.native.is_some_and(|n|r.lease.native_matches(n))));
+         state.history.retain(|id, _| front.units.iter().any(|u| u.id == *id && owned(u)));
+         state.resting.retain(|id| front.units.iter().any(|u| u.id == *id && owned(u)));
+ 
+@@ -91,26 +116,26 @@
+                 continue;
+             };
+             if !self.l2.permits_revision(lease.task, lease.revision, id, Domain::Forces, &f.auth, now) {
++                // Expiry of our exact confirmed moving lease can retain a
++                // short recovery hint. Authority loss, replacement or a
++                // foreign mission cannot.
++                if self.l2.task(lease.task).is_some_and(|t|t.revision==lease.revision
++                    &&t.state.active()&&now>=t.spec.deadline)
++                    &&self.l2.holder(&Resource::Actor(id))==Some(lease.task)
++                    &&u.native.is_some_and(|n|lease.native_matches(n)){
++                    state.remember_stall(id,lease,now);
++                }
+                 self.l2.cancel(lease.task);
+                 state.cooldown.insert(id, now.saturating_add(RETRY_TERM));
+                 continue;
+             }
+-            let sampled_victim = lease.victim().and_then(|v|
+-                u.tactical.as_ref().filter(|s| s.current(now, u.cell))
+-                    .and_then(|s| s.pairs.iter().find(|p|p.victim.contact.target==v.contact.target)));
+-            let victim_visible = lease.victim().is_none_or(|v| {
+-                front.contacts.iter().any(|c| c.target == v.contact.target)
+-                    && sampled_victim.is_none_or(|p| p.victim.ty == v.ty)
+-            });
+-            // A visible raw handle keeps an existing lease pending; it does
+-            // not establish new progress until this frame also proves type.
+-            let victim_verified = lease.victim().is_none_or(|v|
+-                sampled_victim.is_some_and(|p|p.victim.ty==v.ty
+-                    && front.contacts.contains(&p.victim.contact)));
++            let victim_visible=lease.victim().is_none_or(|v|
++                front.contacts.iter().any(|c|c.target==v.contact.target&&c.ty==v.ty&&c.hp>0));
++            let victim_verified=victim_visible;
+             // An unseen enemy is unknown, not defeated. A retreat can
+             // finish at its observed post even if the enemy leaves sight.
+             let needs_victim = matches!(lease.command, Order::Engage { .. }
+-                | Order::CombatMove { style: Maneuver::Close | Maneuver::Kite, .. });
++                | Order::CombatMove { style: Maneuver::Close | Maneuver::Kite | Maneuver::Muster{..} | Maneuver::Support{..}, .. });
+             let matched = u.native.is_some_and(|n| lease.native_matches(n));
+             let reached = lease.post.is_some_and(|p| {
+                 let near = if matches!(lease.command, Order::Scout { .. }) { dist(u.xy, p.xy) <= 4 }
+@@ -170,6 +195,10 @@
+             if self.l2.task(lease.task).is_some_and(|t| t.state.active()) {
+                 state.active.insert(id, lease);
+             } else {
++                if matched&&(!needs_victim||victim_verified)
++                    &&self.l2.task(lease.task).is_some_and(|t|t.end==Some(EndReason::NoProgress)||t.end==Some(EndReason::Deadline)){
++                    state.remember_stall(id,lease,now);
++                }
+                 self.l2.cancel(lease.task);
+                 state.cooldown.insert(id, now.saturating_add(RETRY_TERM));
+             }
+@@ -193,116 +222,137 @@
+         }
+         if !available { return if observed { Report::Observed } else { Report::Waiting }; }
+ 
+-        let raid = front.contacts.iter().copied().filter(|c|
+-            front.bases.iter().any(|&b| dist(b, c.xy) <= BASE_RAID_CELLS))
+-            .min_by_key(|c| (front.bases.iter().map(|&b| dist(b, c.xy)).min(), c.target));
+-        // Keep the existing ten-member visible-building wave scale, not a
+-        // broader strategy planner. The members retain their objective across
+-        // multiple actor-local movement steps; it expires or loses visibility.
+-        if raid.is_some() || self.strategy.protecting_base()
+-            || state.wave.as_ref().is_some_and(|w| now >= w.until
+-                || !front.contacts.iter().any(|c| c.target == w.target))
+-        { state.wave = None; }
+-        let free: Vec<_> = front.units.iter().filter(|u| owned(u) && u.idle && u.hp > 600
+-            && !state.resting.contains(&u.id) && !state.cooldown.contains_key(&u.id)
+-            && self.l2.holder(&Resource::Actor(u.id)).is_none()).collect();
+-        if raid.is_none() && !self.strategy.protecting_base() && state.wave.is_none()
+-            && free.len() >= ARMY_TO_ATTACK && !front.bases.is_empty()
+-            && let Some(first) = free.first()
+-            && let Some(goal) = front.contacts.iter().filter(|c| c.building)
+-                .min_by_key(|c| (dist(c.xy, first.xy), c.target))
+-        {
+-            let mut members = free.clone();
+-            members.sort_by_key(|u| (dist(u.xy, goal.xy), u.id));
+-            state.wave = Some(Wave { target: goal.target, members: members.into_iter()
+-                .take(ARMY_TO_ATTACK).map(|u| u.id).collect(), until: now.saturating_add(450) });
+-        }
+-
+-        // Each candidate is an actor-local step, not an authorization. The
+-        // only replacement allowed below is our own observed matching lease.
+-        let mut proposals: Vec<((u8, u16, i32, ActorId), &Unit, Order, Option<Post>, Option<TaskId>)> = vec![];
+-        for u in front.units.iter().filter(|u| owned(u) && u.interruptible
+-            && !state.cooldown.contains_key(&u.id))
+-        {
+-            let Some(native) = u.native else { continue; };
+-            let Some(slice) = u.tactical.as_ref().filter(|s| s.current(now, u.cell)) else { continue; };
+-            let active = state.active.get(&u.id).copied();
+-            let holder = self.l2.holder(&Resource::Actor(u.id));
+-            let managed = active.filter(|l| l.confirmed && l.native_matches(native)
++        let eligible:BTreeSet<_>=front.units.iter().filter(|u|owned(u)&&u.interruptible&&u.hp>600
++            &&!state.resting.contains(&u.id)).map(|u|u.id).collect();
++        let free:Vec<_>=front.units.iter().filter(|u|eligible.contains(&u.id)&&u.idle
++            &&u.native.is_some_and(|n|n.mission==Mission::Idle)
++            &&!state.cooldown.contains_key(&u.id)&&self.l2.holder(&Resource::Actor(u.id)).is_none()).collect();
++        let movable:Vec<_>=front.units.iter().filter(|u|eligible.contains(&u.id)
++            &&!state.cooldown.contains_key(&u.id)&& (free.iter().any(|f|f.id==u.id)
++                ||state.active.get(&u.id).is_some_and(|l|l.confirmed&&l.post.is_some()
++                    &&!matches!(l.command,Order::CombatMove{style:Maneuver::Retreat,..})
++                    &&u.native.is_some_and(|n|l.native_matches(n))
++                    &&self.l2.holder(&Resource::Actor(u.id))==Some(l.task))
++                ||state.recovery.contains_key(&u.id)&&self.l2.holder(&Resource::Actor(u.id)).is_none())).collect();
++        let mut engaged:BTreeMap<Target,usize>=BTreeMap::new();
++        let mut volley:BTreeMap<Target,u64>=BTreeMap::new();
++        for (&id,l) in &state.active{
++            if let Order::Engage{victim,..}=l.command{
++                let key=Target{handle:victim.contact.target,ty:victim.ty};
++                *engaged.entry(key).or_default()+=1;
++                if l.confirmed&&let Some(u)=front.units.iter().find(|u|u.id==id)
++                    &&let Some(slice)=u.tactical.as_ref().filter(|s|s.current(now,u.cell))
++                    &&let Some(p)=slice.pairs.iter().find(|p|p.victim.contact.target==key.handle&&p.victim.ty==key.ty)
++                    &&let Some(ring)=p.answer{
++                    let q=volley.entry(key).or_default();*q=q.saturating_add(ring.volley);
++                }
++            }
++        }
++        state.board.update(front,now,self.strategy.protecting_base(),&free,&movable,&eligible,&engaged);
++
++        // Each proposal remains a single actor-local order. Formation
++        // assignments are not leases. Only our confirmed matching lease or
++        // exact bounded recovery hint may redirect a moving actor.
++        let mut proposals:Vec<((u8,u16,i32,ActorId),&Unit,Order,Option<Post>,Option<TaskId>)>=vec![];
++        for u in front.units.iter().filter(|u|owned(u)&&u.interruptible&&!state.cooldown.contains_key(&u.id)){
++            let Some(native)=u.native else{continue;};
++            let Some(slice)=u.tactical.as_ref().filter(|s|s.current(now,u.cell))else{continue;};
++            let active=state.active.get(&u.id).copied();
++            let holder=self.l2.holder(&Resource::Actor(u.id));
++            let managed=active.filter(|l| l.confirmed && l.native_matches(native)
+                 && holder == Some(l.task));
+-            // A pending command or foreign lease must not be replaced.
+-            if holder.is_some() && managed.is_none() || active.is_some() && managed.is_none() { continue; }
+-            let idle = u.idle && native.mission == Mission::Idle && holder.is_none();
+-            if !idle && managed.is_none() { continue; }
+-            let threats = slice.threats();
+-            let exposed = gun_exposure(u.xy, &threats).covered > 0;
+-            let drop = injury.get(&u.id).copied().unwrap_or(0);
+-            // Enemy directed fire is hidden. Recent own HP loss plus
+-            // overlapping modeled coverage is pressure, not shooter identity.
+-            let focused = drop >= 80 && gun_exposure(u.xy, &threats).covered >= 2;
+-            let should_retreat = rotation_due(u.hp, drop, focused, false, exposed);
+-            // Never retask a retreat already underway, or steal a scout.
+-            if managed.is_some_and(|l| matches!(l.command, Order::CombatMove { style: Maneuver::Retreat, .. } | Order::Scout { .. }))
+-                { continue; }
+-            if should_retreat && let Some((target, post)) = slice.retreat(u, &front.bases)
+-                && front.contacts.contains(&target.victim.contact) {
+-                proposals.push(((0, u.hp, 0, u.id), u, Order::CombatMove {
+-                    ty: u.ty, at: u.cell, victim: target.victim, post, style: Maneuver::Retreat,
+-                }, Some(post), managed.map(|l| l.task)));
+-                continue;
+-            }
+-            if should_retreat || state.resting.contains(&u.id) { continue; }
+-
+-            if let Some(lease) = managed && let Order::Engage { victim, .. } = lease.command {
+-                if let Some(pair) = slice.pairs.iter().copied().find(|p|
+-                    p.victim.contact.target == victim.contact.target && p.victim.ty == victim.ty)
++            let recovering=holder.is_none()&&active.is_none()&&state.recovery.get(&u.id)
++                .is_some_and(|r|r.lease.ty==u.ty&&r.lease.native_matches(native));
++            if holder.is_some()&&managed.is_none()||active.is_some()&&managed.is_none(){continue;}
++            let idle=u.idle&&native.mission==Mission::Idle&&holder.is_none();
++            if !idle&&managed.is_none()&&!recovering{continue;}
++            let post_allowed=|p:Post|{
++                !state.blocked_posts.contains_key(&(u.id,p.cell))
++                    && !front.units.iter().any(|other|other.id!=u.id&&other.cell==p.cell)
++                    && self.l2.holder(&Resource::Shared(format!("combat.post:{}",p.cell.0)))
++                        .is_none_or(|old|managed.is_some_and(|l|l.task==old&&l.post!=Some(p)))
++            };
++            let threats=slice.threats();
++            let exposed=gun_exposure(u.xy,&threats).covered>0;
++            let drop=injury.get(&u.id).copied().unwrap_or(0);
++            let focused=drop>=80&&gun_exposure(u.xy,&threats).covered>=2;
++            let should_retreat=rotation_due(u.hp,drop,focused,false,exposed);
++            if managed.is_some_and(|l|matches!(l.command,Order::CombatMove{style:Maneuver::Retreat,..}|Order::Scout{..})){continue;}
++            if should_retreat&&let Some((target,post))=slice.retreat_where(u,&front.bases,&post_allowed)
++                && front.contacts.contains(&target.victim.contact){
++                proposals.push(((0,u.hp,0,u.id),u,Order::CombatMove{ty:u.ty,at:u.cell,victim:target.victim,post,style:Maneuver::Retreat},Some(post),managed.map(|l|l.task)));
++                continue;
++            }
++            if should_retreat||state.resting.contains(&u.id){continue;}
++            if let Some(lease)=managed&&let Order::Engage{victim,..}=lease.command{
++                if let Some(pair)=slice.pairs.iter().copied().find(|p|p.victim.contact.target==victim.contact.target&&p.victim.ty==victim.ty)
+                     && front.contacts.contains(&pair.victim.contact)
+-                    && let Some(post) = slice.kite(u, pair)
+-                {
+-                    proposals.push(((1, u.hp, 0, u.id), u, Order::CombatMove {
+-                        ty:u.ty, at:u.cell, victim:pair.victim, post, style:Maneuver::Kite,
+-                    },Some(post),Some(lease.task)));
+-                }
+-                continue; // preserve a confirmed native attack, including reload
+-            }
+-            // Existing native TarCom may be service, scenery, or an ongoing
+-            // shot. Never replace it based on speculative range geometry.
+-            if native.target != 0 && (native.can_fire != Some(false)
+-                || !slice.pairs.iter().any(|p| p.victim.contact.target == native.target)) { continue; }
+-            if let Some(pair) = slice.best_ready(u) {
+-                if !front.contacts.contains(&pair.victim.contact) { continue; }
+-                proposals.push(((if pair.shooting_me {2} else {3}, u.hp, dist(u.xy, pair.victim.contact.xy), u.id),
+-                    u, Order::Engage { ty:u.ty, at:u.cell, victim:pair.victim }, None, managed.map(|l|l.task)));
+-                continue;
+-            }
+-            if !idle || native.target != 0 || front.bases.is_empty() { continue; }
+-            let goal = if let Some(c) = raid {
+-                let assigned = state.active.values().filter(|l| l.victim().is_some_and(|v| v.contact.target == c.target)).count();
+-                (assigned < 3 && dist(u.xy,c.xy) <= BASE_RAID_CELLS*2).then_some(c.target)
+-            } else {
+-                state.wave.as_ref().filter(|w|w.members.contains(&u.id)).map(|w| w.target)
+-            };
+-            if let Some(target) = goal
+-                && let Some(pair) = slice.pairs.iter().copied().find(|p|p.victim.contact.target==target)
+-                && front.contacts.contains(&pair.victim.contact)
+-                && let Some(post) = slice.approach(u, pair)
+-            {
+-                proposals.push(((4, u.hp, dist(u.xy, pair.victim.contact.xy), u.id), u,
+-                    Order::CombatMove {ty:u.ty, at:u.cell, victim:pair.victim, post, style:Maneuver::Close},
+-                    Some(post),None));
+-            }
+-        }
+-        // Preserve the existing small spare-scout behavior when no visible
+-        // enemy objective exists. M05 owns the wider scouting redesign.
+-        if proposals.is_empty() && front.complete && front.contacts.is_empty()
+-            && !self.strategy.protecting_base() && free.len() >= 6
+-            && state.active.values().filter(|l|matches!(l.command, Order::Scout{..})).count() < 2
+-            && let Some(u) = free.iter().copied().find(|u| u.native.is_some_and(|n| n.target==0 && n.mission==Mission::Idle))
+-            && let Some(&(cell, xy)) = front.points.iter().filter(|(_,xy)| front.bases.iter().all(|&b| dist(b,*xy)>24)
+-                && !state.seen.contains_key(xy) && !state.active.values().any(|l| l.post.is_some_and(|p|p.xy==*xy)))
+-                .min_by_key(|(_,xy)|(dist(u.xy,*xy),*xy))
+-        {
+-            proposals.push(((5,u.hp,dist(u.xy,xy),u.id),u,Order::Scout{ty:u.ty,cell},Some(Post{cell,xy}),None));
++                    && let Some(post)=slice.kite_where(u,pair,&post_allowed){
++                    proposals.push(((1,u.hp,0,u.id),u,Order::CombatMove{ty:u.ty,at:u.cell,victim:pair.victim,post,style:Maneuver::Kite},Some(post),Some(lease.task)));
++                }
++                continue;
++            }
++            let assignment=state.board.assignments.get(&u.id).copied();
++            // Preserve existing native fire. Direct positive local attacks
++            // precede movement, with defence/overcommitment/goal ranking.
++            if native.target!=0&&(native.can_fire!=Some(false)
++                ||!slice.pairs.iter().any(|p|p.victim.contact.target==native.target)){continue;}
++            if let Some(pair)=slice.pairs.iter().copied().filter(|p|p.ready(u.xy,native)
++                && front.contacts.contains(&p.victim.contact)).min_by_key(|p|{
++                    let key=Target{handle:p.victim.contact.target,ty:p.victim.ty};
++                    let over=volley.get(&key).copied().unwrap_or(0)>=(p.hp.max(1) as u64).saturating_mul(1000);
++                    let shots=(p.hp.max(1) as u64).saturating_mul(1000).div_ceil(p.answer.map_or(1,|r|r.volley.max(1)));
++                    (!Board::local(front,p.victim.contact),!p.shooting_me,over,
++                        assignment.is_none_or(|a|a.target!=key),p.victim.contact.building,shots,
++                        engaged.get(&key).copied().unwrap_or(0),dist(u.xy,p.victim.contact.xy),p.victim.contact.target)
++                }){
++                proposals.push(((if Board::local(front,pair.victim.contact){2}else{3},1000u16.saturating_sub(u.hp),dist(u.xy,pair.victim.contact.xy),u.id),
++                    u,Order::Engage{ty:u.ty,at:u.cell,victim:pair.victim},None,managed.map(|l|l.task)));
++                continue;
++            }
++            if native.target!=0||front.bases.is_empty(){continue;}
++            // A confirmed walking lease may be redirected for a new home
++            // defence assignment, never for routine repeated formation steps.
++            let redirect=managed.is_some_and(|l|l.post.is_some()&&assignment.is_some_and(|a|
++                a.duty==Duty::Defense&&l.victim().is_none_or(|v|v.contact.target!=a.target.handle)));
++            if !idle&&!recovering&&!redirect{continue;}
++            if let Some(a)=assignment&&let Some(pair)=slice.pairs.iter().copied().find(|p|
++                p.victim.contact.target==a.target.handle&&p.victim.ty==a.target.ty)
++                && front.contacts.contains(&pair.victim.contact){
++                if let Duty::Muster(anchor)=a.duty{
++                    if dist(u.xy,anchor)>crate::ra2::l0::ordinary_policy::ASSEMBLY_RADIUS
++                        &&let Some(post)=slice.muster_where(u,pair,anchor,&post_allowed){
++                        proposals.push(((6,1000u16.saturating_sub(u.hp),dist(u.xy,anchor),u.id),u,
++                            Order::CombatMove{ty:u.ty,at:u.cell,victim:pair.victim,post,style:Maneuver::Muster{anchor}},Some(post),managed.map(|l|l.task)));
++                    }
++                    continue;
++                }
++                // Prefer a legal rear firing post behind a distinct current
++                // screen actor on exactly the same objective.
++                let support=front.units.iter().filter(|other|owned(other)&&other.id!=u.id
++                    &&state.active.get(&other.id).is_some_and(|l|l.confirmed
++                        &&matches!(l.command,Order::Engage{victim,..} if victim.ty==pair.victim.ty&&victim.contact.target==pair.victim.contact.target)
++                        &&self.l2.holder(&Resource::Actor(other.id))==Some(l.task)))
++                    .filter_map(|other|slice.support_where(u,pair,other,now,&post_allowed).map(|post|(other,post)))
++                    .min_by_key(|(other,post)|(dist(other.xy,post.xy),other.id,post.cell));
++                if let Some((screen,post))=support{
++                    proposals.push(((if a.duty==Duty::Defense{4}else{5},1000u16.saturating_sub(u.hp),dist(u.xy,pair.victim.contact.xy),u.id),u,
++                        Order::CombatMove{ty:u.ty,at:u.cell,victim:pair.victim,post,style:Maneuver::Support{screen:screen.id,at:screen.cell}},Some(post),managed.map(|l|l.task)));
++                    continue;
++                }
++                if let Some(post)=slice.approach_where(u,pair,&post_allowed){
++                    proposals.push(((if a.duty==Duty::Defense{4}else{7},1000u16.saturating_sub(u.hp),dist(u.xy,pair.victim.contact.xy),u.id),
++                        u,Order::CombatMove{ty:u.ty,at:u.cell,victim:pair.victim,post,style:Maneuver::Close},Some(post),managed.map(|l|l.task)));
++                    continue;
++                }
++            }
++            if (idle||recovering)&&!state.board.raided&&!self.strategy.protecting_base()
++                &&let Some(goal)=state.board.scout_goal(u.id)
++                &&!front.scout_seen.contains(&goal.cell)
++                &&let Some(post)=slice.safe_step_where(u,goal.xy,&post_allowed){
++                proposals.push(((8,1000u16.saturating_sub(u.hp),dist(u.xy,goal.xy),u.id),u,
++                    Order::ReconMove{ty:u.ty,at:u.cell,goal,post},Some(post),None));
++            }
+         }
+         proposals.sort_by_key(|p| p.0);
+         for (_, u, action, post, replace) in proposals {
+@@ -320,6 +370,7 @@
+                 task,revision,actor:u.id,domain:Domain::Forces,action,
+             },sink);
+             if result == Submit::Submitted {
++                state.recovery.remove(&u.id);
+                 if matches!(action, Order::CombatMove{style:Maneuver::Retreat,..}) {state.resting.insert(u.id);}
+                 state.active.insert(u.id,Lease{task,revision,command:action,ty:u.ty,sent:now,post,
+                     confirmed:false,reload_sample:None});
+--- /dev/null
++++ b/src/ra2/runtime/front/formation.rs
+@@ -0,0 +1,264 @@
++//! Ground objective allocation (L1). No command, no lease and no native I/O.
++//! Cohort membership and coordinate observation intent are scheduling facts;
++//! every actual actor step still passes L2, Gateway and live writer preflight.
++use super::{Contact,Front,Point,Unit,rotation::Post};
++use crate::core::{ActorId,Tick};
++use crate::ra2::{CellKey,l0::{
++    advance_policy::{central_actor,ARMOUR_ASSEMBLE_FRAMES,FRONT_STALL_FRAMES},
++    ordinary_policy::{ASSEMBLY_RADIUS,FRONT_SEPARATION},
++    recon_policy::{self,COVERAGE_AGE,FAILED_CELL_COOLDOWN,REVISIT_AGE,PROGRESS_FRAMES},
++    strategy_policy::{ARMY_TO_ATTACK,BASE_RAID_CELLS},
++}};
++use std::collections::{BTreeMap,BTreeSet};
++
++const RESERVE:usize=2;
++const MIN_ASSEMBLED:usize=6;
++const MAX_FRONTS:usize=2;
++const MAX_DEFENDERS:usize=3;
++const MAX_RAIDS:usize=4;
++const MAX_SCOUTS:usize=2;
++const MAX_MEMORY:usize=128;
++const FRONT_RETRY:Tick=900;
++
++pub(super) fn dist(a:Point,b:Point)->i32{i32::from(a.0.abs_diff(b.0).max(a.1.abs_diff(b.1)))}
++#[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
++pub(super) struct Target { pub handle:i64,pub ty:i64 }
++impl Target {
++    pub fn of(c:Contact)->Self{Self{handle:c.target,ty:c.ty}}
++    fn find(self,f:&Front)->Option<Contact>{f.contacts.iter().copied().find(|c|Self::of(*c)==self&&c.hp>0)}
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub(super) enum Duty { Defense, Muster(Point), Advance }
++#[derive(Clone,Copy)]
++pub(super) struct Assignment { pub target:Target,pub duty:Duty }
++#[derive(Clone,Copy,PartialEq,Eq)]
++enum Phase { Muster, Advance }
++
++struct Wave {
++    target:Target,
++    members:BTreeMap<ActorId,i64>,
++    anchor:Point,
++    phase:Phase,
++    until:Tick,
++    progress_at:Tick,
++    best:BTreeMap<ActorId,i32>,
++    target_hp:i64,
++}
++impl Wave {
++    fn new(target:Contact,members:&[&Unit],now:Tick)->Self{
++        let cells=members.iter().map(|u|u.xy).collect::<Vec<_>>();
++        let anchor=central_actor(&cells,target.xy);
++        Self{target:Target::of(target),members:members.iter().map(|u|(u.id,u.ty)).collect(),
++            anchor,phase:Phase::Muster,until:now.saturating_add(ARMOUR_ASSEMBLE_FRAMES),
++            progress_at:now,best:BTreeMap::new(),target_hp:target.hp}
++    }
++    fn live<'a>(&self,front:&'a Front,eligible:&BTreeSet<ActorId>)->Vec<&'a Unit>{
++        front.units.iter().filter(|u|self.members.get(&u.id)==Some(&u.ty)
++            &&eligible.contains(&u.id)).collect()
++    }
++    /// A lower target HP or closer original member is progress, NOT damage
++    /// attribution. Do not replace lost members or reset progress on pivots.
++    fn review(&mut self,front:&Front,eligible:&BTreeSet<ActorId>,now:Tick)->bool{
++        let Some(target)=self.target.find(front)else{return false;};
++        let live=self.live(front,eligible);
++        if live.len()<MIN_ASSEMBLED||now>=self.until{return false;}
++        let goal=if self.phase==Phase::Muster{self.anchor}else{target.xy};
++        for u in &live{
++            let d=dist(u.xy,goal);
++            if self.best.get(&u.id).is_some_and(|old|d<*old){self.progress_at=now;}
++            self.best.entry(u.id).and_modify(|old|*old=(*old).min(d)).or_insert(d);
++        }
++        if target.hp<self.target_hp{
++            self.progress_at=now;self.target_hp=target.hp;
++        }
++        if self.phase==Phase::Muster
++            &&live.iter().filter(|u|dist(u.xy,self.anchor)<=ASSEMBLY_RADIUS).count()>=MIN_ASSEMBLED{
++            self.phase=Phase::Advance;
++            self.best.clear();
++            self.progress_at=now;
++            self.until=now.saturating_add(1800);
++        }
++        now.saturating_sub(self.progress_at)<FRONT_STALL_FRAMES
++    }
++}
++#[derive(Clone,Copy)]
++struct Site { post:Post,last_seen:Tick }
++#[derive(Clone,Copy)]
++struct Recon {
++    post:Post,
++    best:i32,
++    progress_at:Tick,
++    until:Tick,
++}
++#[derive(Default)]
++pub(super) struct Board {
++    waves:Vec<Wave>,
++    blocked:BTreeMap<Target,Tick>,
++    pub assignments:BTreeMap<ActorId,Assignment>,
++    pub reserve:BTreeSet<ActorId>,
++    recon:BTreeMap<ActorId,Recon>,
++    memory:BTreeMap<Target,Site>,
++    coverage:BTreeMap<CellKey,Tick>,
++    recon_blocked:BTreeMap<CellKey,Tick>,
++    pub raided:bool,
++}
++impl Board {
++    pub fn objective_hints(&self)->Vec<(ActorId,i64)>{
++        self.assignments.iter().map(|(&id,a)|(id,a.target.handle)).collect()
++    }
++    pub fn scout_hints(&self)->Vec<Post>{self.recon.values().map(|r|r.post).collect()}
++    pub fn scout_actors(&self)->impl Iterator<Item=ActorId>+'_ {self.recon.keys().copied()}
++    pub fn scout_goal(&self,id:ActorId)->Option<Post>{self.recon.get(&id).map(|r|r.post)}
++    pub fn local(front:&Front,c:Contact)->bool{
++        front.bases.iter().any(|&home|dist(home,c.xy)<=BASE_RAID_CELLS)
++    }
++    pub fn update(&mut self,front:&Front,now:Tick,protect:bool,free:&[&Unit],
++        movable:&[&Unit],eligible:&BTreeSet<ActorId>,engaged:&BTreeMap<Target,usize>){
++        self.assignments.clear();
++        self.reserve.clear();
++        self.blocked.retain(|_,until|now<*until);
++        self.coverage.retain(|_,until|now<*until);
++        self.recon_blocked.retain(|_,until|now<*until);
++        let mut raids:Vec<_>=front.contacts.iter().copied()
++            .filter(|&c|c.ty!=0&&c.hp>0&&Self::local(front,c)).collect();
++        raids.sort_by_key(|c|(front.bases.iter().map(|&p|dist(p,c.xy)).min(),c.building,c.target));
++        // Distinct local contacts, not one closest threat for every unit.
++        // Defend the first several raids round-robin, up to three each.
++        raids.truncate(MAX_RAIDS);
++        self.raided=!raids.is_empty();
++        if self.raided||protect {
++            self.waves.clear();
++            let mut used=BTreeSet::new();
++            let mut load=engaged.clone();
++            for _ in 0..MAX_DEFENDERS{
++                for &c in &raids{
++                    let key=Target::of(c);
++                    if load.get(&key).copied().unwrap_or(0)>=MAX_DEFENDERS{continue;}
++                    if let Some(u)=movable.iter().copied().filter(|u|!used.contains(&u.id)
++                        &&dist(u.xy,c.xy)<=BASE_RAID_CELLS*2)
++                        .min_by_key(|u|{
++                            // Prefer positive current matching pair when
++                            // available; an unreviewed actor is just a hint.
++                            let capable=u.tactical.as_ref().is_some_and(|s|s.current(now,u.cell)
++                                &&s.pairs.iter().any(|p|p.victim.contact==c&&p.answer.is_some()));
++                            (!capable,dist(u.xy,c.xy),std::cmp::Reverse(u.hp),u.id)
++                        }){
++                        used.insert(u.id);
++                        *load.entry(key).or_default()+=1;
++                        self.assignments.insert(u.id,Assignment{target:key,duty:Duty::Defense});
++                    }
++                }
++            }
++        }else{
++            // Positive current complete front required to expand an
++            // offensive cohort. Partial observations do not launch waves.
++            let mut remaining=vec![];
++            for mut wave in std::mem::take(&mut self.waves){
++                if front.complete&&wave.review(front,eligible,now){remaining.push(wave);}
++                else if !front.complete&&now<wave.until{remaining.push(wave);}
++                else {
++                    // Lost sight or expired/stalled cohort is not a victory.
++                    // Suppress immediate relaunch on the same typed handle.
++                    self.blocked.insert(wave.target,now.saturating_add(FRONT_RETRY));
++                }
++            }
++            self.waves=remaining;
++            let mut claimed:BTreeSet<_>=self.waves.iter().flat_map(|w|w.members.keys().copied()).collect();
++            // Reserve the closest idle healthy units across known own core
++            // sites. Offensive launch requires ten other members.
++            let mut sorted=free.to_vec();
++            sorted.sort_by_key(|u|(front.bases.iter().map(|&p|dist(u.xy,p)).min().unwrap_or(i32::MAX),u.id));
++            for u in sorted.iter().filter(|u|!claimed.contains(&u.id)
++                &&front.bases.iter().any(|&home|dist(u.xy,home)<=BASE_RAID_CELLS)).take(RESERVE){
++                self.reserve.insert(u.id);
++            }
++            if front.complete&&!front.bases.is_empty(){
++                while self.waves.len()<MAX_FRONTS&&self.reserve.len()>=RESERVE{
++                    let mut pool:Vec<_>=free.iter().copied().filter(|u|!claimed.contains(&u.id)
++                        &&!self.reserve.contains(&u.id)&&!self.recon.contains_key(&u.id)).collect();
++                    if pool.len()<ARMY_TO_ATTACK{break;}
++                    let cells=pool.iter().map(|u|u.xy).collect::<Vec<_>>();
++                    let center=central_actor(&cells,cells[0]);
++                    let target=front.contacts.iter().copied().filter(|c|c.building&&c.hp>0&&c.ty!=0
++                        &&!self.blocked.contains_key(&Target::of(*c))
++                        &&self.waves.iter().all(|w|w.target!=Target::of(*c)
++                            &&w.target.find(front).is_some_and(|other|dist(c.xy,other.xy)>=FRONT_SEPARATION)))
++                        .min_by_key(|c|(dist(center,c.xy),c.target));
++                    let Some(target)=target else{break;};
++                    pool.sort_by_key(|u|(dist(u.xy,target.xy),dist(u.xy,center),u.id));
++                    pool.truncate(ARMY_TO_ATTACK);
++                    claimed.extend(pool.iter().map(|u|u.id));
++                    let mut wave=Wave::new(target,&pool,now);
++                    // An already assembled group may launch in this very
++                    // frame; otherwise only staging moves are proposed.
++                    wave.review(front,eligible,now);
++                    self.waves.push(wave);
++                }
++                for wave in &self.waves{
++                    let live=wave.live(front,eligible);
++                    let cells=live.iter().map(|u|u.xy).collect::<Vec<_>>();
++                    let center=central_actor(&cells,wave.anchor);
++                    for u in live{
++                        let duty=if wave.phase==Phase::Muster{Duty::Muster(wave.anchor)}
++                            else if dist(u.xy,center)>FRONT_SEPARATION{Duty::Muster(center)}
++                            else{Duty::Advance};
++                        self.assignments.insert(u.id,Assignment{target:wave.target,duty});
++                    }
++                }
++            }
++        }
++        self.update_recon(front,now,protect,free,eligible);
++    }
++    fn update_recon(&mut self,front:&Front,now:Tick,protect:bool,free:&[&Unit],eligible:&BTreeSet<ActorId>){
++        for c in front.contacts.iter().filter(|c|c.building&&c.ty!=0&&c.hp>0){
++            let key=Target::of(*c);
++            if self.memory.len()<MAX_MEMORY||self.memory.contains_key(&key){
++                self.memory.insert(key,Site{post:Post{cell:c.cell,xy:c.xy},last_seen:now});
++            }
++        }
++        self.memory.retain(|_,v|now.saturating_sub(v.last_seen)<recon_policy::MOBILE_REPORT_AGE);
++        for &cell in &front.scout_seen{
++            self.coverage.insert(cell,now.saturating_add(COVERAGE_AGE));
++        }
++        let prior=std::mem::take(&mut self.recon);
++        for (id,mut r) in prior{
++            if self.coverage.contains_key(&r.post.cell){continue;}
++            if self.raided||protect||self.assignments.contains_key(&id)||!eligible.contains(&id){continue;}
++            let Some(u)=front.units.iter().find(|u|u.id==id)else{continue;};
++            let d=dist(u.xy,r.post.xy);
++            if d<r.best{r.best=d;r.progress_at=now;}
++            if now>=r.until||now.saturating_sub(r.progress_at)>=PROGRESS_FRAMES{
++                self.recon_blocked.insert(r.post.cell,now.saturating_add(FAILED_CELL_COOLDOWN));
++                continue;
++            }
++            self.recon.insert(id,r);
++        }
++        if !front.complete||self.raided||protect||front.bases.is_empty(){return;}
++        let mut spare:Vec<_>=free.iter().copied().filter(|u|!self.reserve.contains(&u.id)
++            &&!self.assignments.contains_key(&u.id)&&!self.recon.contains_key(&u.id)).collect();
++        if spare.len()+self.recon.len()<4{return;}
++        let slots=recon_policy::spare_search_slots(spare.len(),self.recon.len(),!front.contacts.is_empty())
++            .min(MAX_SCOUTS.saturating_sub(self.recon.len()));
++        let mut occupied:BTreeSet<_>=self.recon.values().map(|r|r.post.xy).collect();
++        let mut goals:Vec<(u8,Post)>=front.points.iter().map(|&(cell,xy)|(1,Post{cell,xy})).collect();
++        goals.extend(self.memory.iter().filter(|(key,s)|now.saturating_sub(s.last_seen)>=REVISIT_AGE
++            &&key.find(front).is_none()).map(|(_,s)|(0,s.post)));
++        for _ in 0..slots{
++            let mut best=None;
++            for &u in &spare{
++                for &(kind,post) in &goals{
++                    if self.coverage.contains_key(&post.cell)||self.recon_blocked.contains_key(&post.cell)
++                        ||!recon_policy::separated(post.xy,&occupied)
++                        ||front.bases.iter().any(|&home|dist(home,post.xy)<=24){continue;}
++                    let k=(kind,dist(u.xy,post.xy),u.id,post.cell);
++                    if best.as_ref().is_none_or(|(old,_,_)|k<*old){best=Some((k,u,post));}
++                }
++            }
++            let Some((_,u,post))=best else{break;};
++            self.recon.insert(u.id,Recon{post,best:dist(u.xy,post.xy),progress_at:now,
++                until:now.saturating_add(1800)});
++            occupied.insert(post.xy);
++            spare.retain(|x|x.id!=u.id);
++        }
++    }
++}
+--- a/src/ra2/runtime/front/tactical.rs
++++ b/src/ra2/runtime/front/tactical.rs
+@@ -1,7 +1,7 @@
+ //! Actor-local, current-frame battle facts and reversible decisions.
+ //! Rules estimates are not a native GetFireError/Engage oracle.
+ use super::{Contact, Point, Unit, rotation::Post};
+-use crate::core::Tick;
++use crate::core::{ActorId,Tick};
+ use crate::ra2::{CellKey, l0::tactical::{Threat, gun_exposure, step_out_where}};
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -75,10 +75,17 @@
+     /// speculative movement unknown, never safe. Fog itself remains unknown.
+     pub hazards_complete: bool,
+     pub pairs: Vec<Pair>,
++    /// Direct static hazards from visible contacts outside the bounded
++    /// attack-pair window. Omitted unknowns invalidate hazards_complete.
++    pub extra_threats: Vec<Threat>,
+     pub posts: Vec<Post>,
+ }
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+-pub enum Maneuver { Close, Kite, Retreat }
++pub enum Maneuver {
++    Close, Kite, Retreat,
++    Muster { anchor: Point },
++    Support { screen: ActorId, at: CellKey },
++}
+ 
+ impl Pair {
+     pub fn ready(self, from: Point, native: NativeIntent) -> bool {
+@@ -91,7 +98,7 @@
+             ring.contains(from, self.victim.contact.xy)
+         }
+     }
+-    fn threat(self) -> Option<Threat> {
++    pub fn threat(self) -> Option<Threat> {
+         let Incoming::Direct(ring) = self.incoming else { return None; };
+         Some(Threat { entity_id: u64::try_from(self.victim.contact.target).ok()?,
+             cell: self.victim.contact.xy, reach: ring.threat_reach(), points: 0 })
+@@ -108,9 +115,9 @@
+         self.pairs.iter().find(|p| p.victim == victim)
+     }
+     pub fn threats(&self) -> Vec<Threat> {
+-        self.pairs.iter().filter_map(|p| p.threat()).collect()
+-    }
+-    fn complete(&self) -> bool {
++        self.pairs.iter().filter_map(|p| p.threat()).chain(self.extra_threats.iter().copied()).collect()
++    }
++    pub fn complete(&self) -> bool {
+         self.hazards_complete && self.pairs.iter().all(|p| p.incoming != Incoming::Unknown)
+     }
+     pub fn best_ready(&self, unit: &Unit) -> Option<Pair> {
+@@ -128,14 +135,18 @@
+     /// cell. Increasing exposure is allowed only for a single comparable
+     /// direct opponent and a post already in our conservative firing ring.
+     pub fn approach(&self, unit: &Unit, target: Pair) -> Option<Post> {
++        self.approach_where(unit,target, |_|true)
++    }
++    pub fn approach_where(&self, unit: &Unit, target: Pair, mut allowed: impl FnMut(Post)->bool) -> Option<Post> {
+         if !self.complete() || unit.hp <= 600 { return None; }
+         let ring = target.answer?;
+         let enemy = target.victim.contact.xy;
+         let threats = self.threats();
+         let before = gun_exposure(unit.xy, &threats);
+         self.posts.iter().copied().filter(|p| {
+-            if p.xy == enemy || dist(p.xy, enemy) >= dist(unit.xy, enemy) { return false; }
++            if !allowed(*p) || p.xy == enemy || dist(p.xy, enemy) >= dist(unit.xy, enemy) { return false; }
+             let after = gun_exposure(p.xy, &threats);
++            if !segment_within(unit.xy,p.xy,&threats,before.covered.max(after.covered)){return false;}
+             if after.covered <= before.covered { return true; }
+             if after.covered != 1 || !ring.contains(p.xy, enemy) { return false; }
+             matches!(target.incoming, Incoming::Direct(other) if ring.rate90 >= other.rate90)
+@@ -149,6 +160,9 @@
+     /// The original adjacent exposure-first escape selection, but only
+     /// during a positively observed reload of a known ordinary single gun.
+     pub fn kite(&self, unit: &Unit, target: Pair) -> Option<Post> {
++        self.kite_where(unit,target, |_|true)
++    }
++    pub fn kite_where(&self, unit: &Unit, target: Pair, mut allowed: impl FnMut(Post)->bool) -> Option<Post> {
+         let native = unit.native?;
+         let ring = target.answer?;
+         if !self.complete() || !self.single_weapon || native.mission != Mission::Attack
+@@ -158,12 +172,17 @@
+         if ring.maximum <= other.maximum { return None; }
+         let threats = self.threats();
+         let xy = step_out_where(unit.xy, &threats, Some(target.victim.contact.xy), |p|
+-            ring.contains(p, target.victim.contact.xy) && self.posts.iter().any(|post| post.xy == p))?;
++            ring.contains(p, target.victim.contact.xy)
++                && segment_within(unit.xy,p,&threats,gun_exposure(unit.xy,&threats).covered)
++                && self.posts.iter().any(|post| post.xy == p && allowed(*post)))?;
+         self.posts.iter().find(|p| p.xy == xy).copied()
+     }
+     /// Emergency rotation is evidence of reduced observed exposure, not a
+     /// claim that the whole path or destination is safe.
+     pub fn retreat(&self, unit: &Unit, bases: &[Point]) -> Option<(Pair, Post)> {
++        self.retreat_where(unit,bases, |_|true)
++    }
++    pub fn retreat_where(&self, unit: &Unit, bases: &[Point], mut allowed: impl FnMut(Post)->bool) -> Option<(Pair, Post)> {
+         if !self.complete() || bases.is_empty() { return None; }
+         let threats = self.threats();
+         let current = gun_exposure(unit.xy, &threats);
+@@ -174,11 +193,71 @@
+         let home = |xy| bases.iter().map(|&b| dist(b, xy)).min().unwrap_or(i32::MAX);
+         let separation = |xy| threats.iter().map(|t| dist(t.cell, xy)).min().unwrap_or(i32::MAX);
+         let post = self.posts.iter().copied().filter(|p|
+-            home(p.xy) < home(unit.xy)
++            allowed(*p) && home(p.xy) < home(unit.xy)
++            && segment_within(unit.xy,p.xy,&threats,current.covered)
+             && separation(p.xy) > separation(unit.xy)
+             && gun_exposure(p.xy, &threats).covered <= current.covered)
+             .min_by_key(|p| (gun_exposure(p.xy, &threats).covered,
+                 std::cmp::Reverse(separation(p.xy)), home(p.xy), p.cell))?;
+         Some((threat, post))
+     }
+-}
++
++    /// A rally is a coordinate intent, not an attack. It must approach the
++    /// cohort's anchor without entering a modeled threat envelope.
++    pub fn muster_where(&self,unit:&Unit,target:Pair,anchor:Point,mut allowed:impl FnMut(Post)->bool)->Option<Post>{
++        if !self.complete()||unit.hp<=600||target.answer.is_none(){return None;}
++        self.safe_step_where(unit,anchor,|p|p.xy!=target.victim.contact.xy&&allowed(p))
++    }
++    /// True screening requires a different, present actor on the same native
++    /// target, its current weapon estimate, and legacy screen geometry.
++    pub fn support_where(&self,unit:&Unit,target:Pair,screen:&Unit,now:Tick,
++        mut allowed:impl FnMut(Post)->bool)->Option<Post>{
++        use crate::ra2::l0::advance_policy::{screen_geometry,rear_post};
++        if !self.complete()||unit.id==screen.id||unit.hp<=600||screen.hp<=600
++            ||!screen.interruptible||screen.native.is_none_or(|n|
++                n.mission!=Mission::Attack||n.target!=target.victim.contact.target||n.target_in_range!=Some(true)){
++            return None;
++        }
++        let ring=target.answer?;
++        let gun=screen.tactical.as_ref().filter(|s|s.current(now,screen.cell))?.pair(target.victim)?.answer?;
++        if ring.maximum<gun.maximum.saturating_add(256)
++            || !screen_geometry(unit.xy,screen.xy,target.victim.contact.xy){return None;}
++        let enemy=target.victim.contact.xy;
++        let threats=self.threats();
++        let here=gun_exposure(unit.xy,&threats);
++        let ideal=rear_post(screen.xy,enemy,2,0)?;
++        self.posts.iter().copied().filter(|p|{
++            allowed(*p)&&p.xy!=screen.xy&&p.xy!=enemy
++                && dist(p.xy,enemy)>dist(screen.xy,enemy)
++                && dist(p.xy,screen.xy)<=8&&ring.contains(p.xy,enemy)
++                && segment_within(unit.xy,p.xy,&threats,here.covered)
++                && gun_exposure(p.xy,&threats).covered<=here.covered
++        }).min_by_key(|p|(gun_exposure(p.xy,&threats).covered,dist(p.xy,ideal),dist(p.xy,screen.xy),p.cell))
++    }
++    /// Short, witnessed reconnaissance legs may approach a remembered
++    /// coordinate but never an unseen object handle. No modeled exposure.
++    pub fn safe_step_where(&self,unit:&Unit,goal:Point,mut allowed:impl FnMut(Post)->bool)->Option<Post>{
++        if !self.complete()||unit.hp<=600{return None;}
++        let threats=self.threats();
++        if gun_exposure(unit.xy,&threats).covered!=0{return None;}
++        self.posts.iter().copied().filter(|p|allowed(*p)&&dist(p.xy,goal)<dist(unit.xy,goal)
++            &&segment_within(unit.xy,p.xy,&threats,0))
++            .min_by_key(|p|(dist(p.xy,goal),p.cell))
++    }
++}
++
++/// Match the host's straight segment witnesses. Test intermediate cells and
++/// diagonal corners too; endpoint exposure alone is not a leg review.
++fn segment_within(from:Point,to:Point,threats:&[Threat],limit:i32)->bool{
++    let (dx,dy)=(i32::from(to.0)-i32::from(from.0),i32::from(to.1)-i32::from(from.1));
++    let len=dx.abs().max(dy.abs());
++    if !(1..=4).contains(&len)||(dx!=0&&dy!=0&&dx.abs()!=dy.abs()){return false;}
++    let (sx,sy)=(dx.signum(),dy.signum());
++    let check=|x:i32,y:i32|match (u16::try_from(x),u16::try_from(y)){
++        (Ok(x),Ok(y))=>gun_exposure((x,y),threats).covered<=limit,_=>false
++    };
++    (1..=len).all(|i|{
++        let (x,y)=(i32::from(from.0)+i*sx,i32::from(from.1)+i*sy);
++        check(x,y)&&(sx==0||sy==0||check(x-sx,y)&&check(x,y-sy))
++    })
++}
+--- a/tests/runtime_combat_m04.rs
++++ b/tests/runtime_combat_m04.rs
+@@ -12,7 +12,7 @@
+ fn cell(x:u16,y:u16)->CellKey{CellKey(1+i64::from(x)+i64::from(y)*512)}
+ fn ring(cells:i32)->Ring{Ring{minimum:0,maximum:cells*256,volley:50_000,rate90:50_000}}
+ fn target()->Victim{Victim{ty:900,contact:Contact{
+-    target:90,cell:cell(10,10),xy:(10,10),building:false,
++    target:90,ty:900,hp:200,cell:cell(10,10),xy:(10,10),building:false,
+ }}}
+ fn idle()->NativeIntent{NativeIntent{mission:Mission::Idle,target:0,destination:0,
+     weapon_ready:Some(true),target_in_range:None,can_fire:None}}
+@@ -28,7 +28,7 @@
+     let u=Unit{id:id(20),ty:70,xy:(7,10),cell:cell(7,10),idle:true,
+         firing:false,target:None,hp:1000,interruptible:true,posts:vec![],
+         native:Some(idle()),tactical:Some(Slice{observed_at:1,origin:cell(7,10),
+-            single_weapon:true,hazards_complete:true,pairs:vec![pair()],posts:vec![]})};
++            single_weapon:true,hazards_complete:true,extra_threats:vec![],pairs:vec![pair()],posts:vec![]})};
+     let mut auth=Authority{epoch:1,allowed:assets.iter().map(|a|(a.id,Domain::Production)).collect()};
+     auth.allowed.insert((u.id,Domain::Forces));
+     let own_handles=assets.iter().map(|a|a.id.native).chain([u.id.native]).collect();
+@@ -38,7 +38,7 @@
+         defense:Default::default(),aux_production:Default::default(),autonomous:true,power:Some(100),
+         now:1,auth,assets,offers:vec![],cash:0,line:Line::Empty,site:None,district:None,
+         front:Some(Front{points:vec![],units:vec![u],bases:vec![(1,10)],
+-            contacts:vec![target().contact],complete:true})}
++            contacts:vec![target().contact],complete:true,scout_seen:vec![]})}
+ }
+ fn unit(f:&mut HostSnapshot)->&mut Unit{&mut f.front.as_mut().unwrap().units[0]}
+ fn slice(f:&mut HostSnapshot)->&mut Slice{unit(f).tactical.as_mut().unwrap()}
+--- /dev/null
++++ b/tests/runtime_formation_m05.rs
+@@ -0,0 +1,253 @@
++//! M05 offline active Runtime/Gateway contracts. Mock sink accepts commands,
++//! not native effects; subsequent fixture frames explicitly observe intent.
++use skylyn::{core::*,ra2::{CellKey,l0::{plan_policy::BuildPlanItem as Item,tactical::Threat},
++    runtime::{Asset,AuxiliaryLines,HostSnapshot,Line,Order,Report,Role,Runtime,
++        front::{Contact,Front,Unit,rotation::Post,
++        tactical::{Incoming,Maneuver,Mission,NativeIntent,Pair,Ring,Slice,Victim}}}}};
++
++fn id(n:i64)->ActorId{ActorId{session:1,native:n,incarnation:n as u64}}
++fn cell(x:u16,y:u16)->CellKey{CellKey(1+i64::from(x)+i64::from(y)*512)}
++fn post(x:u16,y:u16)->Post{Post{cell:cell(x,y),xy:(x,y)}}
++fn ring(cells:i32)->Ring{Ring{minimum:0,maximum:cells*256,volley:50_000,rate90:50_000}}
++fn contact(n:i64,x:u16,y:u16,building:bool)->Contact{
++    Contact{target:n,ty:900+n,hp:200,cell:cell(x,y),xy:(x,y),building}
++}
++fn victim(c:Contact)->Victim{Victim{contact:c,ty:c.ty}}
++fn pair(c:Contact,range:i32)->Pair{Pair{victim:victim(c),hp:c.hp,answer:Some(ring(range)),
++    incoming:Incoming::None,shooting_me:false}}
++fn idle()->NativeIntent{NativeIntent{mission:Mission::Idle,target:0,destination:0,
++    weapon_ready:Some(true),target_in_range:None,can_fire:None}}
++fn unit(n:i64,x:u16,y:u16,contacts:&[Contact],range:i32,posts:Vec<Post>)->Unit{
++    Unit{id:id(n),ty:70,xy:(x,y),cell:cell(x,y),idle:true,firing:false,target:None,hp:1000,
++        interruptible:true,posts:vec![],native:Some(idle()),tactical:Some(Slice{observed_at:1,
++            origin:cell(x,y),single_weapon:true,hazards_complete:true,
++            pairs:contacts.iter().copied().map(|c|pair(c,range)).collect(),extra_threats:vec![],posts})}
++}
++fn frame(units:Vec<Unit>,contacts:Vec<Contact>,bases:Vec<(u16,u16)>)->HostSnapshot {
++    let assets:Vec<_>=[Role::Yard,Role::Building(Item::Power),Role::Building(Item::Barracks),
++        Role::Building(Item::Refinery),Role::Building(Item::Weapons),Role::Truck]
++        .into_iter().enumerate().map(|(i,role)|Asset{id:id(i as i64+1),ty:i as i64+1,
++            role,cell:cell(1,10),ready:true,radar:false}).collect();
++    let own_handles=assets.iter().map(|a|a.id.native).chain(units.iter().map(|u|u.id.native)).collect();
++    let own_types=assets.iter().map(|a|(a.id,a.ty)).chain(units.iter().map(|u|(u.id,u.ty))).collect();
++    let auth=Authority{epoch:1,allowed:assets.iter().map(|a|(a.id,Domain::Production))
++        .chain(units.iter().map(|u|(u.id,Domain::Forces))).collect()};
++    HostSnapshot{stamp:snapshot::SnapshotStamp{tick:1,revision:1,host_generation:Fact::Unknown},
++        own_handles,own_pages:1,own_types,auxiliary:AuxiliaryLines::default(),native_land:None,
++        defense:Default::default(),aux_production:Default::default(),autonomous:true,
++        power:Some(100),now:1,auth,assets,offers:vec![],cash:0,line:Line::Empty,site:None,district:None,
++        front:Some(Front{points:vec![],units,bases,contacts,complete:true,scout_seen:vec![]})}
++}
++fn u(f:&mut HostSnapshot,n:i64)->&mut Unit{
++    f.front.as_mut().unwrap().units.iter_mut().find(|u|u.id==id(n)).unwrap()
++}
++fn s(f:&mut HostSnapshot,n:i64)->&mut Slice{u(f,n).tactical.as_mut().unwrap()}
++fn native(f:&mut HostSnapshot,n:i64,intent:NativeIntent){
++    let u=u(f,n);u.idle=intent.mission==Mission::Idle;u.native=Some(intent);
++}
++fn advance(f:&mut HostSnapshot,d:u64){
++    f.now+=d;f.stamp.tick=f.now;let now=f.now;
++    for u in &mut f.front.as_mut().unwrap().units{if let Some(s)=&mut u.tactical{s.observed_at=now;}}
++}
++fn move_to(f:&mut HostSnapshot,n:i64,p:Post){
++    native(f,n,NativeIntent{mission:Mission::Move,destination:p.cell.0,..idle()});
++}
++fn arrive(f:&mut HostSnapshot,n:i64,p:Post){
++    let u=u(f,n);u.cell=p.cell;u.xy=p.xy;u.idle=true;u.native=Some(idle());
++    u.tactical.as_mut().unwrap().origin=p.cell;
++}
++#[derive(Default)]
++struct Orders(Vec<(ActorId,Order)>);
++impl CommandSink<Order> for Orders{
++    fn submit(&mut self,id:ActorId,action:&Order)->bool{self.0.push((id,*action));true}
++}
++
++#[test]
++fn multiple_raids_allocate_separate_defenders(){
++    let a=contact(90,12,10,false);let b=contact(91,12,50,false);
++    let contacts=vec![a,b];
++    let units=vec![
++        unit(20,3,10,&contacts,4,vec![post(7,10)]),unit(21,5,10,&contacts,4,vec![post(9,10)]),
++        unit(22,3,50,&contacts,4,vec![post(7,50)]),unit(23,5,50,&contacts,4,vec![post(9,50)])];
++    let f=frame(units,contacts,vec![(1,10),(1,50)]);
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();r.advance(&f,&mut o);
++    let hints=r.combat_objectives();
++    assert!(hints.iter().any(|(id,target)|id.native==21&&*target==90));
++    assert!(hints.iter().any(|(id,target)|id.native==23&&*target==91));
++    assert!(hints.iter().any(|(_,target)|*target==90)&&hints.iter().any(|(_,target)|*target==91));
++    assert_eq!(o.0.len(),1);
++}
++
++#[test]
++fn assembled_wave_preserves_two_home_reserves(){
++    let c=contact(90,50,10,true);let mut units=vec![
++        unit(20,2,10,&[c],5,vec![post(6,10)]),unit(21,3,10,&[c],5,vec![post(7,10)])];
++    for i in 0..10u16{units.push(unit(22+i64::from(i),25+i,10,&[c],5,vec![post(29+i,10)]));}
++    let f=frame(units,vec![c],vec![(1,10)]);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    r.advance(&f,&mut o);
++    let hints=r.combat_objectives();
++    assert_eq!(hints.len(),10);
++    assert!(!hints.iter().any(|(id,_)|id.native==20||id.native==21));
++    // Shared occupancy can block some steps, but the front-most member
++    // has an unobstructed mock post and must advance, not muster.
++    assert!(matches!(o.0[0].1,Order::CombatMove{style:Maneuver::Close,..}));
++}
++
++#[test]
++fn scattered_members_muster_before_advancing(){
++    let c=contact(90,200,10,true);
++    let mut units=vec![unit(20,2,10,&[c],5,vec![]),unit(21,3,10,&[c],5,vec![])];
++    for i in 0..10u16{
++        let x=20+i*12;
++        units.push(unit(22+i64::from(i),x,10,&[c],5,vec![post(x+4,10),post(x-4,10)]));
++    }
++    let f=frame(units,vec![c],vec![(1,10)]);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    r.advance(&f,&mut o);
++    assert_eq!(r.combat_objectives().len(),10);
++    assert!(matches!(o.0[0].1,Order::CombatMove{style:Maneuver::Muster{..},..}));
++}
++
++#[test]
++fn two_separated_fronts_have_disjoint_members(){
++    let a=contact(90,60,10,true);let b=contact(91,60,60,true);
++    let mut units=vec![unit(20,2,10,&[a,b],5,vec![]),unit(21,3,10,&[a,b],5,vec![])];
++    for i in 0..10u16{
++        units.push(unit(22+i64::from(i),25+i,10,&[a,b],5,vec![]));
++        units.push(unit(32+i64::from(i),25+i,60,&[a,b],5,vec![]));
++    }
++    let f=frame(units,vec![a,b],vec![(1,10)]);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    r.advance(&f,&mut o);
++    let hints=r.combat_objectives();
++    assert_eq!(hints.len(),20);
++    assert_eq!(hints.iter().filter(|(_,t)|*t==90).count(),10);
++    assert_eq!(hints.iter().filter(|(_,t)|*t==91).count(),10);
++    assert!(o.0.is_empty());
++}
++
++#[test]
++fn partial_front_does_not_launch_offensive_cohort(){
++    let c=contact(90,60,10,true);
++    let units=(0..12u16).map(|i|unit(20+i64::from(i),25+i,10,&[c],5,vec![post(29+i,10)])).collect();
++    let mut f=frame(units,vec![c],vec![(1,10)]);f.front.as_mut().unwrap().complete=false;
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();r.advance(&f,&mut o);
++    assert!(r.combat_objectives().is_empty());assert!(o.0.is_empty());
++}
++
++#[test]
++fn longer_range_gun_supports_confirmed_screen_from_rear(){
++    let c=contact(90,10,10,false);
++    let mut f=frame(vec![unit(20,7,10,&[c],6,vec![]),
++        unit(21,2,10,&[c],8,vec![post(4,10),post(6,10)])],vec![c],vec![(1,10)]);
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    r.advance(&f,&mut o);
++    assert_eq!(o.0[0],(id(20),Order::Engage{ty:70,at:cell(7,10),victim:victim(c)}));
++    advance(&mut f,30);native(&mut f,20,NativeIntent{mission:Mission::Attack,target:90,
++        target_in_range:Some(true),can_fire:Some(true),..idle()});
++    assert_eq!(r.advance(&f,&mut o),Report::Submitted);
++    assert_eq!(o.0[1],(id(21),Order::CombatMove{ty:70,at:cell(2,10),victim:victim(c),
++        post:post(6,10),style:Maneuver::Support{screen:id(20),at:cell(7,10)}}));
++}
++
++#[test]
++fn unrelated_native_attack_is_not_an_owned_screen(){
++    let c=contact(90,10,10,false);
++    let mut f=frame(vec![unit(20,7,10,&[c],6,vec![]),
++        unit(21,2,10,&[c],8,vec![post(4,10),post(6,10)])],vec![c],vec![(1,10)]);
++    native(&mut f,20,NativeIntent{mission:Mission::Attack,target:90,target_in_range:Some(true),
++        can_fire:Some(true),..idle()});
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();r.advance(&f,&mut o);
++    assert!(o.0.iter().all(|(_,a)|!matches!(a,Order::CombatMove{style:Maneuver::Support{..},..})));
++}
++
++fn stalled_fixture()->(HostSnapshot,Runtime,Orders){
++    let c=contact(90,10,10,false);
++    let mut f=frame(vec![unit(20,3,10,&[c],6,vec![post(5,10),post(7,10)])],vec![c],vec![(1,10)]);
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();r.advance(&f,&mut o);
++    assert_eq!(o.0[0].1,Order::CombatMove{ty:70,at:cell(3,10),victim:victim(c),post:post(7,10),style:Maneuver::Close});
++    advance(&mut f,30);move_to(&mut f,20,post(7,10));r.advance(&f,&mut o);
++    advance(&mut f,120);r.advance(&f,&mut o);
++    assert_eq!(o.0.len(),1);
++    (f,r,o)
++}
++#[test]
++fn confirmed_stalled_move_recovers_via_different_witnessed_post(){
++    let (mut f,mut r,mut o)=stalled_fixture();
++    advance(&mut f,60);
++    assert_eq!(r.advance(&f,&mut o),Report::Submitted);
++    assert!(matches!(o.0[1].1,Order::CombatMove{post:p,style:Maneuver::Close,..} if p==post(5,10)));
++}
++#[test]
++fn changed_foreign_destination_invalidates_recovery_hint(){
++    let (mut f,mut r,mut o)=stalled_fixture();
++    advance(&mut f,60);move_to(&mut f,20,post(9,10));r.advance(&f,&mut o);
++    assert_eq!(o.0.len(),1);
++}
++
++#[test]
++fn omitted_attack_pair_hazard_blocks_interior_of_approach(){
++    let c=contact(90,10,10,false);
++    let mut f=frame(vec![unit(20,3,10,&[c],6,vec![post(7,10)])],vec![c],vec![(1,10)]);
++    s(&mut f,20).extra_threats.push(Threat{entity_id:999,cell:(5,10),reach:0,points:0});
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();r.advance(&f,&mut o);
++    assert!(o.0.is_empty());
++}
++
++#[test]
++fn occupied_best_post_is_replaced_by_witnessed_alternative(){
++    let c=contact(90,10,10,false);
++    let mut f=frame(vec![unit(20,3,10,&[c],6,vec![post(5,10),post(7,10)]),
++        unit(21,7,10,&[c],6,vec![])],vec![c],vec![(1,10)]);
++    native(&mut f,21,NativeIntent{mission:Mission::Other,..idle()});
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();r.advance(&f,&mut o);
++    assert!(matches!(o.0[0].1,Order::CombatMove{post:p,style:Maneuver::Close,..} if p==post(5,10)));
++}
++
++fn recon_fixture()->(HostSnapshot,Runtime,Orders,ActorId,Post,Post){
++    let units=(0..6u16).map(|i|unit(20+i64::from(i),3+i,10,&[],6,vec![post(7+i,10)])).collect();
++    let mut f=frame(units,vec![],vec![(1,10)]);
++    let goal=post(40,10);f.front.as_mut().unwrap().points=vec![(goal.cell,goal.xy)];
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    r.advance(&f,&mut o);
++    let (actor,Order::ReconMove{goal:g,post:p,..})=o.0[0] else{panic!("expected coordinate step")};
++    assert_eq!(g,goal);assert_ne!(p,goal);assert_eq!(r.combat_recon_goals(),[goal]);
++    (f,r,o,actor,p,goal)
++}
++#[test]
++fn recon_uses_short_leg_then_continues_without_sight_credit(){
++    let (mut f,mut r,mut o,actor,p,goal)=recon_fixture();
++    advance(&mut f,30);move_to(&mut f,actor.native,p);r.advance(&f,&mut o);
++    advance(&mut f,30);arrive(&mut f,actor.native,p);
++    let next=post(p.xy.0+4,p.xy.1);s(&mut f,actor.native).posts=vec![next];
++    r.advance(&f,&mut o);
++    assert!(matches!(o.0[1].1,Order::ReconMove{goal:g,post:p,..} if g==goal&&p==next));
++}
++#[test]
++fn positive_sight_finishes_recon_not_merely_arrival(){
++    let (mut f,mut r,mut o,actor,p,goal)=recon_fixture();
++    advance(&mut f,30);move_to(&mut f,actor.native,p);r.advance(&f,&mut o);
++    advance(&mut f,30);arrive(&mut f,actor.native,p);
++    f.front.as_mut().unwrap().scout_seen.push(goal.cell);
++    s(&mut f,actor.native).posts=vec![post(p.xy.0+4,p.xy.1)];
++    r.advance(&f,&mut o);
++    assert!(r.combat_recon_goals().is_empty());assert_eq!(o.0.len(),1);
++}
++
++#[test]
++fn current_visible_type_mismatch_is_not_observed_attack(){
++    let c=contact(90,10,10,false);
++    let mut f=frame(vec![unit(20,7,10,&[c],6,vec![])],vec![c],vec![(1,10)]);
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();r.advance(&f,&mut o);
++    advance(&mut f,30);native(&mut f,20,NativeIntent{mission:Mission::Attack,target:90,
++        target_in_range:Some(true),can_fire:Some(true),..idle()});
++    f.front.as_mut().unwrap().contacts[0].ty=9999;
++    assert_eq!(r.advance(&f,&mut o),Report::Waiting);assert_eq!(o.0.len(),1);
++}
++
++#[test]
++fn remote_roster_is_not_a_physical_home_reserve(){
++    let c=contact(90,80,10,true);
++    let units=(0..12u16).map(|i|unit(20+i64::from(i),25+i,10,&[c],5,vec![post(29+i,10)])).collect();
++    let f=frame(units,vec![c],vec![(1,10)]);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    r.advance(&f,&mut o);
++    assert!(r.combat_objectives().is_empty());assert!(o.0.is_empty());
++}
+--- a/tests/runtime_production_lanes.rs
++++ b/tests/runtime_production_lanes.rs
+@@ -468,7 +468,7 @@
+     let mut f = census(10_000);
+     add_asset(&mut f, 25, Role::Truck);
+     add_asset(&mut f, 26, Role::Truck);
+-    f.front = Some(Front { points: vec![], units: vec![], bases: vec![(1, 1)], contacts: vec![], complete: true });
++    f.front = Some(Front { points: vec![], units: vec![], bases: vec![(1, 1)], contacts: vec![], complete: true, scout_seen: vec![] });
+     f.offers.push(skylyn::ra2::runtime::Offer { item: Item::Refinery, product: 82, cost: 2000, power: -50 });
+     let d = f.district.as_mut().unwrap();
+     d.vehicle = Line::Contested;
+@@ -1107,7 +1107,7 @@
+     let mut f = census(cash);
+     add_asset(&mut f, 25, Role::Truck);
+     f.front = Some(Front { points: vec![], units: vec![], bases: vec![(1, 1)],
+-        contacts: vec![], complete: true });
++        contacts: vec![], complete: true, scout_seen: vec![] });
+     let d = f.district.as_mut().unwrap();
+     d.vehicle = Line::Contested;
+     d.roster.as_mut().unwrap().infantry = Line::Contested;
+--- /dev/null
++++ b/tools/verify_m05_source.py
+@@ -0,0 +1,74 @@
++"""M05 S0 sentinels against the active source and archived SDK/ACL.
++No Rust type check, native command execution, or gameplay is implied.
++"""
++from pathlib import Path
++import json
++import re
++
++ROOT=Path(__file__).resolve().parents[1]
++def read(name):return (ROOT/name).read_text(encoding="utf-8")
++def main():
++    host=read("adapters/shared/host.rs")
++    front=read("adapters/shared/host/front.rs")
++    project=read("adapters/shared/host/engagement.rs")
++    runtime=read("src/ra2/runtime.rs")
++    battle=read("src/ra2/runtime/front/engagement.rs")
++    board=read("src/ra2/runtime/front/formation.rs")
++    tactical=read("src/ra2/runtime/front/tactical.rs")
++    acl=read("legacy/vera20k/src/sim/ext_modules/client_reads.rs")
++    props=dict(re.findall(r"pub const (\w+): Prop = Prop\((\d+)\);",read("migration2/reference/sdk/src/props.rs")))
++    seen=set(re.findall(r'"(\w+)"',re.search(r'const SEEN_OBJECT:.*?= &\[(.*?)\];',acl,re.S).group(1)))
++    object_reads=set(re.findall(r"client::get\(t,\s*Prop::(\w+)\)",front.split("pub(super) fn ready")[0]))
++    assert {"Category","Cell","Type","Health"}<=object_reads<=seen
++    assert ".seen_by(me)" in front and "Prop::Visible, Op::Eq, 1" in front
++    public_cell=re.search(r'const PUBLIC_CELL:.*?= &\[(.*?)\];',acl,re.S).group(1)
++    own_cell=re.search(r'const OWN_CELL:.*?= &\[(.*?)\];',acl,re.S).group(1)
++    assert '"Obstructed"' not in public_cell+own_cell
++    assert "view.cell_in_sight(x, y)" in acl.split("fn cell_read(",1)[1].split("pub fn find(",1)[0]
++    assert "client::get(Cell(cell.0),Prop::Obstructed).is_ok()" in front
++    assert "combat_recon_goals()" in host and "combat_objectives()" in host
++    assert "state.board.update" in battle and "mod formation;" in read("src/ra2/runtime/front.rs")
++    assert "MAX_FRONTS:usize=2" in board and "RESERVE:usize=2" in board
++    assert "MIN_ASSEMBLED:usize=6" in board and "ARMY_TO_ATTACK" in board
++    assert "front.bases.iter().any(|&home|dist(u.xy,home)<=BASE_RAID_CELLS)" in board
++    assert "MAX_DEFENDERS:usize=3" in board and "MAX_RAIDS:usize=4" in board
++    assert "FRONT_SEPARATION" in board and "self.members.get(&u.id)==Some(&u.ty)" in board
++    assert "front.complete" in board and "self.raided||protect" in board
++    assert "screen_geometry" in tactical and "rear_post" in tactical
++    assert "self.l2.holder(&Resource::Actor(other.id))==Some(l.task)" in battle
++    assert "native(other,super::idle(other))==a.native" in project
++    assert "segment_within" in tactical and "check(x-sx,y)&&check(x,y-sy)" in tactical
++    assert "extra_threats.push(h)" in project and "for (index,c) in candidates.into_iter().enumerate()" in project
++    assert "hazards_complete&=incoming!=Incoming::Unknown" in project
++    assert "MAX_ACTORS: usize = 4" in project and "MAX_PAIRS: usize = 8" in project
++    assert "native_basic(u)" in front and "enrich(Techno(units[i].id.native),basic)" in project
++    assert "ground_memo.entry(c.target)" in project
++    assert "state.remember_stall" in battle and "EndReason::NoProgress" in battle
++    assert "r.lease.native_matches(native)" in battle and "blocked_posts.contains_key(&(u.id,p.cell))" in battle
++    assert "self.l2.assign_replacing" in battle and "self.gateway.submit" in battle
++    assert "Resource::Shared(format!(\"combat.post:{}\"" in battle
++    assert "Request::ReconMove" in host and "engagement::admit_recon" in host
++    assert "Order::ReconMove { post, .. }" in runtime and "Order::CombatMove { post, .. }" in runtime
++    assert "s.safe_step_where(unit,goal.xy,eligible)==Some(post)" in project
++    assert "scout_seen.contains(&goal.cell)" in project
++    assert "self.coverage.contains_key(&r.post.cell)" in board and "recon_policy::separated" in board
++    # This policy board and the actor-local interpretation are read-only;
++    # no second command channel or SDK in domain modules.
++    for module in [board,tactical,battle]:
++        assert "vera20k_sdk" not in module and "client::" not in module
++    tests=read("tests/runtime_formation_m05.rs")
++    count=len(re.findall(r"#\[test\]",tests))
++    assert count==15,count
++    print(json.dumps({
++        "scope":"S0 source sentinels / archived client ACL only",
++        "sdk_properties":len(props),
++        "lawful_ground_contact_reads":sorted(object_reads),
++        "sight_gate":"Obstructed read is current-sight gated, not Revealed-only",
++        "actor_sample_cap":4,"pair_sample_cap":8,"enemy_scan_cap":48,
++        "offensive_cohort_cap":2,"members_per_cohort":10,"minimum_assembled":6,
++        "home_reserve":2,"raid_objectives_cap":4,"defender_approach_cap_per_objective":3,
++        "scout_cap":2,"formation_gateway_integration":"source sentinels pass",
++        "rust_contract_test_functions":count,"rust_compilation":"not run: cargo unavailable",
++        "native_and_gameplay":"not run"
++    },indent=2))
++if __name__=="__main__":main()

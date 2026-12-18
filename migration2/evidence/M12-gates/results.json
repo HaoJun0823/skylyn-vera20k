@@ -1,0 +1,353 @@
+{
+  "format": "skylyn-m12-gate-v1",
+  "created_utc": "2026-12-18T05:32:40Z",
+  "sdk_sha256": "394ed9b14a49e972b302f8c11f923cdd1c07d8f867e4b1ea0c9995598726b394",
+  "engine_sha256": "57921799dd2f3633ec79bf5ec007cc4eb9f3f4dd4da4023a9f8b69080ad0e6e8",
+  "requested": "s1",
+  "s0": "PASS",
+  "s1": "BLOCKED",
+  "s2": "NOT_RUN",
+  "s3": "NOT_RUN",
+  "steps": {
+    "archive_boundary": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_extraction.py"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "archive_boundary.log",
+      "log_sha256": "2e4a308815f632e8109d38007ffcdc16054bbd148319372da0863e4d5e4b2228"
+    },
+    "python_regressions": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "python_regressions.log",
+      "log_sha256": "f0d7d51b115fd10e41a9f7593f81611283b8d438659c6bcf079ed5776c4a0838"
+    },
+    "m03c": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m03c_native_contract.py",
+        "/workspace/scratch/037e045e391f/upload/04-vera20k-main-1-.zip",
+        "/workspace/scratch/037e045e391f/upload/03-wasm-sdk-main-1-.zip"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m03c.log",
+      "log_sha256": "3263786b277aa2d7f5b54a42cf8577471febc0e747e9939856d7707cc4ed2ae2"
+    },
+    "m03d": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m03d_native_contract.py",
+        "/workspace/scratch/037e045e391f/upload/04-vera20k-main-1-.zip",
+        "/workspace/scratch/037e045e391f/upload/03-wasm-sdk-main-1-.zip"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m03d.log",
+      "log_sha256": "33bf28bde08cd6979f2d4331cd3bb9a868c93cda15a643244a709b3e1d61449f"
+    },
+    "m03e": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m03e_native_contract.py",
+        "/workspace/scratch/037e045e391f/upload/04-vera20k-main-1-.zip",
+        "/workspace/scratch/037e045e391f/upload/03-wasm-sdk-main-1-.zip"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m03e.log",
+      "log_sha256": "493a9ad95ddc57ebe70dfce20e73fc62ddb4a80bd64a5934033953321d473e49"
+    },
+    "m03f": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m03f_source.py"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m03f.log",
+      "log_sha256": "a88ff38c6aa2298578c207d71b4e6f977dcbaa444ecc4fab3337004c8b60ed63"
+    },
+    "m03g": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m03g_source.py"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m03g.log",
+      "log_sha256": "6d17f5e51e303050fef93d3ca6c55171c6df57a24bfb49d2b9c989a8e8971fd0"
+    },
+    "m04": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m04_source.py"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m04.log",
+      "log_sha256": "6f4f541d01e155b6c6b91918684de7eaa75e324184157dce1eb1a53866273413"
+    },
+    "m05": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m05_source.py"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m05.log",
+      "log_sha256": "c50bd7181fa3174f13ee640d67e6178ebe71fcf52a60cb3abc9f9db138e1ce55"
+    },
+    "m06": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m06_source.py"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m06.log",
+      "log_sha256": "074f102096966deff542b580e919d5d5685ceee29de48d02038651689e086e56"
+    },
+    "m07": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m07_source.py",
+        "--sdk",
+        "/workspace/scratch/037e045e391f/upload/03-wasm-sdk-main-1-.zip",
+        "--engine",
+        "/workspace/scratch/037e045e391f/upload/04-vera20k-main-1-.zip"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m07.log",
+      "log_sha256": "ff45f9bccdc1fd4aa4e06005af32eee1a65acdf639f64edeb1585cb37b0785f8"
+    },
+    "m08": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m08_source.py",
+        "--sdk",
+        "/workspace/scratch/037e045e391f/upload/03-wasm-sdk-main-1-.zip",
+        "--engine",
+        "/workspace/scratch/037e045e391f/upload/04-vera20k-main-1-.zip"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m08.log",
+      "log_sha256": "72b9586c6e95000abc47ff3619c8dce73f5edde2ffb4161908b2a2a26220385c"
+    },
+    "m09": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m09_source.py",
+        "--sdk",
+        "/workspace/scratch/037e045e391f/upload/03-wasm-sdk-main-1-.zip",
+        "--engine",
+        "/workspace/scratch/037e045e391f/upload/04-vera20k-main-1-.zip"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m09.log",
+      "log_sha256": "42316219e02802f3f1be88296b0d2b262ee54cdd59cf9b91c78dcb803e6ae2d6"
+    },
+    "m10": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m10_source.py",
+        "--sdk",
+        "/workspace/scratch/037e045e391f/upload/03-wasm-sdk-main-1-.zip",
+        "--engine",
+        "/workspace/scratch/037e045e391f/upload/04-vera20k-main-1-.zip"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m10.log",
+      "log_sha256": "04477674037abfa64f9cad8f5a1f0e78aedf454753d0df0d39bbf65bf19fc7ea"
+    },
+    "m12": {
+      "status": "PASS",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "tools/verify_m12_source.py",
+        "--sdk",
+        "/workspace/scratch/037e045e391f/upload/03-wasm-sdk-main-1-.zip",
+        "--engine",
+        "/workspace/scratch/037e045e391f/upload/04-vera20k-main-1-.zip"
+      ],
+      "exit_code": 0,
+      "detail": "",
+      "log": "m12.log",
+      "log_sha256": "bb16363c74feb5584b4f83fdb595ba1c68a93db71c53f21cabe9f425f8bab820"
+    },
+    "cargo_version": {
+      "status": "BLOCKED",
+      "command": [
+        "cargo",
+        "--version"
+      ],
+      "exit_code": null,
+      "detail": "[Errno 2] No such file or directory: 'cargo'",
+      "log": "cargo_version.log",
+      "log_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29"
+    },
+    "rustc_version": {
+      "status": "BLOCKED",
+      "command": [
+        "rustc",
+        "--version"
+      ],
+      "exit_code": null,
+      "detail": "[Errno 2] No such file or directory: 'rustc'",
+      "log": "rustc_version.log",
+      "log_sha256": "a3d2e7c49d5ed60c1e07a13290b046ece14bb496c7a51537310a6c6cf54fa278"
+    },
+    "installed_targets": {
+      "status": "BLOCKED",
+      "command": [
+        "rustup",
+        "target",
+        "list",
+        "--installed"
+      ],
+      "exit_code": null,
+      "detail": "[Errno 2] No such file or directory: 'rustup'",
+      "log": "installed_targets.log",
+      "log_sha256": "3991948e04f96c383f6e834e2ce389acc3180b1b3bb01a1b630ff58e0e0ba6a6"
+    },
+    "core_check": {
+      "status": "BLOCKED",
+      "command": [
+        "cargo",
+        "check",
+        "--locked",
+        "--tests",
+        "--offline"
+      ],
+      "exit_code": null,
+      "detail": "[Errno 2] No such file or directory: 'cargo'",
+      "log": "core_check.log",
+      "log_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29"
+    },
+    "core_tests": {
+      "status": "BLOCKED",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--no-fail-fast",
+        "--offline"
+      ],
+      "exit_code": null,
+      "detail": "[Errno 2] No such file or directory: 'cargo'",
+      "log": "core_tests.log",
+      "log_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29"
+    },
+    "bot_build": {
+      "status": "BLOCKED",
+      "command": [
+        "cargo",
+        "build",
+        "--locked",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--release",
+        "--offline"
+      ],
+      "exit_code": null,
+      "detail": "[Errno 2] No such file or directory: 'cargo'",
+      "log": "bot_build.log",
+      "log_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29"
+    },
+    "bot_wasm_abi": {
+      "status": "NOT_RUN",
+      "command": null,
+      "exit_code": null,
+      "detail": "no successful current build",
+      "log": "bot_wasm_abi.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "copilot_build": {
+      "status": "BLOCKED",
+      "command": [
+        "cargo",
+        "build",
+        "--locked",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--release",
+        "--offline"
+      ],
+      "exit_code": null,
+      "detail": "[Errno 2] No such file or directory: 'cargo'",
+      "log": "copilot_build.log",
+      "log_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29"
+    },
+    "copilot_wasm_abi": {
+      "status": "NOT_RUN",
+      "command": null,
+      "exit_code": null,
+      "detail": "no successful current build",
+      "log": "copilot_wasm_abi.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "native_gameplay": {
+      "status": "NOT_RUN",
+      "command": null,
+      "exit_code": null,
+      "detail": "S2 requires actual engine/load/maps/receipts/effects",
+      "log": "native_gameplay.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "autoplay_v4_parity": {
+      "status": "NOT_RUN",
+      "command": null,
+      "exit_code": null,
+      "detail": "M11 analysis and later S3 comparative scenario runs",
+      "log": "autoplay_v4_parity.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

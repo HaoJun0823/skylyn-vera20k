@@ -1,0 +1,1219 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -2,7 +2,7 @@
+ pub(super) struct Port<'a> {
+     pub(super) identities: Option<&'a IdentityLedger>,
+     pub(super) observed_front: Option<&'a skylyn::ra2::runtime::front::Front>,
+-    pub(super) defense_preflight: Option<(i64,CellKey)>,
++    pub(super) defense_preflight: [Option<(i64,CellKey)>; 3],
+     pub(super) shipyard_preflight: Option<(i64,CellKey)>,
+     pub(super) auxiliary_quotes: Vec<(i64,Product)> ,
+     pub(super) economy: bool,
+@@ -10,6 +10,8 @@
+     pub(super) reinforce: bool,
+     pub(super) reserve: Option<i64>,
+     pub(super) committed: i64,
++    /// The exact quoted cost used by Runtime. Conflicting projections reject.
++    pub(super) purchase_quotes: BTreeMap<i64, Option<i64>>,
+     pub(super) me: i64,
+     pub(super) session: u64,
+     pub(super) delegation: Delegation,
+@@ -29,7 +31,7 @@
+ mod service;
+ use super::*;
+ use skylyn::core::snapshot::{IdentityLedger, Incomplete, Scan, scan};
+-use skylyn::core::{Gateway, NativeReceipt};
++use skylyn::core::NativeReceipt;
+ use skylyn::ra2::runtime::reinforce::Product;
+ use skylyn::ra2::runtime::{
+     Asset, AuxiliaryLines, HostSnapshot, Line, Offer, Order as Request, Report, Role, Runtime,
+@@ -39,19 +41,19 @@
+ 
+ pub(super) struct SuspendedOrders {
+     viewer: i64,
+-    gateway: Gateway<Request>,
++    production: skylyn::ra2::runtime::SuspendedProduction,
+ }
+ impl Session {
+     pub(super) fn suspend(mut self) -> SuspendedOrders {
+         SuspendedOrders {
+             viewer: self.viewer,
+-            gateway: self.runtime.take_pending_orders(),
++            production: self.runtime.suspend_production(),
+         }
+     }
+ 
+     pub(super) fn restore(&mut self, pending: Option<SuspendedOrders>) {
+         if let Some(pending) = pending.filter(|p| p.viewer == self.viewer) {
+-            self.runtime.restore_pending_orders(pending.gateway);
++            self.runtime.restore_production(pending.production);
+         }
+     }
+ 
+@@ -276,6 +278,10 @@
+     let tactical = AUTONOMOUS && session.combat && (now / 15) % 2 == 1;
+     let line = line(me)?;
+     let auxiliary = if AUTONOMOUS {service::auxiliary(me)} else {AuxiliaryLines::default()};
++    let native_land = AUTONOMOUS.then(|| (
++        service::vehicle(me).unwrap_or(Line::Contested),
++        reinforce::infantry(me).unwrap_or(Line::Contested),
++    ));
+     let own = pages::<32>(
+         Find::objects()
+             .owned_by(me)
+@@ -500,6 +506,7 @@
+         own_pages: page_count,
+         own_types,
+         auxiliary,
++        native_land,
+         defense,
+         aux_production,
+         autonomous: AUTONOMOUS,
+@@ -697,7 +704,7 @@
+             Request::QueueDefense(ty)
+                 if AUTONOMOUS && defense_line_type(TypeRef(ty))
+                     && service::defense(me) == Some(Line::Empty)
+-                    && self.defense_preflight.is_some_and(|(product,cell)|product==ty && placeable(me,ty,cell))
++                    && self.defense_preflight.iter().flatten().any(|&(product,cell)| product==ty && placeable(me,ty,cell))
+                     && buildable(ty,Find::types(TypeRef(ty)).seen_by(me)
+                         .where_prop(Prop::Buildable,Op::Eq,1))
+                     && client::get(TypeRef(ty),Prop::Cost).is_ok_and(|cost|cost>0
+@@ -736,7 +743,8 @@
+         // purchases in this callback must also be reserved at the native gate.
+         let new_commitment = match *cmd {
+             Request::Queue(ty) | Request::QueueDefense(ty) | Request::Train(ty, _) => match client::get(TypeRef(ty), Prop::Cost) {
+-                Ok(cost) if cost > 0 => cost,
++                Ok(cost) if cost > 0
++                    && self.purchase_quotes.get(&ty) == Some(&Some(cost)) => cost,
+                 _ => return false,
+             },
+             _ => 0,
+@@ -810,13 +818,40 @@
+             client::budget_left()
+         ));
+     }
++    // Bind every payable product to the exact quote from this projection.
++    // If the native price changes, the writer must refuse and resurvey rather
++    // than book different debt from Runtime. Paid delivery needs no quote.
++    let mut purchase_quotes: BTreeMap<i64, Option<i64>> = BTreeMap::new();
++    let mut record = |ty, cost| {
++        purchase_quotes.entry(ty).and_modify(|old| {
++            if *old != Some(cost) { *old = None; }
++        }).or_insert(Some(cost));
++    };
++    for q in &f.offers { record(q.product, q.cost); }
++    for q in [f.defense.air, f.defense.ground, f.defense.ring].into_iter().flatten() {
++        record(q.offer.product, q.offer.cost);
++    }
++    if let Some(d) = &f.district {
++        if let Some((ty, cost)) = d.truck { record(ty, cost); }
++        if let Some(r) = &d.roster {
++            for c in &r.choices { record(c.ty, c.cost); }
++        }
++    }
++    if let Some(a) = &f.aux_production.air {
++        for c in &a.candidates { record(c.ty, c.cost); }
++    }
++    if let Some(s) = &f.aux_production.sea {
++        for c in &s.candidates { record(c.ty, c.cost); }
++    }
+     let mut writer = Port {
+         observed_front: f.front.as_ref(),
+-        defense_preflight: f.defense.air.or(f.defense.ground).or(f.defense.ring).map(|q|(q.offer.product,q.site)),
++        defense_preflight: [f.defense.air, f.defense.ground, f.defense.ring]
++            .map(|q| q.map(|q| (q.offer.product, q.site))),
+         shipyard_preflight:f.aux_production.shipyard.map(|q|(q.offer.product,q.site)),
+         auxiliary_quotes:f.aux_production.air.iter().flat_map(|a|a.candidates.iter().map(|c|(c.ty,Product::Aircraft)))
+             .chain(f.aux_production.sea.iter().flat_map(|a|a.candidates.iter().map(|c|(c.ty,Product::Naval)))).collect(),
+         committed: if AUTONOMOUS { session.runtime.committed_for(&f) } else { session.runtime.committed() },
++        purchase_quotes,
+         identities: Some(&identities),
+         economy: session.economy,
+         combat: session.combat,
+--- a/adapters/shared/host/composition.rs
++++ b/adapters/shared/host/composition.rs
+@@ -181,7 +181,7 @@
+                 } else if !roster.native_products.contains(&(ty,Product::Miner)) {
+                     coverage=None;
+                 }
+-            } else if line==Line::Contested {coverage=None;}
++            } else if matches!(line,Line::Contested | Line::OpaqueDebt) {coverage=None;}
+         }
+         if client::budget_left() < RESERVE { return None; }
+         rows.push(MatchupRow { kind:target.kind, ty:target.ty,near,far,covered:coverage,quality:offered });
+--- a/adapters/shared/host/defense.rs
++++ b/adapters/shared/host/defense.rs
+@@ -112,7 +112,7 @@
+                 output=output.saturating_add(power.max(0));
+                 drain=drain.saturating_add(power.saturating_neg().max(0));
+             }
+-            Line::Contested => return None,
++            Line::Contested | Line::OpaqueDebt => return None,
+             Line::Empty => {}
+         }
+     }
+--- a/adapters/shared/host/service.rs
++++ b/adapters/shared/host/service.rs
+@@ -99,6 +99,27 @@
+     Some(OreEvidence { at: now, bays: bays.iter().map(|a| a.id).collect(), lower_stock,
+         mean_distance: haul.checked_div(lower_stock).unwrap_or(0), complete })
+ }
++fn bay_waiting(assets: &[Asset]) -> Option<usize> {
++    let mut returning = BTreeMap::<i64, usize>::new();
++    for miner in assets.iter().filter(|a| a.ready && a.role == Role::Truck) {
++        if client::budget_left() < MIN_BUDGET * 2 { return None; }
++        let unit = Techno(miner.id.native);
++        let cargo = client::get(unit, Prop::Storage).ok()?;
++        if cargo < 0 { return None; }
++        if cargo == 0 { continue; }
++        let dest = client::get(unit, Prop::Destination).ok()?;
++        if let Some(bay) = assets.iter().find(|a| a.ready
++            && a.role == Role::Building(Item::Refinery) && a.id.native == dest)
++        {
++            if skylyn::ra2::l0::site_risk::cell_distance(
++                xy(Cell(bay.cell.0)), xy(Cell(miner.cell.0))) <= 7
++            {
++                *returning.entry(dest).or_default() += 1;
++            }
++        }
++    }
++    Some(returning.values().map(|n| n.saturating_sub(1)).sum())
++}
+ pub(super) fn district(
+     me: House,
+     assets: &[Asset],
+@@ -115,6 +136,7 @@
+         fields: BTreeMap::new(),
+         working: vec![],
+         ore: None,
++        bay_waiting: None,
+     };
+     let bays: Vec<_> = assets
+         .iter()
+@@ -166,6 +188,13 @@
+                 .map(|cost| (ty, cost))
+         });
+     }
++    // Legacy miner_queue counts excess *loaded* miners with the same own
++    // resource destination within seven cells. Destination is a tagged
++    // native reference: only exact own live refinery handles qualify.
++    // A cell reference or a different object is not a bay.
++    if AUTONOMOUS {
++        d.bay_waiting = bay_waiting(assets);
++    }
+     let mut traffic = BTreeMap::new();
+     for m in &trucks {
+         let u = Techno(m.id.native);
+--- a/adapters/vera20k-copilot/src/lib.rs
++++ b/adapters/vera20k-copilot/src/lib.rs
+@@ -495,10 +495,11 @@
+         let world = snapshot(&st, id, viewer, now);
+         let mut writer = Port {
+             observed_front: None,
+-            defense_preflight: None,
++            defense_preflight: Default::default(),
+             shipyard_preflight:None,
+             auxiliary_quotes:Vec::new(),
+             committed: 0,
++            purchase_quotes: Default::default(),
+             identities: None,
+             economy: false,
+             combat: false,
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -4,6 +4,8 @@
+ pub mod defense;
+ pub mod front;
+ pub mod reinforce;
++mod recovery;
++pub use recovery::SuspendedProduction;
+ pub mod service;
+ use super::CellKey;
+ use super::l0::plan_policy::{BUILD_PLAN_STEPS, BuildPlanItem as Item};
+@@ -33,7 +35,10 @@
+     Empty,
+     Busy(i64),
+     Ready(i64),
++    /// Native tuple could not be read or was inconsistent without positive work.
+     Contested,
++    /// Positive queue/ready evidence but no unique attributable product.
++    OpaqueDebt,
+ }
+ impl Line {
+     /// Native Queued is a count, not a boolean. Multiple queued products
+@@ -43,6 +48,7 @@
+             (0, 0, 0) => Self::Empty,
+             (1, 0, t) if t != 0 => Self::Busy(t),
+             (1, 1, t) if t != 0 => Self::Ready(t),
++            (q, r, _) if q > 0 || r > 0 => Self::OpaqueDebt,
+             _ => Self::Contested,
+         }
+     }
+@@ -65,6 +71,9 @@
+     pub own_handles: Vec<i64>,
+     pub own_types: Vec<(ActorId, i64)>,
+     pub auxiliary: AuxiliaryLines,
++    /// Independent land-strip reads, even when the optional district is absent.
++    /// The native Bot always projects this pair; Copilot does not own all strips.
++    pub native_land: Option<(Line, Line)>,
+     pub defense: defense::Frame,
+     pub aux_production: aux_production::Frame,
+     pub own_pages: u16,
+@@ -144,11 +153,21 @@
+     command: Order,
+     sent: Tick,
+ }
++#[derive(Clone, Copy)]
++struct SavingAppointment {
++    item: Item,
++    product: i64,
++    cost: i64,
++    verified: Tick,
++}
++/// A quote is not a permanent promise when the host stops surveying offers.
++const SAVING_QUOTE_TTL: Tick = 300;
++
+ pub struct Runtime {
+     strategy: super::l0::strategy_policy::Director,
+-    income: super::l0::finance::IncomeMeter,
+-    earned: i32,
+-    wallet: Option<i64>,
++    recovered: recovery::Ledger,
++    bay_load: super::l0::investment::ServiceLoad,
++    bay_load_bays: Vec<ActorId>,
+     last_combat: Option<(Tick, usize, usize)>,
+     last_air: Option<(Tick, usize)>,
+     ore: Option<service::OreEvidence>,
+@@ -159,7 +178,7 @@
+     job: Option<Job>,
+     defense_job: Option<Job>,
+     aux_state: aux_production::State,
+-    held_step: Option<usize>,
++    saving: Option<SavingAppointment>,
+     yard_hold: i64,
+     started: Tick,
+     grant: u64,
+@@ -201,9 +220,9 @@
+     pub fn new(now: Tick, session: u64, grant: u64) -> Self {
+         Self {
+             strategy: Default::default(),
+-            income: Default::default(),
+-            earned: 0,
+-            wallet: None,
++            recovered: Default::default(),
++            bay_load: Default::default(),
++            bay_load_bays: Vec::new(),
+             last_combat: None,
+             last_air: None,
+             ore: None,
+@@ -214,7 +233,7 @@
+             job: None,
+             defense_job: None,
+             aux_state: Default::default(),
+-            held_step: None,
++            saving: None,
+             yard_hold: 0,
+             started: now,
+             grant,
+@@ -243,6 +262,7 @@
+             .map_or(0, |j| j.cost)
+             .saturating_add(self.defense_cost(None))
+             .saturating_add(self.service.reserved())
++            .saturating_add(self.recovered.reserved(None))
+     }
+ 
+     /// Native Ready releases debt before this callback's spending pass, but
+@@ -252,32 +272,92 @@
+             if !j.paid && f.line != Line::Ready(ty)))
+             .map_or(0, |j| j.cost).saturating_add(self.defense_cost(Some(f.auxiliary.defense)))
+             .saturating_add(self.service.reserved_for(f))
++            .saturating_add(self.recovered.reserved(Some(f)))
+     }
+ 
+     /// A restored Gateway can retain an unpaid native purchase without its
+     /// original quote. Unknown debt is not zero. Reconcile paid evidence
+     /// before spending again; mining and tactical duties remain independent.
+     fn spending_quarantined(&self, f: &HostSnapshot) -> bool {
+-        // A native Busy product is an accepted order, not a paid product.
+-        // If its local quote was lost on restart, hold spending until Ready.
+-        let unknown_building = matches!(f.line,Line::Busy(ty)
+-            if self.job.is_none_or(|j| j.command != Order::Queue(ty)));
+-        let unknown_defense = matches!(f.auxiliary.defense,Line::Busy(ty)
+-            if self.defense_job.is_none_or(|j| j.command != Order::QueueDefense(ty)));
+-        unknown_building || unknown_defense
+-            || (f.autonomous && [
+-                (CommandScope::Naval,f.auxiliary.naval),
+-                (CommandScope::Aircraft,f.auxiliary.aircraft),
+-                (CommandScope::Vehicle,f.district.as_ref().map_or(Line::Contested,|d|d.vehicle)),
+-                (CommandScope::Infantry,f.district.as_ref().and_then(|d|d.roster.as_ref()).map_or(Line::Contested,|r|r.infantry)),
+-            ].into_iter().any(|(scope,line)|matches!(line,Line::Busy(ty) if !self.service.tracks_unpaid(scope,ty))))
+-            || (self.job.is_none() && self.gateway.pending_attempt(CommandScope::Building)
+-            .is_some_and(|a| matches!(a.action, Order::Queue(_))))
+-            || (self.defense_job.is_none() && self.gateway.pending_attempt(CommandScope::Defense)
+-                .is_some_and(|a| matches!(a.action, Order::QueueDefense(_))))
+-            || [CommandScope::Vehicle, CommandScope::Infantry, CommandScope::Naval, CommandScope::Aircraft]
+-                .into_iter().any(|scope| !self.service.has_lane(scope)
+-                    && self.gateway.pending_attempt(scope).is_some_and(|a| matches!(a.action, Order::Train(..))))
++        let lines = f.production_lines();
++        // On the real autonomous host all six strips must be readable.
++        // Native positive but unattributable work always blocks new spending.
++        if lines.iter().any(|(_, line)| *line == Line::OpaqueDebt
++            || (f.autonomous && f.native_land.is_some() && *line == Line::Contested))
++            || self.recovered.quarantines(f)
++        {
++            return true;
++        }
++        lines.into_iter().any(|(scope, line)| {
++            let tracks = |ty| {
++                (match scope {
++                    CommandScope::Building => self.job.is_some_and(|j| j.command == Order::Queue(ty) && !j.paid),
++                    CommandScope::Defense => self.defense_job.is_some_and(|j| j.command == Order::QueueDefense(ty) && !j.paid),
++                    _ => self.service.tracks_unpaid(scope, ty),
++                }) || self.recovered.matches_busy(scope, line, ty, f.now)
++            };
++            let unknown_busy = matches!(line, Line::Busy(ty) if !tracks(ty))
++                && (f.autonomous || matches!(scope, CommandScope::Building | CommandScope::Defense));
++            let unknown_attempt = self.gateway.pending_attempt(scope).is_some_and(|a| {
++                let ty = match a.action {
++                    Order::Queue(ty) | Order::QueueDefense(ty) | Order::Train(ty, _) => ty,
++                    _ => return false,
++                };
++                // Local jobs retain their own full quote, and recovered
++                // obligations are attributable only on matching Busy evidence.
++                let local = match scope {
++                    CommandScope::Building => self.job.is_some_and(|j| j.command == a.action),
++                    CommandScope::Defense => self.defense_job.is_some_and(|j| j.command == a.action),
++                    _ => self.service.tracks_unpaid(scope, ty) || self.service.has_lane(scope),
++                };
++                !local && !self.recovered.matches_busy(scope, line, ty, f.now)
++            });
++            unknown_busy || unknown_attempt
++        })
++    }
++
++    fn clear_saving(&mut self) {
++        self.saving = None;
++        self.yard_hold = 0;
++    }
++
++    fn essential_offer(&self, f: &HostSnapshot, item: Item) -> bool {
++        (item == Item::Power && f.power.is_some_and(|p| p < 0))
++            || BUILD_PLAN_STEPS.iter().take(4).find(|s|
++                !f.assets.iter().any(|a| a.role == Role::Building(s.item)))
++                .is_some_and(|s| s.item == item)
++    }
++
++    fn refresh_saving(&mut self, f: &HostSnapshot) {
++        let Some(s) = self.saving else { return; };
++        if f.now < s.verified || f.now - s.verified >= SAVING_QUOTE_TTL
++            || !self.essential_offer(f, s.item)
++            || f.line != Line::Empty
++            || !f.assets.iter().any(|a| a.ready && a.role == Role::Yard
++                && f.auth.permits(a.id, Domain::Production))
++            || f.offers.iter().any(|o| o.product == s.product
++                && (o.cost != s.cost || o.item != s.item))
++        {
++            self.clear_saving();
++        }
++    }
++
++    /// A currently quoted last miner can restore income independently of the
++    /// yard. Protect its affordable purchase (not a speculative reservation).
++    fn last_miner_reserve(&self, f: &HostSnapshot) -> i64 {
++        if !f.autonomous || f.assets.iter().any(|a| a.role == Role::Truck)
++            || !f.assets.iter().any(|a| a.ready && a.role == Role::Building(Item::Refinery))
++            || self.service.has_lane(CommandScope::Vehicle)
++            || self.gateway.pending(CommandScope::Vehicle)
++            || !self.service.retry_due(CommandScope::Vehicle, f.now)
++            || f.native_line(CommandScope::Vehicle) != Line::Empty
++            || Product::Miner.producer(f).is_none_or(|a| self.l2.holder(&Resource::Actor(a.id)).is_some())
++        {
++            return 0;
++        }
++        f.district.as_ref().and_then(|d| d.truck)
++            .filter(|(_, cost)| *cost > 0 && *cost <= f.cash.saturating_sub(self.committed()))
++            .map_or(0, |(_, cost)| cost)
+     }
+ 
+     pub fn needs_offers(&self, assets: &[Asset]) -> bool {
+@@ -346,12 +426,6 @@
+             self.l2.prune_finished(f.now);
+             self.gateway.prune(f.now);
+         }
+-        if let Some(previous) = self.wallet.replace(f.cash) {
+-            self.earned = self
+-                .earned
+-                .saturating_add(f.cash.saturating_sub(previous).clamp(0, i32::MAX as i64) as i32);
+-        }
+-        self.income.sample(f.now, self.earned);
+         if let Some(s) = f.district.as_ref().and_then(|d| d.ore.as_ref()) {
+             if s.at == f.now && s.bays == service::bay_ids(&f.assets) {
+                 self.ore = Some(s.clone());
+@@ -401,13 +475,27 @@
+                 fighters: if f.autonomous {f.district.as_ref().and_then(|d|d.roster.as_ref()).map_or(army,|r|r.mobile.len())} else {army},
+                 fighting_points: army as i32,
+                 credits: f.cash.clamp(0, i32::MAX as i64) as i32,
+-                income_per_minute: self.income.per_minute(f.now),
++                // A net wallet change is not the native earned counter.
++                income_per_minute: None,
+                 ..Default::default()
+             },
+         );
+         if f.autonomous && f.auth.epoch == self.grant && f.now >= self.started
+             && self.last.is_none_or(|last| f.now >= last)
++            && f.assets.iter().all(|a| a.id.session == self.session)
+         {
++            self.recovered.observe(f);
++            self.refresh_saving(f);
++            let bays = service::bay_ids(&f.assets);
++            if bays != self.bay_load_bays {
++                self.bay_load = Default::default();
++                self.bay_load_bays = bays;
++            }
++            if let Some(waiting) = f.district.as_ref().and_then(|d| d.bay_waiting) {
++                self.bay_load.observe(f.now, waiting);
++            } else {
++                self.bay_load = Default::default();
++            }
+             self.service.observe_paid(f);
+             self.observe_defense_paid(f);
+             self.aux_state.observe(f);
+@@ -460,6 +548,7 @@
+             result
+         };
+         if matches!(result, Report::Stopped(_) | Report::Complete) {
++            self.capture_unpaid();
+             if let Some(j) = self.job.take() {
+                 if let Some(scope) = j.command.scope(j.source.id) {
+                     self.gateway.time_out(scope);
+@@ -683,6 +772,7 @@
+                 // was reconciled. Adopt only in the exclusive Bot seat and
+                 // only when no unresolved native Building attempt remains.
+                 if let Line::Ready(ty) = f.line
++                    && !self.recovered.unresolved(CommandScope::Building)
+                     && let Some(source) = f.assets.iter().filter(|a| a.ready && a.role == Role::Yard
+                         && f.auth.permits(a.id, Domain::Production)
+                         && self.l2.holder(&Resource::Actor(a.id)).is_none()).min_by_key(|a| a.id).copied()
+@@ -703,11 +793,11 @@
+         let mut yards = f.assets.iter().filter(|a| a.role == Role::Yard
+             && (!f.autonomous || (a.ready && f.auth.permits(a.id, Domain::Production)
+                 && self.l2.holder(&Resource::Actor(a.id)).is_none())));
+-        let (source, domain, command) = if let Some(yard) = yards.next() {
++        let (source, domain, command, cost) = if let Some(yard) = yards.next() {
+             if !f.autonomous && yards.next().is_some() {
+                 return Report::Stopped("multiple yards require explicit assignment");
+             }
+-            if !yard.ready || (f.autonomous && self.spending_quarantined(f)) {
++            if !yard.ready || self.spending_quarantined(f) {
+                 return Report::Waiting;
+             }
+             let offer = if f.autonomous {
+@@ -734,7 +824,7 @@
+                 .filter(|o| {
+                     o.item == item
+                         && o.cost > 0
+-                        && o.cost <= f.cash.saturating_sub(self.service.reserved())
++                        && o.cost <= f.cash.saturating_sub(self.committed())
+                 })
+                 .min_by_key(|o| (o.cost, std::cmp::Reverse(o.power), o.product))
+             else {
+@@ -742,7 +832,7 @@
+             };
+                 *offer
+             };
+-            (*yard, Domain::Production, Order::Queue(offer.product))
++            (*yard, Domain::Production, Order::Queue(offer.product), offer.cost)
+         } else {
+             if f.autonomous && f.assets.iter().any(|a| a.role == Role::Yard && a.ready) {
+                 return Report::Waiting;
+@@ -772,6 +862,7 @@
+                     into,
+                     at: maker.cell,
+                 },
++                0,
+             )
+         };
+         let claims = if domain == Domain::Production {
+@@ -792,14 +883,7 @@
+         };
+         let result = self.send(
+             Job {
+-                cost: match command {
+-                    Order::Queue(ty) => f
+-                        .offers
+-                        .iter()
+-                        .find(|o| o.product == ty)
+-                        .map_or(0, |o| o.cost),
+-                    _ => 0,
+-                },
++                cost,
+                 paid: false,
+                 prior: if let Order::Queue(t) = command {
+                     f.assets.iter().filter(|a| a.ty == t && a.ready).count()
+@@ -832,7 +916,7 @@
+         let bays = n(Item::Refinery);
+         let trucks = f.assets.iter().filter(|a| a.role == Role::Truck).count();
+         let free = f.cash.saturating_sub(self.committed()).clamp(0, i32::MAX as i64) as i32;
+-        let income = self.income.per_minute(f.now);
++        let income = None; // No authoritative earned/spent ABI counter.
+         let fighters = f.district.as_ref().and_then(|d| d.roster.as_ref()).map_or(0, |r| r.mobile.len());
+         let mut admitted = vec![Item::Power, Item::Barracks, Item::Refinery, Item::Weapons,
+             Item::Aircraft, Item::Radar, Item::Tech, Item::Repair, Item::Purifier,
+@@ -853,15 +937,18 @@
+         // tile is served. The legacy max-per-bay cap can prove this gate.
+         let served = trucks >= super::l0::ore::HARVESTERS_PER_BAY.saturating_mul(bays.max(1));
+         // Original investment requires real demand plus funding and either
+-        // sustained bay queues or long-haul evidence. Only the long-haul
+-        // branch can be projected here, and only as a conservative lower bound.
++        // sustained unloading queues or long-haul evidence. Both demand
++        // branches still need the current paid-capacity alternative.
+         let line_price = f.district.as_ref().and_then(|d| d.roster.as_ref())
+             .and_then(|r| r.choices.iter().filter(|c| c.kind == Product::Armor && c.cost > 0)
+                 .map(|c| c.cost).min());
+         let paid_bay = line_price.is_some_and(|p| f.offers.iter().any(|o| o.item == Item::Refinery
+             && o.cost > 0 && i64::from(free) >= o.cost.saturating_add(p.saturating_mul(2))));
+-        let extra_bay = ore.is_some_and(|s| s.complete && s.mean_distance >= 14
+-            && s.targets(bays).refineries > bays && trucks >= bays.saturating_mul(3))
++        let sustained_bay = f.district.as_ref().and_then(|d| d.bay_waiting).is_some_and(|n| n > 0)
++            && self.bay_load.sustained(f.now, 1);
++        let extra_bay = ore.is_some_and(|s| s.complete && s.targets(bays).refineries > bays
++            && trucks >= bays.saturating_mul(2)
++            && (sustained_bay || (s.mean_distance >= 14 && trucks >= bays.saturating_mul(3))))
+             && bays > 0 && owned.barracks > 0 && owned.weapons > 0
+             && f.power.is_some_and(|p| p >= 0) && fighters >= 4
+             && self.last_combat.is_some_and(|(at, _, raids)| f.now.saturating_sub(at) <= 180 && raids == 0)
+@@ -888,7 +975,8 @@
+             && (o.item!=Item::Shipyard || f.aux_production.shipyard.is_some_and(|q|q.offer.product==o.product))).collect();
+         offers.sort_by_key(|o| (o.cost,std::cmp::Reverse(o.power),o.product));
+         let candidates:Vec<_> = offers.iter().map(|o| ResolvedPlanCandidate {item:o.item,type_id:o.product}).collect();
+-        // Empty offers can be an incomplete host scan: retain the appointment.
++        // An empty bounded survey is not proof of no buildability. Preserve
++        // a still-fresh essential appointment but never create one here.
+         if offers.is_empty() { return None; }
+         let needs_reserve=bays>0 && trucks>=2 && free>=2500
+             && BUILD_PLAN_STEPS.iter().take(4).all(|step| n(step.item)>0)
+@@ -898,22 +986,32 @@
+             offers.iter().find(|o| o.item==Item::Power).copied()
+         } else { None };
+         if let Some(step)=BUILD_PLAN_STEPS.iter().take(4).find(|step| n(step.item)==0) {
+-            if !candidates.iter().any(|c| c.item==step.item) { return None; }
+-        }
+-        let choice = choose_build_plan_step(context,&candidates,self.held_step);
++            if !candidates.iter().any(|c| c.item==step.item) && power.is_none() { return None; }
++        }
++        // Optional gates are evaluated anew; no forecast-based bypass.
++        let choice = choose_build_plan_step(context,&candidates,None);
+         let selected = power.or_else(|| choice.and_then(|c| offers.iter().find(|o| o.product==c.type_id).copied()));
+-        let Some(offer)=selected else { self.held_step=None; self.yard_hold=0; return None; };
+-        if offer.cost>i64::from(free) {
+-            // A measured native income counter is not exposed; use the existing
+-            // estimate only for a reversible saving appointment.
+-            if super::l0::finance::can_save_for(free,offer.cost.clamp(0,i32::MAX as i64) as i32,income) {
+-                self.held_step=choice.filter(|c| c.type_id==offer.product).map(|c| c.step_index);
+-                self.yard_hold=offer.cost;
+-            } else { self.held_step=None; self.yard_hold=0; }
++        let Some(offer) = selected else { self.clear_saving(); return None; };
++        let available = i64::from(free);
++        let miner = self.last_miner_reserve(f);
++        if offer.cost > available {
++            // Protect the first buildable opening dependency or an actual
++            // power deficit without pretending we have measured cash flow.
++            if self.essential_offer(f, offer.item) {
++                self.saving = Some(SavingAppointment {
++                    item: offer.item, product: offer.product, cost: offer.cost, verified: f.now,
++                });
++                self.yard_hold = offer.cost;
++            } else {
++                self.clear_saving();
++            }
+             return None;
+         }
+-        self.held_step=None;
+-        self.yard_hold=0;
++        self.clear_saving();
++        // Last-miner recovery takes precedence if both purchases cannot fit.
++        if miner > 0 && available < offer.cost.saturating_add(miner) {
++            return None;
++        }
+         Some(offer)
+     }
+ 
+@@ -939,7 +1037,12 @@
+         self.job = Some(j);
+         match self.submit_order(proposal, f, sink) {
+             Submit::Submitted => Report::Submitted,
+-            _ => Report::Stopped("command rejected; inspect before rearming"),
+-        }
+-    }
+-}
++            _ => {
++                if matches!(j.command, Order::Queue(_)) && !self.gateway.pending(CommandScope::Building) {
++                    self.job = None;
++                }
++                Report::Stopped("command rejected; inspect before rearming")
++            },
++        }
++    }
++}
+--- a/src/ra2/runtime/defense.rs
++++ b/src/ra2/runtime/defense.rs
+@@ -138,6 +138,7 @@
+         // until the matching paid product can be proven. Never adopt an
+         // unresolved Place or a contested multi-product strip.
+         if let Line::Ready(ty) = line {
++            if self.recovered.unresolved(scope) { return Report::Waiting; }
+             let action = Order::QueueDefense(ty);
+             let old = self.gateway.pending_attempt(scope).map(|a|(a.task,a.action,a.tick));
+             if let Some((_, pending, sent)) = old
+@@ -170,7 +171,8 @@
+             return Report::Waiting;
+         }
+         let as_i32 = |v:i64| v.clamp(i32::MIN as i64,i32::MAX as i64) as i32;
+-        let free = f.cash.saturating_sub(self.committed());
++        let miner = self.last_miner_reserve(f);
++        let free = f.cash.saturating_sub(self.committed()).saturating_sub(miner);
+         let Some(plan) = policy::parallel_defense_plan(policy::ParallelDefenseFacts {
+             approaching_aircraft:self.approaching_air(f.now),
+             anti_air_towers:c.air, defensive_ring:c.ring, anti_ground_towers:c.ground,
+@@ -222,7 +224,7 @@
+                 mobilizing:true,opening_reserve_available:floor.is_some(),
+                 opening_reserve:as_i32(floor.unwrap_or(0)),
+                 free_credits:as_i32(f.cash),yard_reserve:as_i32(self.yard_hold),
+-                committed:as_i32(self.committed()),price:as_i32(price),
++                committed:as_i32(self.committed().saturating_add(miner)),price:as_i32(price),
+                 ..Default::default()
+             }) { return Report::Waiting; }
+         let command = Order::QueueDefense(q.offer.product);
+--- /dev/null
++++ b/src/ra2/runtime/recovery.rs
+@@ -0,0 +1,127 @@
++//! Same-house production obligations survive rebuilding the Runtime. Actor
++//! leases do not survive; a later paid product must acquire a fresh lease.
++use super::{HostSnapshot, Line, Order, Runtime};
++use crate::core::{CommandScope, Gateway, Tick};
++use std::collections::BTreeMap;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++struct Quote {
++    ty: i64,
++    cost: i64,
++    sent: Tick,
++}
++
++#[derive(Default)]
++pub(super) struct Ledger {
++    quotes: BTreeMap<CommandScope, Quote>,
++    // A contradictory record is not a license to reuse either quote.
++    conflicting: bool,
++}
++
++impl HostSnapshot {
++    pub(super) fn production_lines(&self) -> [(CommandScope, Line); 6] {
++        let (vehicle, infantry) = self.native_land.unwrap_or_else(|| (
++            self.district.as_ref().map_or(Line::Contested, |d| d.vehicle),
++            self.district.as_ref().and_then(|d| d.roster.as_ref())
++                .map_or(Line::Contested, |r| r.infantry),
++        ));
++        [
++            (CommandScope::Building, self.line),
++            (CommandScope::Defense, self.auxiliary.defense),
++            (CommandScope::Vehicle, vehicle),
++            (CommandScope::Infantry, infantry),
++            (CommandScope::Naval, self.auxiliary.naval),
++            (CommandScope::Aircraft, self.auxiliary.aircraft),
++        ]
++    }
++    pub(super) fn native_line(&self, scope: CommandScope) -> Line {
++        self.production_lines().into_iter().find(|(s, _)| *s == scope)
++            .map_or(Line::Contested, |(_, line)| line)
++    }
++}
++
++impl Ledger {
++    pub(super) fn record(&mut self, scope: CommandScope, ty: i64, cost: i64, sent: Tick) {
++        let quote = Quote { ty, cost, sent };
++        if cost <= 0 || self.quotes.get(&scope).is_some_and(|old| *old != quote) {
++            self.conflicting = true;
++            return;
++        }
++        self.quotes.insert(scope, quote);
++    }
++
++    fn ready(scope: CommandScope, quote: Quote, f: &HostSnapshot) -> bool {
++        f.autonomous && f.now > quote.sent && f.native_line(scope) == Line::Ready(quote.ty)
++    }
++
++    pub(super) fn observe(&mut self, f: &HostSnapshot) {
++        self.quotes.retain(|scope, quote| !Self::ready(*scope, *quote, f));
++    }
++
++    pub(super) fn reserved(&self, f: Option<&HostSnapshot>) -> i64 {
++        self.quotes.iter().filter_map(|(&scope, &quote)| {
++            (!f.is_some_and(|frame| Self::ready(scope, quote, frame))).then_some(quote.cost)
++        }).fold(0, i64::saturating_add)
++    }
++
++    pub(super) fn matches_busy(&self, scope: CommandScope, line: Line, ty: i64, now: Tick) -> bool {
++        line == Line::Busy(ty) && self.quotes.get(&scope)
++            .is_some_and(|q| q.ty == ty && now > q.sent)
++    }
++
++    pub(super) fn unresolved(&self, scope: CommandScope) -> bool {
++        self.conflicting || self.quotes.contains_key(&scope)
++    }
++
++    pub(super) fn quarantines(&self, f: &HostSnapshot) -> bool {
++        self.conflicting || self.quotes.iter().any(|(&scope, q)| {
++            // Matching Busy retains the full quote while independent strips
++            // may spend the remaining wallet. Empty, mismatch, and missing
++            // evidence cannot prove cancellation or settlement.
++            !f.autonomous || !self.matches_busy(scope, f.native_line(scope), q.ty, f.now)
++        })
++    }
++}
++
++/// Portable only within the same house and same native match. The adapter
++/// checks viewer identity; no actor incarnation, authority, or task is copied.
++pub struct SuspendedProduction {
++    gateway: Gateway<Order>,
++    ledger: Ledger,
++}
++
++impl Runtime {
++    pub(super) fn capture_unpaid(&mut self) {
++        if let Some(j) = self.job
++            && let Order::Queue(ty) = j.command
++            && !j.paid
++        {
++            self.recovered.record(CommandScope::Building, ty, j.cost, j.sent);
++        }
++        if let Some(j) = self.defense_job
++            && let Order::QueueDefense(ty) = j.command
++            && !j.paid
++        {
++            self.recovered.record(CommandScope::Defense, ty, j.cost, j.sent);
++        }
++        for (scope, ty, cost, sent) in self.service.unpaid_quotes() {
++            self.recovered.record(scope, ty, cost, sent);
++        }
++    }
++
++    /// Consume suspension data when retiring a Runtime. Its old task and
++    /// identity ledger must not be used again after this move.
++    pub fn suspend_production(&mut self) -> SuspendedProduction {
++        self.capture_unpaid();
++        SuspendedProduction {
++            gateway: self.take_pending_orders(),
++            ledger: std::mem::take(&mut self.recovered),
++        }
++    }
++
++    /// Restore onto a fresh Runtime, not onto one with existing attempts.
++    pub fn restore_production(&mut self, suspended: SuspendedProduction) {
++        self.recovered = suspended.ledger;
++        self.restore_pending_orders(suspended.gateway);
++    }
++}
+--- a/src/ra2/runtime/service.rs
++++ b/src/ra2/runtime/service.rs
+@@ -46,6 +46,9 @@
+     pub fields: BTreeMap<ActorId, ((u16, u16), Vec<Field>)>,
+     pub working: Vec<ActorId>,
+     pub ore: Option<OreEvidence>,
++    /// Positive count of loaded miners beyond one per nearby owned destination.
++    /// None denotes incomplete native observations, not zero congestion.
++    pub bay_waiting: Option<usize>,
+ }
+ struct Purchase {
+     before: BTreeSet<ActorId>,
+@@ -78,6 +81,10 @@
+     }
+ }
+ impl Service {
++    pub(super) fn unpaid_quotes(&self) -> impl Iterator<Item = (CommandScope, i64, i64, Tick)> + '_ {
++        self.purchases_by_lane.iter().filter(|(_, p)| !p.paid && !p.taken)
++            .map(|(&scope, p)| (scope, p.ty, p.cost, p.sent))
++    }
+     pub(super) fn reserved(&self) -> i64 {
+         self.purchases_by_lane
+             .values()
+@@ -239,7 +246,7 @@
+                 Line::Empty => f.now.saturating_sub(p.sent) < 180,
+                 Line::Busy(ty) => !p.taken && ty == p.ty,
+                 Line::Ready(ty) => ty == p.ty && f.now.saturating_sub(p.sent) < 180,
+-                Line::Contested => false,
++                Line::Contested | Line::OpaqueDebt => false,
+             };
+             if valid && waiting {
+                 self.service.purchases_by_lane.insert(scope, p);
+@@ -252,6 +259,9 @@
+             } else {
+                 self.gateway.time_out(scope);
+                 self.l2.cancel(p.task);
++                if !p.paid && !p.taken {
++                    self.recovered.record(scope, p.ty, p.cost, p.sent);
++                }
+                 return Report::Stopped("mobile production changed or timed out");
+             }
+         }
+@@ -261,7 +271,8 @@
+         if f.autonomous {
+             for kind in [Product::Miner, Product::Armor, Product::Infantry, Product::Naval, Product::Aircraft] {
+                 let scope = kind.scope();
+-                if self.service.purchases_by_lane.contains_key(&scope) { continue; }
++                if self.service.purchases_by_lane.contains_key(&scope)
++                    || self.recovered.unresolved(scope) { continue; }
+                 let Line::Ready(ty) = d.line(f, kind) else { continue; };
+                 let old = self.gateway.pending_attempt(scope).map(|a| (a.task, a.action, a.tick));
+                 let recovering = old.is_some_and(|(_, action, sent)|
+@@ -324,7 +335,7 @@
+             && d.vehicle == Line::Empty
+             && (f.autonomous || f.line == Line::Empty && self.idle())
+             && let Some((ty, cost)) = d.truck
+-            && cost <= f.cash.saturating_sub(self.committed())
++            && cost > 0 && cost <= f.cash.saturating_sub(self.committed())
+                 .saturating_sub(if miners().next().is_none(){0}else{self.yard_hold})
+             && let Some(a) = Product::Miner.producer(f)
+         {
+--- a/tests/runtime_production_lanes.rs
++++ b/tests/runtime_production_lanes.rs
+@@ -52,6 +52,7 @@
+         own_pages: 1,
+         own_types: assets.iter().map(|a| (a.id, a.ty)).collect(),
+         auxiliary: AuxiliaryLines::default(),
++        native_land: None,
+         defense: Default::default(),
+         aux_production: Default::default(),
+         autonomous: true,
+@@ -70,6 +71,7 @@
+             fields: Default::default(),
+             working: vec![],
+             ore: None,
++            bay_waiting: None,
+             roster: Some(Roster {
+                 infantry: Line::Empty,
+                 mobile: vec![],
+@@ -252,8 +254,8 @@
+     assert_eq!(Line::from_native(0, 0, 0), Line::Empty);
+     assert_eq!(Line::from_native(50, 1, 0), Line::Busy(50));
+     assert_eq!(Line::from_native(50, 1, 1), Line::Ready(50));
+-    assert_eq!(Line::from_native(50, 2, 1), Line::Contested);
+-    assert_eq!(Line::from_native(0, 1, 1), Line::Contested);
++    assert_eq!(Line::from_native(50, 2, 1), Line::OpaqueDebt);
++    assert_eq!(Line::from_native(0, 1, 1), Line::OpaqueDebt);
+     assert_eq!(Product::Naval.native_take_index(), 4);
+     assert_eq!(Product::Aircraft.native_take_index(), 5);
+     assert_ne!(Product::Naval.scope(), Product::Aircraft.scope());
+@@ -917,3 +919,245 @@
+     assert_eq!(o.0,[Order::Train(70,Product::Armor),Order::Train(71,Product::Infantry)]);
+     assert_eq!(r.committed(),200);
+ }
++
++#[test]
++fn essential_power_quote_banks_without_measured_income_then_expires() {
++    use skylyn::ra2::runtime::Offer;
++    let mut f = census(2700);
++    let power = f.assets.iter().find(|a| a.role == Role::Building(Item::Power)).unwrap().id;
++    remove_asset(&mut f, power);
++    f.offers.push(Offer { item: Item::Power, product: 81, cost: 3000, power: 200 });
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    r.advance(&f, &mut o);
++    assert!(o.0.is_empty());
++    assert_eq!(r.committed(), 0); // reversible saving, not accepted debt
++    f.offers.clear();
++    advance_tick(&mut f, 15);
++    r.advance(&f, &mut o);
++    assert!(o.0.is_empty()); // a missing bounded survey does not cancel the appointment
++    advance_tick(&mut f, 285);
++    r.advance(&f, &mut o);
++    assert_eq!(o.0, [Order::Train(70, Product::Armor)]);
++}
++
++#[test]
++fn essential_saving_reprices_and_submits_when_funded() {
++    use skylyn::ra2::runtime::Offer;
++    let mut f = census(2700);
++    let power = f.assets.iter().find(|a| a.role == Role::Building(Item::Power)).unwrap().id;
++    remove_asset(&mut f, power);
++    f.offers.push(Offer { item: Item::Power, product: 81, cost: 3000, power: 200 });
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    r.advance(&f, &mut o);
++    advance_tick(&mut f, 15);
++    f.offers[0].cost = 2800;
++    f.cash = 2800;
++    r.advance(&f, &mut o);
++    assert_eq!(o.0, [Order::Queue(81)]);
++    assert_eq!(r.committed(), 2800);
++}
++
++#[test]
++fn positive_wallet_delta_never_authorizes_surplus_investment() {
++    use skylyn::ra2::runtime::Offer;
++    let mut f = census(100);
++    f.district = None;
++    f.offers.push(Offer { item: Item::Purifier, product: 83, cost: 500, power: -50 });
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    r.advance(&f, &mut o);
++    advance_tick(&mut f, 150);
++    f.cash = 6000; // a grant/refund/net gain cannot prove earned income
++    r.advance(&f, &mut o);
++    assert!(o.0.is_empty());
++    advance_tick(&mut f, 15);
++    f.cash = 12_000;
++    r.advance(&f, &mut o);
++    assert_eq!(o.0, [Order::Queue(83)]);
++}
++
++#[test]
++fn affordable_last_miner_precedes_a_competing_power_purchase() {
++    use skylyn::ra2::runtime::Offer;
++    let mut f = census(2000);
++    let truck = f.assets.iter().find(|a| a.role == Role::Truck).unwrap().id;
++    remove_asset(&mut f, truck);
++    f.power = Some(-100);
++    f.offers.push(Offer { item: Item::Power, product: 81, cost: 1200, power: 200 });
++    f.district.as_mut().unwrap().truck = Some((72, 1400));
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    r.advance(&f, &mut o);
++    assert_eq!(o.0, [Order::Train(72, Product::Miner)]);
++    assert_eq!(r.committed(), 1400);
++}
++
++#[test]
++fn all_native_strips_are_checked_even_without_optional_district() {
++    use skylyn::ra2::runtime::Offer;
++    for problem in [Line::Busy(70), Line::OpaqueDebt, Line::Contested] {
++        let mut f = census(6000);
++        f.district = None;
++        f.native_land = Some((problem, Line::Empty));
++        f.auxiliary.defense = Line::Empty;
++        f.auxiliary.naval = Line::Empty;
++        f.auxiliary.aircraft = Line::Empty;
++        f.offers.push(Offer { item: Item::Radar, product: 80, cost: 500, power: -50 });
++        let mut r = Runtime::new(1, 1, 1);
++        let mut o = Orders::default();
++        r.advance(&f, &mut o);
++        assert!(o.0.is_empty(), "problem: {problem:?}");
++    }
++}
++
++#[test]
++fn opaque_native_debt_does_not_block_an_independent_paid_delivery() {
++    let mut f = census(6000);
++    f.auxiliary.defense = Line::from_native(90, 2, 0);
++    let d = f.district.as_mut().unwrap();
++    d.vehicle = Line::Ready(70);
++    d.roster.as_mut().unwrap().native_products.push((70, Product::Armor));
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    r.advance(&f, &mut o);
++    assert_eq!(o.0, [Order::Collect(70, Product::Armor)]);
++    assert_eq!(r.committed(), 0);
++}
++
++#[test]
++fn suspended_busy_building_retains_quote_until_exact_ready() {
++    use skylyn::ra2::runtime::Offer;
++    let mut f = census(5000);
++    f.district = None;
++    f.offers.push(Offer { item: Item::Radar, product: 80, cost: 1500, power: -50 });
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    r.advance(&f, &mut o);
++    advance_tick(&mut f, 15);
++    f.line = Line::Busy(80);
++    r.advance(&f, &mut o); // exact Busy releases yard Gateway, not financial debt
++    assert_eq!(r.committed(), 1500);
++    let mut revived = Runtime::new(f.now, 1, 1);
++    revived.restore_production(r.suspend_production());
++    assert_eq!(revived.committed(), 1500);
++    advance_tick(&mut f, 15);
++    f.line = Line::Ready(81);
++    revived.advance(&f, &mut o);
++    assert!(revived.placing().is_none());
++    assert_eq!(revived.committed(), 1500);
++    advance_tick(&mut f, 15);
++    f.line = Line::Ready(80);
++    assert_eq!(revived.committed_for(&f), 0);
++    revived.advance(&f, &mut o);
++    assert_eq!(revived.committed(), 0);
++    assert!(revived.placing().is_some());
++    assert_eq!(o.0, [Order::Queue(80)]);
++}
++
++#[test]
++fn suspended_mobile_busy_quote_allows_only_remaining_wallet() {
++    use skylyn::ra2::runtime::Offer;
++    let mut f = census(5000);
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    r.advance(&f, &mut o);
++    let mut revived = Runtime::new(2, 1, 1);
++    revived.restore_production(r.suspend_production());
++    assert_eq!(revived.committed(), 900);
++    advance_tick(&mut f, 15);
++    f.cash = 1300;
++    f.district.as_mut().unwrap().vehicle = Line::Busy(70);
++    f.offers.push(Offer { item: Item::Radar, product: 80, cost: 500, power: -50 });
++    revived.advance(&f, &mut o);
++    assert_eq!(o.0, [Order::Train(70, Product::Armor)]);
++    advance_tick(&mut f, 15);
++    f.cash = 1400;
++    revived.advance(&f, &mut o);
++    assert_eq!(o.0, [Order::Train(70, Product::Armor), Order::Queue(80)]);
++    assert_eq!(revived.committed(), 1400);
++}
++
++#[test]
++fn terminal_stop_and_repeated_suspension_keep_unconfirmed_quote() {
++    use skylyn::ra2::runtime::Offer;
++    let mut f = census(5000);
++    f.district = None;
++    f.offers.push(Offer { item: Item::Radar, product: 80, cost: 1500, power: -50 });
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    r.advance(&f, &mut o);
++    advance_tick(&mut f, 15);
++    f.auth.epoch = 2;
++    assert!(matches!(r.advance(&f, &mut o), skylyn::ra2::runtime::Report::Stopped(_)));
++    let mut revived = Runtime::new(f.now, 1, 2);
++    revived.restore_production(r.suspend_production());
++    let mut twice = Runtime::new(f.now, 1, 2);
++    twice.restore_production(revived.suspend_production());
++    assert_eq!(twice.committed(), 1500);
++    advance_tick(&mut f, 900);
++    twice.advance(&f, &mut o); // Empty and elapsed time do not prove cancellation
++    assert_eq!(twice.committed(), 1500);
++    assert_eq!(o.0, [Order::Queue(80)]);
++}
++
++fn bay_congestion_case(interrupt: bool, current: Option<usize>, cash: i64) -> Vec<Order> {
++    use skylyn::ra2::runtime::{Offer, front::Front};
++    let mut f = census(cash);
++    add_asset(&mut f, 25, Role::Truck);
++    f.front = Some(Front { points: vec![], units: vec![], bases: vec![(1, 1)],
++        contacts: vec![], complete: true });
++    let d = f.district.as_mut().unwrap();
++    d.vehicle = Line::Contested;
++    d.roster.as_mut().unwrap().infantry = Line::Contested;
++    for n in 30..34 {
++        let id = ActorId { session: 1, native: n, incarnation: n as u64 };
++        d.roster.as_mut().unwrap().mobile.push((id, 70, Product::Armor));
++        f.own_types.push((id, 70));
++        f.own_handles.push(n);
++    }
++    let bays = f.assets.iter().filter(|a| a.role == Role::Building(Item::Refinery))
++        .map(|a| a.id).collect::<Vec<_>>();
++    f.offers.push(Offer { item: Item::Refinery, product: 82, cost: 2000, power: -50 });
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    for i in 0..=10 {
++        let d = f.district.as_mut().unwrap();
++        d.bay_waiting = if i == 10 { current } else if interrupt && i == 5 { None } else { Some(1) };
++        d.ore = Some(OreEvidence { at: f.now, bays: bays.clone(), lower_stock: 220,
++            mean_distance: 6, complete: true });
++        r.advance(&f, &mut o);
++        if i != 10 { advance_tick(&mut f, 30); }
++    }
++    o.0
++}
++
++#[test]
++fn sustained_current_unloading_congestion_can_unlock_a_funded_refinery() {
++    assert_eq!(bay_congestion_case(false, Some(1), 10_000), [Order::Queue(82)]);
++    assert!(bay_congestion_case(true, Some(1), 10_000).is_empty());
++    assert!(bay_congestion_case(false, Some(0), 10_000).is_empty());
++    assert!(bay_congestion_case(false, Some(1), 3700).is_empty());
++}
++
++#[test]
++fn suspended_busy_defense_is_funded_without_old_yard_lease() {
++    use skylyn::ra2::runtime::Offer;
++    let mut f = defense_census(10_000);
++    let mut r = Runtime::new(1, 1, 1);
++    let mut o = Orders::default();
++    mature_defense(&mut f, &mut r, &mut o);
++    r.advance(&f, &mut o);
++    advance_tick(&mut f, 15);
++    f.auxiliary.defense = Line::Busy(90);
++    r.advance(&f, &mut o);
++    assert_eq!(r.committed(), 600);
++    let mut revived = Runtime::new(f.now, 1, 1);
++    revived.restore_production(r.suspend_production());
++    advance_tick(&mut f, 15);
++    f.offers.push(Offer { item: Item::Radar, product: 80, cost: 1000, power: -50 });
++    revived.advance(&f, &mut o);
++    assert_eq!(o.0, [Order::QueueDefense(90), Order::Queue(80)]);
++    assert_eq!(revived.committed(), 1600);
++}
+--- /dev/null
++++ b/tools/verify_m03g_source.py
+@@ -0,0 +1,64 @@
++"""S0 sentinels for M03G's activity and archived declarations, not Rust/native tests."""
++import json
++from pathlib import Path
++import re
++
++ROOT = Path(__file__).resolve().parents[1]
++def read(p):
++    return (ROOT / p).read_text(encoding="utf-8")
++
++def main():
++    runtime = read("src/ra2/runtime.rs")
++    recovery = read("src/ra2/runtime/recovery.rs")
++    service = read("src/ra2/runtime/service.rs")
++    defense = read("src/ra2/runtime/defense.rs")
++    host = read("adapters/shared/host.rs")
++    host_service = read("adapters/shared/host/service.rs")
++    copilot = read("adapters/vera20k-copilot/src/lib.rs")
++    props = dict(re.findall(r"pub const (\w+): Prop = Prop\((\d+)\);", read("migration2/reference/sdk/src/props.rs")))
++    assert len(props) == 243 and len(set(props.values())) == 243
++    for offset, lane in enumerate(("Building", "Defense", "Infantry", "Vehicle", "Naval", "Aircraft")):
++        for i, field in enumerate(("Type", "Progress", "Ready", "Queued")):
++            assert int(props[f"Factory_{lane}_{field}"]) == 189 + offset * 4 + i
++    assert props["Storage"] == "17" and props["Destination"] == "181" and props["Money"] == "82"
++    assert not {"Earned", "Spent", "Repairing", "RepairCost"} & props.keys()
++    sdk = read("migration2/reference/sdk/src/lib.rs")
++    assert "ToggleRepair = 14" in sdk and "fn toggle_repair(" in sdk
++    assert "A unit or building: kind 0, its creation serial." in sdk
++    assert "A cell: kind 2, " in sdk
++    assert "income_per_minute: None" in runtime and "self.income.per_minute" not in runtime
++    assert "SAVING_QUOTE_TTL: Tick = 300" in runtime and "self.last_miner_reserve(f)" in runtime
++    assert "self.last_miner_reserve(f)" in defense
++    assert "Line::OpaqueDebt" in runtime and "f.native_land.is_some()" in runtime
++    assert "service::vehicle(me).unwrap_or(Line::Contested)" in host
++    assert "reinforce::infantry(me).unwrap_or(Line::Contested)" in host
++    assert "self.runtime.suspend_production()" in host and "self.runtime.restore_production(" in host
++    assert "self.capture_unpaid();" in runtime and "self.capture_unpaid();" in recovery
++    assert "self.service.unpaid_quotes()" in recovery and "self.recovered.record(scope, p.ty, p.cost, p.sent)" in service
++    assert "f.native_line(scope) == Line::Ready(quote.ty)" in recovery
++    assert "self.purchase_quotes.get(&ty) == Some(&Some(cost))" in host
++    assert "purchase_quotes: Default::default()" in copilot
++    assert "defense_preflight.iter().flatten().any" in host
++    assert "self.bay_load.sustained(f.now, 1)" in runtime
++    assert "a.id.native == dest" in host_service and "Prop::Storage" in host_service and "Prop::Destination" in host_service
++    assert "toggle_repair(" not in host and "toggle_repair(" not in host_service
++    tests = read("tests/runtime_production_lanes.rs")
++    count = len(re.findall(r"#\[test\]", tests))
++    assert count == 54, count
++    result = {
++        "scope": "S0 source sentinels / archived SDK only; not compile or native execution",
++        "native_factory_lanes": 6, "archived_sdk_properties": len(props),
++        "wallet_is_not_income": True, "essential_quote_bank": True,
++        "opaque_debt_and_independent_land_reads": True,
++        "same_house_quote_restore_wired": True,
++        "snapshot_quote_checked_at_writer": True, "all_defense_preflights_retained": True,
++        "sustained_refinery_queue_wired": True,
++        "repair_toggle_deliberately_not_wired": True,
++        "runtime_production_test_functions": count,
++        "rust_compile_and_tests": "not run: cargo unavailable",
++        "native_observation_and_effects": "not run",
++    }
++    print(json.dumps(result, indent=2))
++
++if __name__ == "__main__":
++    main()

@@ -1,0 +1,1420 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -1,6 +1,9 @@
+ //! Shared seat projection. No partial census may authorize expenditure.
+ pub(super) struct Port<'a> {
+     pub(super) identities: Option<&'a IdentityLedger>,
++    pub(super) observed_expansion:Option<&'a skylyn::ra2::runtime::expansion::Quote>,
++    pub(super) observed_ability:Option<&'a skylyn::ra2::runtime::ability::Frame>,
++    pub(super) observed_theater: Option<&'a skylyn::ra2::runtime::theater::Frame>,
+     pub(super) observed_specialists: Option<&'a skylyn::ra2::runtime::specialist::Frame>,
+     pub(super) blocked_specialist: Vec<i64>,
+     pub(super) specialist_quote: Option<skylyn::ra2::runtime::specialist::Recruit>,
+@@ -36,6 +39,12 @@
+ mod mobility;
+ #[path = "host/specialist.rs"]
+ mod specialist;
++#[path = "host/theater.rs"]
++mod theater;
++#[path = "host/ability.rs"]
++mod ability;
++#[path = "host/expansion.rs"]
++mod expansion;
+ #[path = "host/reinforce.rs"]
+ mod reinforce;
+ #[path = "host/service.rs"]
+@@ -483,6 +492,16 @@
+     };
+     // Alternate expensive tactical projections. The existing ground pass
+     // keeps its regular phase; operation duties have a separate bounded phase.
++    let theater_frame=if AUTONOMOUS {
++        front_contacts.as_ref().map(|scan|theater::project(me,st.delegation,&assets,&own_types,&mut auth,scan,now,
++            (now/30)%4!=2&&client::budget_left()>=360_000,&session.runtime.theater_priority(),session.runtime.theater_relief(now)))
++    }else{None};
++    let ability_frame=if AUTONOMOUS{ability::project(me,st.delegation,&assets,&mut auth,theater_frame.as_ref(),
++        session.runtime.ability_interest(),session.runtime.ability_events_enabled(),now)}else{None};
++    let expansion_quote=if AUTONOMOUS&&tactical&&(now/30)%4==0&&cash>=7000
++        &&client::budget_left()>=395_000&&assets.iter().any(|a|matches!(a.role,Role::Maker(_))) {
++        theater_frame.as_ref().and_then(|frame|expansion::project(me,st.delegation,&assets,frame,session.runtime.expansion_plot(now),now))
++    }else{None};
+     let interests=session.runtime.specialist_interests();
+     let specialist_phase=AUTONOMOUS&&tactical&&(now/30)%4==2&&client::budget_left()>=255_000
+         &&(!interests.is_empty()||specialist::has_actor(&own_types,&assets));
+@@ -517,10 +536,10 @@
+                 at:skylyn::ra2::runtime::front::rotation::Post{cell:c.cell,xy:c.xy},domain:TargetDomain::Sea,building:false}));
+         }
+         Some(mobility::project(me,st.delegation,&assets,&own_types,&mut auth,frame,
+-            &session.runtime.mobility_priority(),&session.runtime.mobility_ferry_goals(),session.runtime.specialist_transfer_manifest(),now))
++            &session.runtime.mobility_priority(),&session.runtime.mobility_ferry_goals(),session.runtime.specialist_transfer_manifest(),theater_frame.as_ref().and_then(|t|t.focus()).map(|f|(f.target.id,f.target.ty)),now))
+     }else{None};
+     let front = if st.run.as_ref()?.combat
+-        && (!AUTONOMOUS || tactical && !mobility_phase && !specialist_phase && front_contacts.is_some() && client::budget_left() >= 230_000)
++        && (!AUTONOMOUS || tactical && !mobility_phase && !specialist_phase && expansion_quote.is_none() && front_contacts.is_some() && client::budget_left() >= 230_000)
+     {
+         front::survey(
+             me,
+@@ -548,6 +567,9 @@
+     aux_production.contacts=sea_sample;
+     aux_production.operations=operations;
+     aux_production.specialists=specialists;
++    aux_production.theater=theater_frame;
++    aux_production.ability=ability_frame;
++    aux_production.expansion=expansion_quote;
+     let region_phase=AUTONOMOUS&&!tactical&&!aux_phase&&!composition_review&&target.is_none()
+         &&line==Line::Empty&&cash>=6000&&!matches!(auxiliary.defense,Line::Ready(_))
+         &&district.as_ref().is_none_or(|d|d.ore.is_none())
+@@ -603,9 +625,11 @@
+             return false;
+         };
+         let u = Techno(id.native);
+-        let domain = if matches!(
++        let domain = if matches!(cmd,Request::Ability{..}) {Domain::Abilities} else if matches!(
+             cmd,
+-            Request::Specialist { .. }
++            Request::Expansion{..}
++                | Request::RegionalSupport { .. }
++                | Request::Specialist { .. }
+                 | Request::Mobility { .. }
+                 | Request::FallBack { .. }
+                 | Request::Attack { .. }
+@@ -691,6 +715,18 @@
+         }
+         let units = [u];
+         let order = match *cmd {
++            Request::Expansion{a} if AUTONOMOUS&&self.combat&&a.plot.actor==id&&a.plot.ty==t
++                &&expansion::admit(me,self.delegation,a,self.observed_expansion,self.observed_theater)=>{
++                if let Some(p)=a.post{Order::move_to(&units,Cell(p.cell.0))}else{Order::deploy_mcv(&units)}
++            }
++            Request::Ability{q} if AUTONOMOUS&&self.combat&&q.provider==id&&q.provider_ty==t
++                &&ability::admit(me,self.delegation,q,self.observed_ability,self.observed_theater)=>{
++                Order::launch_super_weapon(TypeRef(q.ty),Cell(q.target.cell.0))
++            }
++            Request::RegionalSupport{s} if AUTONOMOUS&&self.combat&&s.actor.id==id&&s.actor.ty==t
++                &&self.identities.is_some_and(|ledger|theater::admit(me,self.delegation,ledger,s,self.observed_theater))=>{
++                Order::move_to(&units,Cell(s.post.cell.0))
++            }
+             Request::Specialist{who,at,action} if AUTONOMOUS&&self.combat&&who.id==id&&who.ty==t
+                 &&!self.blocked_specialist.contains(&id.native)
+                 &&self.identities.is_some_and(|ledger|specialist::admit(me,self.delegation,ledger,who,at,action,self.observed_specialists))=>{
+@@ -962,6 +998,9 @@
+     }
+     if let Some(q)=f.aux_production.specialist_recruit{record(q.ty,q.cost);}
+     let mut writer = Port {
++        observed_expansion:f.aux_production.expansion.as_ref(),
++        observed_ability:f.aux_production.ability.as_ref(),
++        observed_theater:f.aux_production.theater.as_ref(),
+         specialist_quote: f.aux_production.specialist_recruit,
+         observed_specialists: f.aux_production.specialists.as_ref(),
+         blocked_specialist: session.runtime.specialist_blocked(),
+--- /dev/null
++++ b/adapters/shared/host/ability.rs
+@@ -0,0 +1,93 @@
++//! M08 only ordinary no-money paradrop. The native launch remains the
++//! authority for legal activation; a cleared apron is not a landing oracle.
++use super::*;
++use skylyn::ra2::runtime::{ability::{Charge,Frame,Quote},theater::{Frame as Theater,Focus},mobility as m,front::rotation::Post};
++const FLOOR:i32=270_000;
++fn granted(me:House)->bool{client::get(me,Prop::ControlDomains).is_ok_and(|b|b&4==4)}
++fn charge(me:House,raw:i64,ty:i64)->Option<Charge>{
++    // Ref wrappers carry the raw tagged reference; Super is not an object.
++    let r=Techno(raw);
++    if client::get(r,Prop::Owner)!=Ok(me.0)||client::get(r,Prop::Type)!=Ok(ty){return None;}
++    let ready=client::get(r,Prop::Ready).ok()?;
++    let percent=client::get(r,Prop::ChargePercent).ok()?;
++    if ![0,1].contains(&ready)||!(0..=100).contains(&percent){return None;}
++    Some(Charge{raw,ty,ready:ready==1,percent})
++}
++fn name(ty:i64)->Option<String>{
++    let mut b=[0;128];Some(client::name_of(NameKind::SuperWeapon,TypeRef(ty).id(),&mut b).ok()?.to_owned())
++}
++fn allowed(ty:i64)->Option<String>{
++    let n=name(ty)?;
++    if !matches!(rule(&n,"Type")?.to_ascii_lowercase().as_str(),"paradrop"|"amerparadrop"){return None;}
++    let money=rule(&n,"Money.Amount")?;
++    if !money.is_empty()&&money.parse::<i64>().ok()!=Some(0){return None;}
++    for k in ["UseWeeds","UseWeed","ManualControl"]{
++        if !matches!(rule(&n,k)?.to_ascii_lowercase().as_str(),""|"no"|"false"|"0"){return None;}
++    }
++    Some(n)
++}
++fn provider(me:House,grant:Delegation,raw:i64,ty:i64,n:&str)->bool{
++    let u=Techno(raw);
++    let Some(b)=aux_production::name(ty)else{return false;};
++    client::get(u,Prop::Owner)==Ok(me.0)&&client::get(u,Prop::Type)==Ok(ty)
++        &&client::get(u,Prop::OnMap)==Ok(1)&&client::get(u,Prop::UnderConstruction)==Ok(0)
++        &&client::get(u,Prop::HealthPercent).is_ok_and(|h|h>0)&&grant.allows_entity(Domain::Abilities,grouped(u))
++        &&["SuperWeapon","SuperWeapon2"].into_iter().any(|k|rule(&b,k).is_some_and(|s|s.eq_ignore_ascii_case(n)))
++}
++fn offset(p:Post,dx:i32,dy:i32)->Option<Post>{
++    Some(mobility::post(Cell::at(u16::try_from(i32::from(p.xy.0)+dx).ok()?,u16::try_from(i32::from(p.xy.1)+dy).ok()?)))
++}
++fn apron(p:Post)->bool{
++    let id=client::get(Cell(p.cell.0),Prop::Zone_Infantry).ok();
++    if !id.is_some_and(|z|z>0){return false;}
++    (-1..=1).all(|dx|(-1..=1).all(|dy|offset(p,dx,dy).is_some_and(|q|{
++        let c=Cell(q.cell.0);
++        client::get(c,Prop::Revealed)==Ok(1)&&client::get(c,Prop::Obstructed)==Ok(0)
++            &&client::get(c,Prop::BridgeDeck)==Ok(0)&&client::get(c,Prop::Passable_Foot)==Ok(1)
++            &&client::get(c,Prop::Zone_Infantry).ok()==id
++    })))
++}
++fn funded(me:House)->bool{
++    client::get(me,Prop::PowerOutput).ok().zip(client::get(me,Prop::PowerDrain).ok()).is_some_and(|(a,b)|a>=b)
++}
++pub(super) fn project(me:House,grant:Delegation,assets:&[Asset],auth:&mut Authority,theater:Option<&Theater>,
++    interest:Option<(i64,i64)>,enabled:bool,now:u64)->Option<Frame>{
++    if !grant.abilities||!granted(me)||!enabled{return None;}
++    let mut f=Frame{at:now,..Default::default()};
++    if let Some((raw,ty))=interest{if let Some(c)=charge(me,raw,ty){f.charge.push(c);}return Some(f);}
++    let t=theater.filter(|t|t.at==now&&t.contacts_complete)?;
++    let Focus{target:threat,threatened:Some(core)}=t.defense()? else{return None;};
++    if client::budget_left()<FLOOR+50_000||!funded(me){return None;}
++    let rows=pages::<16>(Find::super_weapons().owned_by(me).where_prop(Prop::Ready,Op::Eq,1),2).complete().ok()?;
++    for raw in rows{
++        if client::budget_left()<FLOOR{return None;}
++        let ty=client::get(Techno(raw),Prop::Type).ok()?;
++        let Some(n)=allowed(ty)else{continue;};
++        let Some(c)=charge(me,raw,ty).filter(|c|c.ready&&c.percent==100)else{continue;};
++        let Some(a)=assets.iter().filter(|a|a.ready&&matches!(a.role,Role::Building(_)))
++            .find(|a|provider(me,grant,a.id.native,a.ty,&n))else{continue;};
++        for (dx,dy) in [(-8,0),(8,0),(0,-8),(0,8),(-8,-8),(-8,8),(8,-8),(8,8)]{
++            if client::budget_left()<FLOOR{return None;}
++            let Some(target)=offset(core.at,dx,dy)else{continue;};
++            if !t.contacts.iter().all(|c|m::distance(c.at,target)>8)||!apron(target){continue;}
++            auth.allowed.insert((a.id,Domain::Abilities));f.charge.push(c);
++            f.quote=Some(Quote{at:now,provider:a.id,provider_ty:a.ty,raw,ty,type_id:TypeRef(ty).id(),core,threat,target});
++            return Some(f);
++        }
++    }
++    None
++}
++pub(super) fn admit(me:House,grant:Delegation,q:Quote,frame:Option<&Frame>,t:Option<&Theater>)->bool{
++    let Some(f)=frame.filter(|f|f.at==q.at&&f.quote==Some(q)&&u64::try_from(client::frame()).ok()==Some(q.at))else{return false;};
++    let Some(t)=t.filter(|t|t.at==q.at&&t.contacts_complete)else{return false;};
++    let Some(n)=allowed(q.ty)else{return false;};
++    granted(me)&&funded(me)&&provider(me,grant,q.provider.native,q.provider_ty,&n)
++        &&f.charge.contains(&Charge{raw:q.raw,ty:q.ty,ready:true,percent:100})
++        &&charge(me,q.raw,q.ty)==Some(Charge{raw:q.raw,ty:q.ty,ready:true,percent:100})
++        &&t.defense()==Some(Focus{target:q.threat,threatened:Some(q.core)})
++        &&client::get(Techno(q.core.id.native),Prop::Owner)==Ok(me.0)
++        &&client::get(Techno(q.core.id.native),Prop::Type)==Ok(q.core.ty)
++        &&client::get(Techno(q.core.id.native),Prop::Cell)==Ok(q.core.at.cell.0)
++        &&client::get(Techno(q.core.id.native),Prop::UnderConstruction)==Ok(0)
++        &&t.contacts.iter().all(|c|m::distance(c.at,q.target)>8)&&apron(q.target)
++}
+--- /dev/null
++++ b/adapters/shared/host/expansion.rs
+@@ -0,0 +1,131 @@
++//! For a spare maker only: measured remote ore, regular 3x3/4x4
++//! foundation, positive cleared footprint and <=4-cell movement witnesses.
++use super::*;
++use skylyn::ra2::{l0::plan_policy::BuildPlanItem as Item,runtime::{expansion::{Action,Plot,Quote},theater::Frame,mobility as m,front::rotation::Post}};
++const FLOOR:i32=290_000;
++fn offset(p:Post,x:i32,y:i32)->Option<Post>{Some(mobility::post(Cell::at(u16::try_from(i32::from(p.xy.0)+x).ok()?,u16::try_from(i32::from(p.xy.1)+y).ok()?)))}
++fn size(into:i64)->Option<(u16,u16)>{
++    let n=aux_production::name(into)?;
++    if classify(TypeRef(into))!=Some(Role::Yard){return None;}
++    let s=rule(&n,"Foundation")?.to_ascii_lowercase();
++    let (w,h)=s.split_once('x')?;let (w,h)=(w.parse().ok()?,h.parse().ok()?);
++    ((3..=4).contains(&w)&&(3..=4).contains(&h)).then_some((w,h))
++}
++fn maker(me:House,grant:Delegation,a:Asset,into:i64)->bool{
++    let u=Techno(a.id.native);
++    a.role==Role::Maker(into)&&a.ready&&classify(TypeRef(a.ty))==Some(a.role)
++        &&client::get(u,Prop::Owner)==Ok(me.0)&&client::get(u,Prop::Type)==Ok(a.ty)&&client::get(u,Prop::OnMap)==Ok(1)
++        &&client::get(u,Prop::Cell)==Ok(a.cell.0)&&idle(u)&&unselected(u)&&grant.allows_entity(Domain::Forces,grouped(u))
++        &&client::get(u,Prop::HealthPercent).is_ok_and(|h|h>=80)&&client::get(u,Prop::Target)==Ok(NO_HANDLE)
++        &&client::get(u,Prop::Transport)==Ok(NO_HANDLE)&&client::get(u,Prop::PassengerCount)==Ok(0)
++        &&client::get(u,Prop::OnBridge)==Ok(0)&&client::get(u,Prop::Parasite)==Ok(NO_HANDLE)
++}
++fn clear(p:Plot,from:Post,facts:(Prop,Prop,i64))->bool{
++    if size(p.into)!=Some(p.size)||offset(p.goal,-1,-1)!=Some(p.origin){return false;}
++    for x in 0..p.size.0{for y in 0..p.size.1{
++        let Some(q)=offset(p.origin,i32::from(x),i32::from(y))else{return false;};
++        let c=Cell(q.cell.0);
++        if client::get(c,Prop::Revealed)!=Ok(1)||client::get(c,Prop::BridgeDeck)!=Ok(0)
++            ||client::get(c,facts.0)!=Ok(facts.2)||client::get(c,facts.1)!=Ok(1)||client::get(c,Prop::Ore)!=Ok(0)
++            ||q!=from&&client::get(c,Prop::Obstructed)!=Ok(0){return false;}
++    }}
++    true
++}
++// Obstructed omits units/terrain objects in the native cell ABI. Also
++// reject every other current visible object in the proposed footprint.
++// Native building placement remains final authority for terrain/occupation.
++fn empty_footprint(me:House,p:Plot,floor:i32)->bool{
++    if client::budget_left()<floor.saturating_add(60_000).max(FIND_RESERVE){return false;}
++    let rows=pages::<32>(Find::objects().near(Cell(p.goal.cell.0),5*256).seen_by(me)
++        .where_prop(Prop::OnMap,Op::Eq,1),2);
++    let Ok(rows)=rows.complete()else{return false;};
++    for raw in rows{
++        if raw==p.actor.native{continue;}
++        if client::budget_left()<floor{return false;}
++        let Ok(raw_cell)=client::get(Techno(raw),Prop::Cell)else{return false;};
++        let c=Cell(raw_cell);
++        if c.x()>=p.origin.xy.0&&c.y()>=p.origin.xy.1
++            &&c.x()-p.origin.xy.0<p.size.0&&c.y()-p.origin.xy.1<p.size.1{return false;}
++    }
++    true
++}
++fn ore(me:House,p:Plot,facts:(Prop,Prop,i64),floor:i32)->Option<Vec<Post>>{
++    if client::budget_left()<floor+45_000{return None;}
++    let rows=pages::<128>(Find::cells().near(Cell(p.goal.cell.0),9*256).seen_by(me).where_prop(Prop::Ore,Op::Gt,0),2).complete().ok()?;
++    let mut out=vec![];
++    for raw in rows{
++        if client::budget_left()<floor{return None;}
++        let c=Cell(raw);
++        if client::get(c,Prop::Ore).ok()?>0&&client::get(c,Prop::Revealed)==Ok(1)&&client::get(c,Prop::Obstructed)==Ok(0)
++            &&client::get(c,Prop::BridgeDeck)==Ok(0)&&client::get(c,facts.0)==Ok(facts.2)&&client::get(c,facts.1)==Ok(1){
++            out.push(mobility::post(c));
++        }
++    }
++    out.sort_by_key(|p|p.cell.0);out.dedup();(out.len()>=16).then_some(out)
++}
++fn remote(assets:&[Asset],p:Post)->bool{
++    assets.iter().filter(|a|a.ready).all(|a|match a.role{
++        Role::Yard=>m::distance(mobility::post(Cell(a.cell.0)),p)>24,
++        Role::Building(Item::Refinery)=>m::distance(mobility::post(Cell(a.cell.0)),p)>16,_=>true})
++}
++pub(super) fn project(me:House,grant:Delegation,assets:&[Asset],f:&Frame,old:Option<Plot>,now:u64)->Option<Quote>{
++    if !f.contacts_complete||f.defense().is_some()||!assets.iter().any(|a|a.ready&&a.role==Role::Yard){return None;}
++    for &a in assets.iter().filter(|a|matches!(a.role,Role::Maker(_))&&old.is_none_or(|p|p.actor==a.id)).take(2){
++        let Role::Maker(into)=a.role else{continue;};
++        if client::budget_left()<FLOOR+65_000||!maker(me,grant,a,into){continue;}
++        let from=mobility::post(Cell(a.cell.0));let facts=theater::route(a.ty,from)?;
++        let size=size(into)?;let h=theater::hazard_rows(f,a.ty,FLOOR)?;
++        let mut goals=vec![];
++        if let Some(p)=old{if p.ty!=a.ty||p.into!=into||p.size!=size{return None;}goals.push(p.goal);}
++        else{
++            if remote(assets,from){goals.push(from);}
++            let dirs=[(-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)];
++            let i=(now/120) as usize%8;
++            for j in 0..2{let (dx,dy)=dirs[(i+j)%8];if let Some(p)=offset(from,dx*32,dy*32){goals.push(p);}}
++        }
++        for goal in goals{
++            if !remote(assets,goal)||f.contacts.iter().any(|c|m::distance(c.at,goal)<=16){continue;}
++            let Some(origin)=offset(goal,-1,-1)else{continue;};
++            let p=Plot{actor:a.id,ty:a.ty,into,goal,origin,size};
++            if !clear(p,from,facts)||!empty_footprint(me,p,FLOOR){continue;}
++            let Some(mut ore)=ore(me,p,facts,FLOOR)else{continue;};
++            ore.retain(|&cell|m::distance(cell,goal)<=9&&remote(assets,cell));if ore.len()<16{continue;}
++            let post=if from==goal{None}else{
++                let mut steps=vec![];
++                for (dx,dy) in [(-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1)]{for n in [4,2,1]{
++                    if let Some(q)=offset(from,dx*n,dy*n){if m::distance(q,goal)<m::distance(from,goal){steps.push(q);}}
++                }}
++                steps.sort_by_key(|&q|(m::distance(q,goal),q.cell.0));
++                let Some(post)=steps.into_iter().find(|&q|client::budget_left()>=FLOOR&&mobility::risk_clear(from,q,&h)
++                    &&engagement::clear_segment(facts,Cell(from.cell.0),Cell(q.cell.0),&mut BTreeMap::new(),FLOOR))else{continue;};
++                Some(post)
++            };
++            return Some(Quote{at:now,action:Action{plot:p,from,post},ore});
++        }
++    }
++    None
++}
++pub(super) fn admit(me:House,grant:Delegation,a:Action,q:Option<&Quote>,f:Option<&Frame>)->bool{
++    let Some(q)=q.filter(|q|q.action==a&&u64::try_from(client::frame()).ok()==Some(q.at))else{return false;};
++    let Some(f)=f.filter(|f|f.at==q.at&&f.contacts_complete&&f.defense().is_none())else{return false;};
++    let p=a.plot;let asset=Asset{id:p.actor,ty:p.ty,role:Role::Maker(p.into),cell:a.from.cell,ready:true,radar:false};
++    if !maker(me,grant,asset,p.into)||f.contacts.iter().any(|c|m::distance(c.at,p.goal)<=16)
++        ||!f.cores.iter().any(|c|c.role==Role::Yard)
++        ||f.cores.iter().any(|c|match c.role{Role::Yard=>m::distance(c.at,p.goal)<=24,
++            Role::Building(Item::Refinery)=>m::distance(c.at,p.goal)<=16,_=>false}){return false;}
++    let Some(facts)=theater::route(p.ty,a.from)else{return false;};
++    if !clear(p,a.from,facts)||!empty_footprint(me,p,MIN_BUDGET+20_000)||q.stock()<16{return false;}
++    let mut stock=0;
++    for p in &q.ore{
++        if client::budget_left()<MIN_BUDGET+20_000{return false;}
++        let c=Cell(p.cell.0);
++        if client::get(c,Prop::Ore).is_ok_and(|v|v>0)&&client::get(c,Prop::Revealed)==Ok(1)
++            &&client::get(c,Prop::Obstructed)==Ok(0)&&client::get(c,facts.0)==Ok(facts.2)
++            &&client::get(c,facts.1)==Ok(1)&&client::get(c,Prop::BridgeDeck)==Ok(0){stock+=1;if stock>=16{break;}}
++    }
++    if stock<16{return false;}
++    if let Some(post)=a.post{
++        let Some(h)=theater::hazard_rows(f,p.ty,MIN_BUDGET+20_000)else{return false;};
++        mobility::risk_clear(a.from,post,&h)&&engagement::clear_segment(facts,Cell(a.from.cell.0),Cell(post.cell.0),&mut BTreeMap::new(),MIN_BUDGET+20_000)
++    }else{a.from==p.goal}
++}
+--- a/adapters/shared/host/mobility.rs
++++ b/adapters/shared/host/mobility.rs
+@@ -227,7 +227,7 @@
+     }
+     out.sort_by_key(|p|(m::distance(from,p.at),p.id,p.at.cell.0));out
+ }
+-fn choices(u:Techno,unit:&Unit,frame:&Frame,assets:&[Asset],goal:Option<Pad>)->Vec<Choice>{
++fn choices(u:Techno,unit:&Unit,frame:&Frame,assets:&[Asset],goal:Option<Pad>,focus:Option<(i64,i64)>)->Vec<Choice>{
+     let mut out=vec![];
+     let n=unit.native;
+     if n.intent!=Intent::Idle||n.destination!=0||n.target!=0||!n.landed||n.hp<60{return out;}
+@@ -247,7 +247,7 @@
+         return out;
+     }
+     let mut targets=frame.contacts.clone();
+-    targets.sort_by_key(|c|(m::distance(unit.at,c.at),c.id));
++    targets.sort_by_key(|c|(focus!=Some((c.id,c.ty)),m::distance(unit.at,c.at),c.id));
+     let mut candidates=Vec::new();
+     for target in targets.into_iter().filter(|c|c.domain!=TargetDomain::Air).take(PAIRS){
+         if client::budget_left()<FLOOR{break;}
+@@ -300,7 +300,7 @@
+     false
+ }
+ pub(super) fn project(me:House,grant:Delegation,assets:&[Asset],own:&[(ActorId,i64)],auth:&mut Authority,
+-    mut frame:Frame,priorities:&[ActorId],goals:&[(ActorId,Pad)],tracked:Option<skylyn::ra2::runtime::specialist::Trip>,now:u64)->Frame{
++    mut frame:Frame,priorities:&[ActorId],goals:&[(ActorId,Pad)],tracked:Option<skylyn::ra2::runtime::specialist::Trip>,focus:Option<(i64,i64)>,now:u64)->Frame{
+     // Active tasks first; thereafter rotate deterministically to avoid a
+     // single eligible idle hull or aircraft starving the rest of the roster.
+     let mut rows=own.to_vec();rows.sort_by_key(|(id,_)|(!priorities.contains(id),!goals.iter().any(|(a,_)|a==id),*id));
+@@ -327,7 +327,7 @@
+         let mut unit=Unit{id,ty,at,kind,native,pad,cargo_complete:cargo.is_some(),
+             cargo:cargo.unwrap_or_default(),choices:vec![]};
+         if !priorities.contains(&id){
+-            unit.choices=choices(u,&unit,&frame,assets,goals.iter().find(|(a,_)|*a==id).map(|(_,p)|*p));
++            unit.choices=choices(u,&unit,&frame,assets,goals.iter().find(|(a,_)|*a==id).map(|(_,p)|*p),focus);
+         }
+         frame.units.push(unit);
+     }
+--- /dev/null
++++ b/adapters/shared/host/theater.rs
+@@ -0,0 +1,119 @@
++//! M08 native theater projection. Current contacts are shared with M05-07;
++//! no new enemy/hidden-handle enumeration. Model cohort, not entire engine army.
++use super::*;
++use skylyn::ra2::runtime::{theater::{self as t,Core,Fighter,Frame,Support},mobility::{self as m,TargetDomain,Contact,Kind},front::rotation::Post};
++const FLOOR:i32=290_000;
++const LIMIT:usize=96;
++const TYPE_LIMIT:usize=48;
++fn domain(ty:i64)->Option<TargetDomain>{
++    if reinforce::profile(TypeRef(ty)).is_some()&&front::ground(TypeRef(ty)).is_some(){return Some(TargetDomain::Land);}
++    match mobility::mode(ty)?{Kind::Sea=>Some(TargetDomain::Sea),Kind::Sortie=>Some(TargetDomain::Air),Kind::Ferry=>None}
++}
++fn fighter(me:House,id:ActorId,ty:i64,domain:TargetDomain)->Option<Fighter>{
++    let u=Techno(id.native);
++    if client::get(u,Prop::Owner)!=Ok(me.0)||client::get(u,Prop::Type)!=Ok(ty)||client::get(u,Prop::OnMap)!=Ok(1){return None;}
++    let hp=client::get(u,Prop::Health).ok()?;
++    let strength=client::get(TypeRef(ty),Prop::Strength).ok()?;
++    let cost=client::get(TypeRef(ty),Prop::Cost).ok()?;
++    let at=mobility::post(Cell(client::get(u,Prop::Cell).ok()?));
++    if hp<=0||strength<=0||cost<=0||at.cell.0==NO_HANDLE{return None;}
++    let mission=client::get(u,Prop::Mission).ok()?;
++    let free=idle(u)&&unselected(u)&&client::get(u,Prop::Target)==Ok(NO_HANDLE)
++        &&client::get(u,Prop::PassengerCount)==Ok(0)&&client::get(u,Prop::Transport)==Ok(NO_HANDLE)
++        &&client::get(u,Prop::Parasite)==Ok(NO_HANDLE)&&client::get(u,Prop::OnBridge)==Ok(0)
++        &&client::get(u,Prop::Deployed)==Ok(0);
++    Some(Fighter{id,ty,at,domain,hp:(hp.saturating_mul(1000)/strength).clamp(1,1000) as u16,cost,
++        idle:free,attacking:mission==Mission::Attack as i64||mission==Mission::AttackMove as i64})
++}
++fn core_live(me:House,c:Core)->bool{
++    let u=Techno(c.id.native);
++    client::get(u,Prop::Owner)==Ok(me.0)&&client::get(u,Prop::Type)==Ok(c.ty)&&client::get(u,Prop::OnMap)==Ok(1)
++        &&client::get(u,Prop::UnderConstruction)==Ok(0)&&client::get(u,Prop::HealthPercent).is_ok_and(|h|h>0)
++        &&client::get(u,Prop::Cell)==Ok(c.at.cell.0)&&classify(TypeRef(c.ty))==Some(c.role)
++}
++pub(super) fn hazard_rows(frame:&Frame,ty:i64,floor:i32)->Option<Vec<(Post,i32)>>{
++    if !frame.contacts_complete{return None;}
++    let mut h=vec![];
++    for &c in &frame.contacts{
++        if client::budget_left()<floor{return None;}
++        let r=mobility::danger(c,ty,false)?;
++        if r>0{h.push((c.at,r));}
++    }
++    Some(h)
++}
++pub(super) fn route(ty:i64,from:Post)->Option<(Prop,Prop,i64)>{
++    let (zone,pass)=front::ground(TypeRef(ty))?;
++    let c=Cell(from.cell.0);let id=client::get(c,zone).ok()?;
++    (id>0&&client::get(c,Prop::BridgeDeck)==Ok(0)&&client::get(c,Prop::Revealed)==Ok(1)).then_some((zone,pass,id))
++}
++fn step(frame:&Frame,u:Fighter,d:Core,floor:i32)->Option<Post>{
++    let facts=route(u.ty,u.at)?;let h=hazard_rows(frame,u.ty,floor)?;
++    let mut memo=BTreeMap::new(); let mut posts=vec![];
++    for (dx,dy) in [(-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1)]{
++        for n in [4,2,1]{
++            if let (Ok(x),Ok(y))=(u16::try_from(i32::from(u.at.xy.0)+dx*n),u16::try_from(i32::from(u.at.xy.1)+dy*n)){
++                let p=mobility::post(Cell::at(x,y));
++                if m::distance(p,d.at)<m::distance(u.at,d.at){posts.push(p);}
++            }
++        }
++    }
++    posts.sort_by_key(|&p|(m::distance(p,d.at),p.cell.0));
++    posts.into_iter().find(|&p|client::budget_left()>=floor
++        &&mobility::risk_clear(u.at,p,&h)&&engagement::clear_segment(facts,Cell(u.at.cell.0),Cell(p.cell.0),&mut memo,floor))
++}
++pub(super) fn project(me:House,grant:Delegation,assets:&[Asset],own:&[(ActorId,i64)],auth:&mut Authority,
++    scan:&(Vec<skylyn::ra2::runtime::front::Contact>,bool,Vec<Contact>,Vec<skylyn::ra2::runtime::aux_production::Contact>),
++    now:u64,review:bool,priority:&[ActorId],relief:Option<t::Relief>)->Frame{
++    use skylyn::ra2::l0::plan_policy::BuildPlanItem as Item;
++    let (land,complete,air,sea)=scan;
++    let mut f=Frame{at:now,contacts_complete:*complete,relief,..Default::default()};
++    f.contacts.extend(land.iter().map(|c|Contact{id:c.target,ty:c.ty,hp:c.hp,at:Post{cell:c.cell,xy:c.xy},domain:TargetDomain::Land,building:c.building}));
++    f.contacts.extend(air.iter().copied());
++    f.contacts.extend(sea.iter().filter(|c|c.seen==now).map(|c|Contact{id:c.id,ty:c.ty,hp:i64::try_from(c.hp).unwrap_or(i64::MAX),
++        at:Post{cell:c.cell,xy:c.xy},domain:TargetDomain::Sea,building:false}));
++    f.contacts.sort_by_key(|c|(c.id,c.ty));f.contacts.dedup_by_key(|c|(c.id,c.ty));
++    f.cores=assets.iter().filter(|a|a.ready&&matches!(a.role,Role::Yard|Role::Building(Item::Refinery|Item::Weapons)))
++        .map(|a|Core{id:a.id,ty:a.ty,at:mobility::post(Cell(a.cell.0)),role:a.role}).collect();
++    if !review&&priority.is_empty(){return f;}
++    let mut rows=own.to_vec();rows.sort_by_key(|(id,_)|(!priority.contains(id),*id));
++    let mut types=BTreeMap::new();let mut complete=true;
++    for (id,ty) in rows{
++        if client::budget_left()<FLOOR||f.fighters.len()>=LIMIT{complete=false;break;}
++        if !types.contains_key(&ty){
++            if types.len()>=TYPE_LIMIT{complete=false;break;}
++            types.insert(ty,domain(ty));
++        }
++        let Some(kind)=types[&ty]else{continue;};
++        let Some(u)=fighter(me,id,ty,kind)else{complete=false;continue;};
++        if grant.allows_entity(Domain::Forces,grouped(Techno(id.native))){auth.allowed.insert((id,Domain::Forces));}
++        f.fighters.push(u);
++    }
++    f.fighters_complete=complete;
++    if let Some(t::Focus{target,threatened:Some(destination)})=f.defense(){
++        for (donor,actor) in f.donors(destination).into_iter().filter(|(_,u)|auth.permits(u.id,Domain::Forces)).take(3){
++            if client::budget_left()<FLOOR{break;}
++            if let Some(post)=step(&f,actor,destination,FLOOR){
++                f.support.push(Support{actor,donor,destination,threat:target,post});break;
++            }
++        }
++    }
++    f
++}
++pub(super) fn admit(me:House,grant:Delegation,ledger:&IdentityLedger,s:Support,frame:Option<&Frame>)->bool{
++    let Some(f)=frame.filter(|f|u64::try_from(client::frame()).ok()==Some(f.at)&&f.support.contains(&s)&&f.admits(s))else{return false;};
++    if ![s.donor,s.destination].into_iter().all(|c|core_live(me,c)&&ledger.own(c.id.native).is_some_and(|a|a.id==c.id&&a.ty==c.ty)){return false;}
++    let u=Techno(s.actor.id.native);
++    if !grant.allows_entity(Domain::Forces,grouped(u))||fighter(me,s.actor.id,s.actor.ty,TargetDomain::Land)!=Some(s.actor)
++        ||domain(s.actor.ty)!=Some(TargetDomain::Land){return false;}
++    // Re-witness at least two independent idle reserves at the donor.
++    let reserves=f.fighters.iter().filter(|a|a.id!=s.actor.id&&a.domain==TargetDomain::Land&&a.hp>=800&&a.idle
++            &&m::distance(a.at,s.donor.at)<=12&&m::distance(a.at,s.destination.at)>18)
++        .filter(|a|client::budget_left()>=MIN_BUDGET+20_000&&ledger.own(a.id.native).is_some_and(|r|r.id==a.id&&r.ty==a.ty)
++            &&fighter(me,a.id,a.ty,TargetDomain::Land)==Some(**a)).take(2).count();
++    if reserves<2{return false;}
++    // Current contact snapshot same native tick; no read of a hidden handle.
++    let facts=match route(s.actor.ty,s.actor.at){Some(r)=>r,None=>return false};
++    let Some(h)=hazard_rows(f,s.actor.ty,MIN_BUDGET+20_000)else{return false;};
++    mobility::risk_clear(s.actor.at,s.post,&h)
++        &&engagement::clear_segment(facts,Cell(s.actor.at.cell.0),Cell(s.post.cell.0),&mut BTreeMap::new(),MIN_BUDGET+20_000)
++}
+--- a/adapters/vera20k-bot/src/lib.rs
++++ b/adapters/vera20k-bot/src/lib.rs
+@@ -56,6 +56,7 @@
+     subscribed: bool,
+     transport_events: bool,
+     spy_events: bool,
++    ability_events:bool,
+     transport_house: Option<i64>,
+     #[cfg(feature = "host-probes")]
+     probe_events: u8,
+@@ -74,6 +75,15 @@
+ const ENTERED:i32=3;
+ const EXITED:i32=4;
+ const SPIED:i32=5;
++const LAUNCHED:i32=6;
++fn launched(e:&EventRecord){
++    let Some(me)=allowed_viewer()else{return;};
++    let Ok(at)=u64::try_from(e.frame)else{return;};
++    if e.kind!=Event::SUPER_WEAPON_LAUNCHED||e.house!=me.0{return;}
++    STATE.with(|cell|if let Some(s)=cell.borrow_mut().run.as_mut().filter(|s|s.viewer==me.0){
++        s.runtime.ability_event(at,e.id,e.cell);
++    });
++}
+ fn spied(e:&EventRecord){
+     let Some(me)=allowed_viewer()else{return;};
+     let Ok(at)=u64::try_from(e.frame)else{return;};
+@@ -137,6 +147,7 @@
+             st.transport_house=None;
+             st.transport_events=false;
+             st.spy_events=false;
++            st.ability_events=false;
+         }
+         st.last = Some(now);
+         if !st.subscribed {
+@@ -157,6 +168,7 @@
+             st.transport_events=entered&&exited;
+             st.spy_events=Trigger::on(Event::SPIED_BY).house(me)
+                 .where_other(Prop::Owner,Op::Eq,me.0).enqueue(SPIED).done().is_ok();
++            st.ability_events=Trigger::on(Event::SUPER_WEAPON_LAUNCHED).house(me).enqueue(LAUNCHED).done().is_ok();
+             st.transport_house=Some(me.0);
+         }
+         if st.run.is_none() {
+@@ -165,6 +177,7 @@
+             st.delegation = Delegation {
+                 production: true,
+                 forces: true,
++                abilities:client::get(me,Prop::ControlDomains).is_ok_and(|b|b&4==4),
+                 ..Default::default()
+             };
+             st.run = Some(host::Session {
+@@ -184,6 +197,8 @@
+             st.run.as_mut().unwrap().runtime.set_transport_events(events);
+             let spy_events=st.spy_events;
+             st.run.as_mut().unwrap().runtime.set_spy_events(spy_events);
++            let ability_events=st.ability_events;
++            st.run.as_mut().unwrap().runtime.set_ability_events(ability_events);
+             announce("skylyn seat active");
+         }
+         host::tick(&mut st, now);
+@@ -192,6 +207,6 @@
+     });
+ }
+ vera20k_sdk::on_frame!(every = 5, tick);
+-vera20k_sdk::on_events!(REFUSED => receipt,ACCEPTED => receipt,ENTERED => transfer,EXITED => transfer,SPIED => spied);
++vera20k_sdk::on_events!(REFUSED => receipt,ACCEPTED => receipt,ENTERED => transfer,EXITED => transfer,SPIED => spied,LAUNCHED => launched);
+ 
+ const AUTONOMOUS: bool = true;
+--- a/adapters/vera20k-copilot/src/lib.rs
++++ b/adapters/vera20k-copilot/src/lib.rs
+@@ -494,6 +494,9 @@
+         };
+         let world = snapshot(&st, id, viewer, now);
+         let mut writer = Port {
++            observed_expansion:None,
++            observed_ability:None,
++            observed_theater:None,
+             observed_specialists: None,
+             blocked_specialist: Vec::new(),
+             specialist_quote: None,
+--- a/src/core/gateway.rs
++++ b/src/core/gateway.rs
+@@ -67,6 +67,7 @@
+     SpecialistCapture,
+     SpecialistRepair,
+     SpecialistSpy,
++    StrategicAbility,
+ }
+ 
+ /// Observation without a caller token. Even a unique match is only a hint.
+--- a/src/ra2/l0/strategy_policy.rs
++++ b/src/ra2/l0/strategy_policy.rs
+@@ -257,6 +257,11 @@
+     /// Observe one host-projected frame. A directive changes immediately only
+     /// for urgent recovery; ordinary changes wait out the minimum commitment.
+     pub fn observe(&mut self, now: u64, signals: Signals) -> Option<ObjectiveChange> {
++        self.observe_with_points(now,signals,Some(signals.fighting_points))
++    }
++
++    /// Missing or partial native force samples cannot create a zero-strength loss.
++    pub fn observe_with_points(&mut self,now:u64,signals:Signals,points:Option<i32>)->Option<ObjectiveChange>{
+         self.had_yard |= signals.yards > 0;
+         self.field_operation = (signals.campaign || signals.field_without_builder)
+             && !self.had_yard
+@@ -270,7 +275,7 @@
+         } else {
+             self.income_stable_since = None;
+         }
+-        let force_recovery = self.observe_force(now, signals.fighting_points);
++        let force_recovery = points.and_then(|p|self.observe_force(now,p));
+ 
+         let threatened = self.raided_now || self.last_raid_at
+             .is_some_and(|at| now.saturating_sub(at) < BASE_QUIET_FRAMES);
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -5,6 +5,9 @@
+ pub mod front;
+ pub mod mobility;
+ pub mod specialist;
++pub mod theater;
++pub mod ability;
++pub mod expansion;
+ pub mod reinforce;
+ mod recovery;
+ pub use recovery::SuspendedProduction;
+@@ -93,6 +96,9 @@
+ }
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum Order {
++    RegionalSupport {s:theater::Support},
++    Ability {q:ability::Quote},
++    Expansion {a:expansion::Action},
+     Mobility { ty:i64,at:CellKey,action:mobility::Action },
+     Specialist { who:specialist::Identity,at:CellKey,action:specialist::Action },
+     Scout {
+@@ -150,6 +156,8 @@
+ impl Order {
+     fn scope(self, actor: ActorId) -> Option<CommandScope> {
+         match self {
++            Self::Ability{..}=>Some(CommandScope::StrategicAbility),
++            Self::Expansion{a} if a.post.is_none()=>Some(CommandScope::Deployment(a.plot.actor.native)),
+             Self::Specialist { action,.. } => action.scope(),
+             Self::Deploy { .. } => Some(CommandScope::Deployment(actor.native)),
+             Self::Queue(_) | Self::Place(..) => Some(CommandScope::Building),
+@@ -205,6 +213,9 @@
+     aux_state: aux_production::State,
+     mobility: mobility::State,
+     specialist: specialist::State,
++    theater: theater::State,
++    ability: ability::State,
++    expansion: expansion::State,
+     saving: Option<SavingAppointment>,
+     yard_hold: i64,
+     started: Tick,
+@@ -217,6 +228,9 @@
+     pub fn receipt(&mut self, receipt: NativeReceipt) -> bool {
+         self.gateway.receipt(receipt, |actor, action, event| {
+             let (code, subject, other, cell, product) = match *action {
++                Order::Expansion{a}=>a.post.map_or((6,actor.native,0,0,None),|p|(0,actor.native,0,p.cell.0,None)),
++                Order::Ability{..}=>return false, // only a launch event and charge transition
++                Order::RegionalSupport{s} => (0,actor.native,0,s.post.cell.0,None),
+                 Order::Specialist { action,.. } => match action {
+                     specialist::Action::Stage{post,..}=>(0,actor.native,0,post.cell.0,None),
+                     specialist::Action::Board{carrier,..}=>(25,actor.native,carrier.id.native,0,None),
+@@ -275,6 +289,9 @@
+             aux_state: Default::default(),
+             mobility: Default::default(),
+             specialist: Default::default(),
++            theater: Default::default(),
++            ability: Default::default(),
++            expansion: Default::default(),
+             saving: None,
+             yard_hold: 0,
+             started: now,
+@@ -498,7 +515,15 @@
+             .last_combat
+             .filter(|(at, _, _)| f.now.saturating_sub(*at) <= 180)
+             .unwrap_or_default();
+-        self.strategy.observe(
++        if f.autonomous&&f.auth.epoch==self.grant&&f.now>=self.started
++            &&self.last.is_none_or(|t|f.now>=t)&&f.assets.iter().all(|a|a.id.session==self.session){
++            self.theater.observe(f);
++        }
++        let force=self.theater.force(f.now);
++        let current_points=self.theater.new_points(f.now);
++        let alarm=self.theater.alarm(f.now);
++        let raids=raids.max(if alarm{1}else{0});
++        self.strategy.observe_with_points(
+             f.now,
+             super::l0::strategy_policy::Signals {
+                 yards: count(Role::Yard),
+@@ -511,16 +536,19 @@
+                     .count(),
+                 raiders_visible: raids,
+                 core_at_risk: raids > 0,
+-                attack_members: army,
++                attack_members: if f.autonomous {force.map_or(0,|s|s.attacking)}else{army},
+                 // The complete own roster is independent of the optional
+                 // tactical scan. Do not report zero fighters on economy frames.
+-                fighters: if f.autonomous {f.district.as_ref().and_then(|d|d.roster.as_ref()).map_or(army,|r|r.mobile.len())} else {army},
+-                fighting_points: army as i32,
++                fighters: if f.autonomous {force.map_or(0,|s|s.members)} else {army},
++                fighting_points: current_points.unwrap_or(0),
++                far_ore_stock:f.aux_production.expansion.as_ref().filter(|q|q.valid(f)).map_or(0,|q|q.stock())
++                    .max(f.aux_production.regional.as_ref().filter(|q|q.valid(f)).map_or(0,|q|q.lower_stock)),
+                 credits: f.cash.clamp(0, i32::MAX as i64) as i32,
+                 // A net wallet change is not the native earned counter.
+                 income_per_minute: None,
+                 ..Default::default()
+             },
++            if f.autonomous {current_points}else{Some(army as i32)},
+         );
+         if f.autonomous && f.auth.epoch == self.grant && f.now >= self.started
+             && self.last.is_none_or(|last| f.now >= last)
+@@ -572,18 +600,44 @@
+         let result = if f.autonomous && result == Report::Complete {
+             Report::Waiting
+         } else { result };
++        let (ability_report,ability_attempted)=if let Some(frame)=&f.aux_production.ability
++            &&f.autonomous&&!matches!(result,Report::Stopped(_)|Report::Complete)
++        {self.ability_step(f,frame,sink)}else{(Report::Waiting,false)};
++        let result=match(result,ability_report){
++            (Report::Submitted,_)|(_,Report::Submitted)=>Report::Submitted,
++            (Report::Observed,_)|(_,Report::Observed)=>Report::Observed,
++            (prior,_)=>prior,
++        };
+         let (specialist_report,specialist_attempted)=if let Some(frame)=&f.aux_production.specialists
+-            && f.autonomous && !matches!(result,Report::Stopped(_)|Report::Complete)
++            && !ability_attempted && f.autonomous && !matches!(result,Report::Stopped(_)|Report::Complete)
+         {self.specialist_step(f,frame,sink)}else{(Report::Waiting,false)};
+         let result=match (result,specialist_report){
+             (Report::Submitted,_)|(_,Report::Submitted)=>Report::Submitted,
+             (Report::Observed,_)|(_,Report::Observed)=>Report::Observed,
+             (prior,_)=>prior,
+         };
++        let specialist_attempted=specialist_attempted||ability_attempted;
++        let (theater_report,theater_attempted)=if let Some(frame)=&f.aux_production.theater
++            && f.autonomous&&!matches!(result,Report::Stopped(_)|Report::Complete)
++        {self.theater_step(f,frame,!specialist_attempted&&f.front.is_none(),sink)}else{(Report::Waiting,false)};
++        let result=match(result,theater_report){
++            (Report::Submitted,_)|(_,Report::Submitted)=>Report::Submitted,
++            (Report::Observed,_)|(_,Report::Observed)=>Report::Observed,
++            (prior,_)=>prior,
++        };
++        let (expansion_report,expansion_attempted)=if f.autonomous&&!matches!(result,Report::Stopped(_)|Report::Complete){
++            self.expansion_step(f,!specialist_attempted&&!theater_attempted&&f.front.is_none(),sink)
++        }else{(Report::Waiting,false)};
++        let result=match(result,expansion_report){
++            (Report::Submitted,_)|(_,Report::Submitted)=>Report::Submitted,
++            (Report::Observed,_)|(_,Report::Observed)=>Report::Observed,
++            (prior,_)=>prior,
++        };
++        let theater_attempted=theater_attempted||expansion_attempted;
+         let (mobility_report,mobility_attempted)=if let Some(operations)=&f.aux_production.operations
+-            && !specialist_attempted && f.autonomous && !matches!(result, Report::Stopped(_) | Report::Complete)
++            && !specialist_attempted && !theater_attempted && f.autonomous && !matches!(result, Report::Stopped(_) | Report::Complete)
+         {self.mobility_step(f,operations,sink)}else{(Report::Waiting,false)};
+-        let mobility_attempted=mobility_attempted||specialist_attempted;
++        let mobility_attempted=mobility_attempted||specialist_attempted||theater_attempted;
+         let ground_available = f.autonomous || matches!(result, Report::Waiting | Report::Observed);
+         let result=match (result,mobility_report){
+             (Report::Submitted,_)|(_,Report::Submitted)=>Report::Submitted,
+@@ -689,7 +743,10 @@
+             let unchanged = src.is_some_and(|a| a.ty == j.source.ty && a.cell == j.source.cell);
+             let elapsed = f.now - j.sent;
+             match j.command {
+-                Order::Specialist { .. }
++                Order::Expansion{..}
++                | Order::Ability{..}
++                | Order::RegionalSupport { .. }
++                | Order::Specialist { .. }
+                 | Order::Mobility { .. }
+                 | Order::FallBack { .. }
+                 | Order::Attack { .. }
+--- /dev/null
++++ b/src/ra2/runtime/ability.rs
+@@ -0,0 +1,64 @@
++//! M08: guarded zero-credit defensive paradrop. A launch event plus a
++//! later native charge transition proves launch, not troop delivery.
++use super::{HostSnapshot,Order,Report,Runtime,theater::{Core,Frame as Theater,Focus},mobility::{self as m,Contact},front::rotation::Post};
++use crate::core::*;
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Quote{pub at:Tick,pub provider:ActorId,pub provider_ty:i64,pub raw:i64,pub ty:i64,pub type_id:i32,
++    pub core:Core,pub threat:Contact,pub target:Post}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Charge{pub raw:i64,pub ty:i64,pub ready:bool,pub percent:i64}
++#[derive(Clone,Debug,Default)]
++pub struct Frame{pub at:Tick,pub quote:Option<Quote>,pub charge:Vec<Charge>}
++impl Quote{
++    pub fn valid(self,f:&HostSnapshot,theater:&Theater,frame:&Frame)->bool{
++        self.at==f.now&&theater.at==f.now&&frame.at==f.now&&theater.contacts_complete
++            &&theater.defense()==Some(Focus{target:self.threat,threatened:Some(self.core)})
++            &&self.core.live(f)&&self.raw!=0&&self.ty!=0&&!f.own_handles.contains(&self.threat.id)
++            &&f.own_types.contains(&(self.provider,self.provider_ty))
++            &&f.assets.iter().any(|a|a.id==self.provider&&a.ty==self.provider_ty&&a.ready)
++            &&f.auth.permits(self.provider,Domain::Abilities)
++            &&frame.charge.contains(&Charge{raw:self.raw,ty:self.ty,ready:true,percent:100})
++            &&(4..=12).contains(&m::distance(self.core.at,self.target))
++            &&theater.contacts.iter().all(|c|m::distance(c.at,self.target)>8)
++    }
++}
++#[derive(Clone,Copy,Debug)]
++struct Pending{q:Quote,task:TaskId,sent:Tick,event:Option<Tick>}
++#[derive(Default)]
++pub(super) struct State{enabled:bool,pending:Option<Pending>,retry:Tick}
++impl Runtime{
++    pub fn set_ability_events(&mut self,enabled:bool){self.ability.enabled=enabled;}
++    pub fn ability_events_enabled(&self)->bool{self.ability.enabled}
++    pub fn ability_interest(&self)->Option<(i64,i64)>{self.ability.pending.map(|p|(p.q.raw,p.q.ty))}
++    pub fn ability_event(&mut self,at:Tick,type_id:i32,cell:i64)->bool{
++        let Some(p)=self.ability.pending.as_mut()else{return false;};
++        if at<p.sent||at>p.sent.saturating_add(300)||type_id!=p.q.type_id||cell!=p.q.target.cell.0{return false;}
++        p.event=Some(at);true
++    }
++    pub(super) fn ability_step(&mut self,f:&HostSnapshot,frame:&Frame,sink:&mut impl CommandSink<Order>)->(Report,bool){
++        if !f.autonomous||frame.at!=f.now||f.stamp.tick!=f.now{return(Report::Waiting,false);}
++        let now=f.now;let scope=CommandScope::StrategicAbility;
++        if let Some(p)=self.ability.pending{
++            let effect=p.event.is_some_and(|t|now>t)&&frame.charge.iter().any(|c|c.raw==p.q.raw&&c.ty==p.q.ty&&!c.ready&&(0..100).contains(&c.percent));
++            let order=Order::Ability{q:p.q};
++            if effect&&self.gateway.effect(scope,p.task,&order,now){
++                self.l2.observe(p.task,Evidence::Satisfied,now);self.ability.pending=None;self.ability.retry=now.saturating_add(300);
++                return(Report::Observed,false);
++            }
++            if now>=p.sent.saturating_add(450){self.gateway.time_out(scope);self.l2.cancel(p.task);}
++            // Keep unknown obligation, including after timeout. No repeat fire.
++            return(Report::Waiting,false);
++        }
++        if !self.ability.enabled||self.gateway.pending(scope)||now<self.ability.retry{return(Report::Waiting,false);}
++        let Some(theater)=&f.aux_production.theater else{return(Report::Waiting,false);};
++        let Some(q)=frame.quote.filter(|q|q.valid(f,theater,frame))else{return(Report::Waiting,false);};
++        let id=q.provider;let order=Order::Ability{q};
++        let Ok(task)=self.l2.assign(TaskSpec{actor:id,domain:Domain::Abilities,goal:order,claims:vec![Resource::Shared("house.strategic-ability".into())],
++            deadline:now.saturating_add(450),no_progress_limit:450},&f.auth,now)else{return(Report::Waiting,false);};
++        let proposal=Proposal{task,revision:1,actor:id,domain:Domain::Abilities,action:order};
++        if self.gateway.submit_guarded(scope,&self.l2,&f.auth,now,proposal,sink)==Submit::Submitted{
++            self.ability.pending=Some(Pending{q,task,sent:now,event:None});return(Report::Submitted,true);
++        }
++        self.l2.cancel(task);self.ability.retry=now.saturating_add(180);(Report::Waiting,true)
++    }
++}
+--- a/src/ra2/runtime/aux_production.rs
++++ b/src/ra2/runtime/aux_production.rs
+@@ -51,6 +51,9 @@
+     pub operations:Option<super::mobility::Frame>,
+     pub specialists:Option<super::specialist::Frame>,
+     pub specialist_recruit:Option<super::specialist::Recruit>,
++    pub expansion:Option<super::expansion::Quote>,
++    pub ability:Option<super::ability::Frame>,
++    pub theater:Option<super::theater::Frame>,
+     pub regional:Option<super::mobility::RegionalOre>,
+ }
+ #[derive(Default)]
+--- /dev/null
++++ b/src/ra2/runtime/expansion.rs
+@@ -0,0 +1,84 @@
++//! M08 local expansion of an existing spare yard maker. No speculative
++//! deployment, hidden route, or MCV purchase. Native effect is a new yard.
++use super::{HostSnapshot,Order,Report,Role,Runtime,front::rotation::Post,mobility as m};
++use crate::{core::*,ra2::l0::plan_policy::BuildPlanItem as Item};
++use std::collections::BTreeSet;
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Plot{pub actor:ActorId,pub ty:i64,pub into:i64,pub goal:Post,pub origin:Post,pub size:(u16,u16)}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Action{pub plot:Plot,pub from:Post,pub post:Option<Post>}
++#[derive(Clone,Debug)]
++pub struct Quote{pub at:Tick,pub action:Action,pub ore:Vec<Post>}
++impl Quote{
++    pub fn stock(&self)->u32{self.ore.iter().map(|p|p.cell).collect::<BTreeSet<_>>().len().try_into().unwrap_or(u32::MAX)}
++    pub fn valid(&self,f:&HostSnapshot)->bool{
++        let a=self.action;let p=a.plot;
++        self.at==f.now&&f.stamp.tick==f.now&&self.stock()>=16&&(3..=4).contains(&p.size.0)&&(3..=4).contains(&p.size.1)
++            &&f.assets.iter().any(|a|a.role==Role::Yard&&a.ready)
++            &&f.assets.iter().any(|u|u.id==p.actor&&u.ty==p.ty&&u.role==Role::Maker(p.into)&&u.ready&&u.cell==a.from.cell)
++            &&f.auth.permits(p.actor,Domain::Forces)&&f.own_types.contains(&(p.actor,p.ty))
++            &&f.aux_production.theater.as_ref().is_some_and(|t|t.at==f.now&&t.contacts_complete&&t.defense().is_none()
++                &&t.contacts.iter().all(|c|m::distance(c.at,p.goal)>16)
++                &&f.assets.iter().filter(|a|a.ready&&matches!(a.role,Role::Yard|Role::Building(Item::Refinery)))
++                    .all(|a|t.cores.iter().any(|c|c.id==a.id&&c.live(f)&&m::distance(c.at,p.goal)>(if a.role==Role::Yard{24}else{16})))
++                &&self.ore.iter().all(|ore|m::distance(*ore,p.goal)<=9&&t.cores.iter().all(|c|match c.role{
++                    Role::Yard=>m::distance(c.at,*ore)>24,Role::Building(Item::Refinery)=>m::distance(c.at,*ore)>16,_=>true})))
++            &&a.post.map_or(a.from==p.goal,|s|(1..=4).contains(&m::distance(a.from,s))&&m::distance(s,p.goal)<m::distance(a.from,p.goal))
++    }
++}
++#[derive(Clone)]
++struct Duty{task:TaskId,action:Action,order:Order,sent:Tick,before:Vec<ActorId>}
++#[derive(Default)]
++pub(super) struct State{plot:Option<(Plot,Tick)>,active:Option<Duty>,retry:Tick}
++impl Runtime{
++    pub fn expansion_plot(&self,now:Tick)->Option<Plot>{self.expansion.plot.filter(|(_,t)|now>=*t&&now-*t<=2400).map(|(p,_)|p)}
++    pub(super) fn expansion_step(&mut self,f:&HostSnapshot,allow:bool,sink:&mut impl CommandSink<Order>)->(Report,bool){
++        if !f.autonomous||f.stamp.tick!=f.now{return(Report::Waiting,false);}
++        let now=f.now;
++        if let Some(d)=self.expansion.active.clone(){
++            let a=d.action;let p=a.plot;let scope=CommandScope::Deployment(p.actor.native);
++            let present=f.own_types.contains(&(p.actor,p.ty));
++            if let Some(post)=a.post{
++                let arrived=now>d.sent&&f.assets.iter().any(|u|u.id==p.actor&&u.ty==p.ty&&u.cell==post.cell&&u.ready);
++                let e=if arrived{Evidence::Satisfied}else if !present{Evidence::Impossible}else{Evidence::Unknown};
++                if arrived{self.gateway.observe_reversible(p.actor,d.task,1,&d.order,now);}
++                self.l2.observe(d.task,e,now);
++                if !self.l2.task(d.task).is_some_and(|t|t.state.active()){
++                    self.expansion.active=None;self.l2.cancel(d.task);
++                    self.expansion.retry=now.saturating_add(if arrived{15}else{300});
++                    if !arrived{self.expansion.plot=None;}
++                }
++                return(if arrived{Report::Observed}else{Report::Waiting},false);
++            }
++            // Deployment completion requires original maker absent AND a
++            // genuinely new ready yard of exact type at native NW origin.
++            let yard=f.assets.iter().any(|u|u.role==Role::Yard&&u.ready&&u.ty==p.into
++                &&u.cell==p.origin.cell&&!d.before.contains(&u.id));
++            if now>d.sent&&!present&&yard&&self.gateway.effect(scope,d.task,&d.order,now){
++                self.l2.observe(d.task,Evidence::Satisfied,now);self.expansion.active=None;self.expansion.plot=None;
++                self.expansion.retry=now.saturating_add(1800);return(Report::Observed,false);
++            }
++            if now>=d.sent.saturating_add(900){self.gateway.time_out(scope);self.l2.cancel(d.task);}
++            return(Report::Waiting,false);
++        }
++        if self.expansion.plot.is_some_and(|(_,t)|now.saturating_sub(t)>2400){self.expansion.plot=None;self.expansion.retry=now.saturating_add(300);}
++        if !allow||now<self.expansion.retry||!self.strategy.may_expand()||self.strategy.recovery_spending()
++            ||self.theater.alarm(now)||f.cash.saturating_sub(self.committed())<7000{return(Report::Waiting,false);}
++        let Some(q)=f.aux_production.expansion.as_ref().filter(|q|q.valid(f))else{return(Report::Waiting,false);};
++        let a=q.action;let p=a.plot;
++        if self.expansion_plot(now).is_some_and(|old|old!=p)||p.actor.session!=self.session
++            ||self.gateway.pending(CommandScope::Deployment(p.actor.native)){return(Report::Waiting,false);}
++        let order=Order::Expansion{a};let claims=a.post.map_or_else(Vec::new,|post|vec![Resource::Shared(format!("combat.post:{}",post.cell.0))]);
++        let Ok(task)=self.l2.assign(TaskSpec{actor:p.actor,domain:Domain::Forces,goal:order,claims,
++            deadline:now.saturating_add(if a.post.is_some(){300}else{900}),no_progress_limit:if a.post.is_some(){180}else{900}},&f.auth,now)else{return(Report::Waiting,false);};
++        let proposal=Proposal{task,revision:1,actor:p.actor,domain:Domain::Forces,action:order};
++        let result=if a.post.is_some(){self.gateway.submit(&self.l2,&f.auth,now,proposal,sink)}
++            else{self.gateway.submit_guarded(CommandScope::Deployment(p.actor.native),&self.l2,&f.auth,now,proposal,sink)};
++        if result==Submit::Submitted{
++            self.expansion.plot.get_or_insert((p,now));
++            self.expansion.active=Some(Duty{task,action:a,order,sent:now,before:f.assets.iter().filter(|a|a.role==Role::Yard).map(|a|a.id).collect()});
++            return(Report::Submitted,true);
++        }
++        self.l2.cancel(task);self.expansion.retry=now.saturating_add(180);(Report::Waiting,true)
++    }
++}
+--- a/src/ra2/runtime/front/engagement.rs
++++ b/src/ra2/runtime/front/engagement.rs
+@@ -95,6 +95,7 @@
+     {
+         let now = f.now;
+         let session = self.session;
++        let focus=self.theater_focus(f.now);
+         let state = &mut self.director.engagement;
+         let owned = |u: &Unit| u.id.session == session
+             && f.own_types.contains(&(u.id, u.ty)) && f.auth.permits(u.id, Domain::Forces);
+@@ -248,7 +249,7 @@
+                 }
+             }
+         }
+-        state.board.update(front,now,self.strategy.protecting_base(),&free,&movable,&eligible,&engaged);
++        state.board.update(front,now,self.strategy.protecting_base(),&free,&movable,&eligible,&engaged,focus);
+ 
+         // Each proposal remains a single actor-local order. Formation
+         // assignments are not leases. Only our confirmed matching lease or
+--- a/src/ra2/runtime/front/formation.rs
++++ b/src/ra2/runtime/front/formation.rs
+@@ -113,7 +113,7 @@
+         front.bases.iter().any(|&home|dist(home,c.xy)<=BASE_RAID_CELLS)
+     }
+     pub fn update(&mut self,front:&Front,now:Tick,protect:bool,free:&[&Unit],
+-        movable:&[&Unit],eligible:&BTreeSet<ActorId>,engaged:&BTreeMap<Target,usize>){
++        movable:&[&Unit],eligible:&BTreeSet<ActorId>,engaged:&BTreeMap<Target,usize>,focus:Option<(i64,i64)>){
+         self.assignments.clear();
+         self.reserve.clear();
+         self.blocked.retain(|_,until|now<*until);
+@@ -121,7 +121,7 @@
+         self.recon_blocked.retain(|_,until|now<*until);
+         let mut raids:Vec<_>=front.contacts.iter().copied()
+             .filter(|&c|c.ty!=0&&c.hp>0&&Self::local(front,c)).collect();
+-        raids.sort_by_key(|c|(front.bases.iter().map(|&p|dist(p,c.xy)).min(),c.building,c.target));
++        raids.sort_by_key(|c|(focus!=Some((c.target,c.ty)),front.bases.iter().map(|&p|dist(p,c.xy)).min(),c.building,c.target));
+         // Distinct local contacts, not one closest threat for every unit.
+         // Defend the first several raids round-robin, up to three each.
+         raids.truncate(MAX_RAIDS);
+@@ -183,7 +183,7 @@
+                         &&!self.blocked.contains_key(&Target::of(*c))
+                         &&self.waves.iter().all(|w|w.target!=Target::of(*c)
+                             &&w.target.find(front).is_some_and(|other|dist(c.xy,other.xy)>=FRONT_SEPARATION)))
+-                        .min_by_key(|c|(dist(center,c.xy),c.target));
++                        .min_by_key(|c|(focus!=Some((c.target,c.ty)),dist(center,c.xy),c.target));
+                     let Some(target)=target else{break;};
+                     pool.sort_by_key(|u|(dist(u.xy,target.xy),dist(u.xy,center),u.id));
+                     pool.truncate(ARMY_TO_ATTACK);
+--- a/src/ra2/runtime/mobility.rs
++++ b/src/ra2/runtime/mobility.rs
+@@ -149,6 +149,7 @@
+         if !f.autonomous||frame.observed_at!=f.now||f.stamp.tick!=f.now{return (Report::Waiting,false);}
+         let now=f.now;
+         let specialist_blocked=self.specialist_blocked();
++        let focus=self.theater_focus(now);
+         let state=&mut self.mobility;
+         state.cooldown.retain(|_,until|now<*until);
+         state.ferry_goals.retain(|&id,(anchor,cargo)|f.own_types.iter().any(|(a,_)|*a==id)
+@@ -233,11 +234,11 @@
+                 }
+                 if c.action.target().is_some_and(|t|committed_targets.contains(&t.id)||f.own_handles.contains(&t.id)){continue;}
+                 if c.action.post().is_some_and(|p|frame.units.iter().any(|v|v.id!=u.id&&v.at==p)){continue;}
+-                options.push((std::cmp::Reverse(c.utility),u.id,u,c.action));
+-            }
+-        }
+-        options.sort_by_key(|&(score,id,_,_)|(score,id));
+-        for (_,id,u,action) in options{
++                options.push((!c.action.target().is_some_and(|t|focus==Some((t.id,t.ty))),std::cmp::Reverse(c.utility),u.id,u,c.action));
++            }
++        }
++        options.sort_by_key(|&(priority,score,id,_,_)|(priority,score,id));
++        for (_,_,id,u,action) in options{
+             let order=Order::Mobility{ty:u.ty,at:u.at.cell,action};
+             let mut claims=Vec::new();
+             if let Some(p)=action.post(){claims.push(Resource::Shared(format!("combat.post:{}",p.cell.0)));}
+--- /dev/null
++++ b/src/ra2/runtime/theater.rs
+@@ -0,0 +1,197 @@
++//! M08: current local theater board, typed cross-domain priorities and
++//! donor-reserved regional relief. Region labels are scheduling hints only.
++use super::{HostSnapshot,Order,Report,Role,Runtime,mobility::{self as m,Contact,TargetDomain}};
++use super::front::rotation::Post;
++use crate::{core::*,ra2::l0::{plan_policy::BuildPlanItem as Item,strategic_board_policy::{self as board,RegionChannels,RegionTile,TileKnowledge,RegionPolicy},strategy_policy::BASE_RAID_CELLS}};
++use std::collections::{BTreeMap,BTreeSet};
++const RAID:u16=BASE_RAID_CELLS as u16;
++const MEMORY:Tick=300;
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Core {pub id:ActorId,pub ty:i64,pub at:Post,pub role:Role}
++impl Core {
++    pub fn important(self)->bool{matches!(self.role,Role::Yard|Role::Building(Item::Refinery|Item::Weapons))}
++    pub fn live(self,f:&HostSnapshot)->bool{f.assets.iter().any(|a|a.id==self.id&&a.ty==self.ty&&a.cell==self.at.cell&&a.role==self.role&&a.ready)}
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Fighter{
++    pub id:ActorId,pub ty:i64,pub at:Post,pub domain:TargetDomain,
++    pub hp:u16,pub cost:i64,pub idle:bool,pub attacking:bool,
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Focus{pub target:Contact,pub threatened:Option<Core>}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Relief{pub actor:ActorId,pub ty:i64,pub donor:Core,pub destination:Core}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Support{
++    pub actor:Fighter,pub donor:Core,pub destination:Core,pub threat:Contact,pub post:Post,
++}
++#[derive(Clone,Debug,Default)]
++pub struct Frame{
++    pub at:Tick,pub contacts_complete:bool,pub fighters_complete:bool,
++    pub contacts:Vec<Contact>,pub cores:Vec<Core>,pub fighters:Vec<Fighter>,pub support:Vec<Support>,pub relief:Option<Relief>,
++}
++#[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
++pub struct Force{pub members:usize,pub attacking:usize,pub points:i32}
++fn region(p:Post)->(u16,u16){(p.xy.0/24,p.xy.1/24)}
++impl Frame {
++    pub fn force(&self)->Option<Force>{
++        if !self.fighters_complete||self.fighters.iter().any(|u|u.cost<=0||u.hp>1000||u.hp==0)
++            ||self.fighters.iter().map(|u|u.id).collect::<BTreeSet<_>>().len()!=self.fighters.len(){return None;}
++        Some(Force{members:self.fighters.len(),attacking:self.fighters.iter().filter(|u|u.attacking).count(),
++            points:self.fighters.iter().fold(0i64,|n,u|n.saturating_add(u.cost.saturating_mul(i64::from(u.hp))/1000)).clamp(0,i64::from(i32::MAX)) as i32})
++    }
++    pub fn regions(&self)->board::RegionSummary{
++        let mut rows=BTreeMap::<(u16,u16),RegionChannels>::new();
++        for c in &self.cores{rows.entry(region(c.at)).or_default().own_asset+=1;}
++        for u in &self.fighters{rows.entry(region(u.at)).or_default().friendly+=1;}
++        for c in &self.contacts{
++            let r=rows.entry(region(c.at)).or_default();
++            if c.building{r.hostile_asset+=1;}
++            else if c.domain==TargetDomain::Air{r.air+=1;}
++            else if c.domain==TargetDomain::Land{r.ground+=1;}
++            else{r.unresolved+=1;} // naval pressure isn't a land route proof
++        }
++        let tiles=rows.into_iter().map(|(cell,channels)|RegionTile{cell,channels,knowledge:TileKnowledge::Visible,ore:0}).collect::<Vec<_>>();
++        board::classify_regions(&tiles)
++    }
++    pub fn defense(&self)->Option<Focus>{
++        self.cores.iter().copied().filter(|c|c.important()).flat_map(|core|
++            self.contacts.iter().copied().filter(move |c|c.id!=0&&c.ty!=0&&c.hp>0&&m::distance(c.at,core.at)<=RAID)
++                .map(move |target|Focus{target,threatened:Some(core)}))
++            .min_by_key(|f|{let core=f.threatened.unwrap();(core.role!=Role::Yard,m::distance(core.at,f.target.at),core.id,f.target.id)})
++    }
++    pub fn focus(&self)->Option<Focus>{
++        if let Some(f)=self.defense(){return Some(f);}
++        if !self.contacts_complete||self.force()?.members<10{return None;}
++        let regions=self.regions();
++        self.contacts.iter().copied().filter(|c|c.building&&c.hp>0&&c.ty!=0&&c.id!=0)
++            .filter_map(|c|{
++                let policy=regions.regions.get(&region(c.at))?.policy;
++                if matches!(policy,RegionPolicy::Hold|RegionPolicy::Contain|RegionPolicy::Scout){return None;}
++                let nearby=self.fighters.iter().filter(|u|u.hp>=800&&m::distance(u.at,c.at)<=32).collect::<Vec<_>>();
++                let land=nearby.iter().filter(|u|u.domain==TargetDomain::Land).count();
++                if land<6||!nearby.iter().any(|u|u.domain!=TargetDomain::Land){return None;}
++                Some((std::cmp::Reverse(nearby.len()),c.id,c))
++            }).min_by_key(|x|(x.0,x.1)).map(|(_,_,target)|Focus{target,threatened:None})
++    }
++    pub fn donors(&self,destination:Core)->Vec<(Core,Fighter)>{
++        if !self.contacts_complete||!self.fighters_complete{return vec![];}
++        let mut out=vec![];
++        for &d in &self.cores{
++            if d.id==destination.id||!matches!(d.role,Role::Yard|Role::Building(Item::Weapons))
++                ||!(24..=72).contains(&m::distance(d.at,destination.at))
++                ||self.contacts.iter().any(|c|m::distance(c.at,d.at)<=RAID){continue;}
++            let local:Vec<_>=self.fighters.iter().copied().filter(|u|u.domain==TargetDomain::Land&&u.hp>=800&&u.idle
++                &&m::distance(u.at,d.at)<=12&&m::distance(u.at,destination.at)>RAID).collect();
++            // Do not strip the donor: two healthy idle members remain.
++            if let Some(r)=self.relief {
++                if r.donor!=d||r.destination!=destination{continue;}
++                let reserves=local.iter().filter(|u|u.id!=r.actor).count();
++                if reserves>=2{
++                    if let Some(u)=self.fighters.iter().copied().find(|u|u.id==r.actor&&u.ty==r.ty&&u.domain==TargetDomain::Land
++                        &&u.hp>=800&&u.idle&&m::distance(u.at,destination.at)>RAID){out.push((d,u));}
++                }
++            }else if local.len()>=3{out.extend(local.into_iter().map(|u|(d,u)));}
++        }
++        out.sort_by_key(|(d,u)|(m::distance(u.at,destination.at),d.id,u.id));
++        out
++    }
++    pub fn admits(&self,s:Support)->bool{
++        self.defense()==Some(Focus{target:s.threat,threatened:Some(s.destination)})
++            &&self.contacts_complete&&self.fighters_complete&&self.donors(s.destination).contains(&(s.donor,s.actor))
++            &&(1..=4).contains(&m::distance(s.actor.at,s.post))
++            &&m::distance(s.post,s.destination.at)<m::distance(s.actor.at,s.destination.at)
++    }
++}
++#[derive(Clone,Copy)]
++struct Leg{task:TaskId,s:Support,order:Order,sent:Tick}
++#[derive(Default)]
++pub(super) struct State {
++    alarm:Option<(Tick,Focus)>,focus:Option<(Tick,Focus)>,
++    force:Option<(Tick,Force)>,cohort:Vec<(ActorId,i64)>,goal:Option<(Tick,Relief)>,active:BTreeMap<ActorId,Leg>,cooldown:BTreeMap<ActorId,Tick>,
++}
++impl State{
++    pub(super) fn observe(&mut self,f:&HostSnapshot){
++        let now=f.now;
++        self.alarm=self.alarm.filter(|(t,a)|now>=*t&&now-*t<=MEMORY&&a.threatened.is_some_and(|c|c.live(f)));
++        self.focus=None;
++        self.goal=self.goal.filter(|(at,r)|now>=*at&&now-*at<=1200&&r.donor.live(f)&&r.destination.live(f)
++            &&f.own_types.contains(&(r.actor,r.ty)));
++        if let Some(frame)=&f.aux_production.theater
++            &&frame.at==now&&f.stamp.tick==now
++            &&frame.cores.iter().all(|c|c.live(f))
++            &&frame.contacts.iter().all(|c|!f.own_handles.contains(&c.id))
++            &&frame.fighters.iter().all(|u|f.own_types.contains(&(u.id,u.ty))){
++            if let Some(a)=frame.defense(){self.alarm=Some((now,a));}
++            else if frame.contacts_complete{self.alarm=None;}
++            if let Some(force)=frame.force().filter(|_|self.cohort.iter().all(|old|
++                !f.own_types.contains(old)||frame.fighters.iter().any(|u|(u.id,u.ty)==*old))){
++                self.force=Some((now,force));self.cohort=frame.fighters.iter().map(|u|(u.id,u.ty)).collect();
++            }
++            if frame.contacts_complete&&self.goal.is_some_and(|(_,r)|frame.defense().is_none_or(|a|a.threatened!=Some(r.destination))
++                ||frame.contacts.iter().any(|c|m::distance(c.at,r.donor.at)<=RAID)
++                ||frame.fighters.iter().any(|u|u.id==r.actor&&u.ty==r.ty&&m::distance(u.at,r.destination.at)<=RAID)){
++                self.goal=None;
++            }
++            self.focus=frame.focus().map(|a|(now,a));
++        }
++    }
++    pub(super) fn force(&self,now:Tick)->Option<Force>{self.force.filter(|(t,_)|now>=*t&&now-*t<=MEMORY).map(|(_,f)|f)}
++    pub(super) fn new_points(&self,now:Tick)->Option<i32>{self.force.filter(|(t,_)|*t==now).map(|(_,f)|f.points)}
++    pub(super) fn alarm(&self,now:Tick)->bool{self.alarm.is_some_and(|(t,_)|now>=t&&now-t<=MEMORY)}
++    fn focus(&self,now:Tick)->Option<Focus>{self.focus.filter(|(t,_)|*t==now).map(|(_,f)|f)}
++}
++impl Runtime{
++    pub fn theater_focus(&self,now:Tick)->Option<(i64,i64)>{self.theater.focus(now).map(|f|(f.target.id,f.target.ty))}
++    pub fn theater_relief(&self,now:Tick)->Option<Relief>{self.theater.goal.filter(|(t,_)|now>=*t&&now-*t<=1200).map(|(_,r)|r)}
++    pub fn theater_priority(&self)->Vec<ActorId>{self.theater.active.keys().copied().chain(self.theater.goal.iter().map(|(_,r)|r.actor)).collect()}
++    pub(super) fn theater_step(&mut self,f:&HostSnapshot,frame:&Frame,allow:bool,sink:&mut impl CommandSink<Order>)->(Report,bool){
++        if !f.autonomous||frame.at!=f.now||f.stamp.tick!=f.now{return(Report::Waiting,false);}
++        let now=f.now;
++        let blocked=self.specialist_blocked();
++        let state=&mut self.theater;
++        let mut report=Report::Waiting;
++        state.cooldown.retain(|_,t|now<*t);
++        for (&id,&leg) in &state.active.clone(){
++            let s=leg.s;
++            let u=frame.fighters.iter().find(|u|u.id==id&&u.ty==s.actor.ty);
++            let present=f.own_types.contains(&(id,s.actor.ty));
++            let arrived=now>leg.sent&&u.is_some_and(|u|u.at==s.post&&u.idle);
++            let evidence=if !present||!s.destination.live(f){Evidence::Impossible}
++                else if arrived{Evidence::Satisfied}else if let Some(u)=u{Evidence::Remaining(u64::from(m::distance(u.at,s.post)))}else{Evidence::Unknown};
++            if arrived&&evidence==Evidence::Satisfied{
++                self.gateway.observe_reversible(id,leg.task,1,&leg.order,now);
++                report=Report::Observed;
++            }
++            self.l2.observe(leg.task,evidence,now);
++            if !self.l2.task(leg.task).is_some_and(|t|t.state.active()){
++                state.active.remove(&id);self.l2.cancel(leg.task);
++                state.cooldown.insert(id,now.saturating_add(if arrived{30}else{180}));
++                if !arrived{state.goal=None;}
++            }
++        }
++        if !allow||!state.active.is_empty(){return(report,false);} // one regional leg at a time
++        for &s in &frame.support{
++            let id=s.actor.id;
++            if !frame.admits(s)||!s.donor.live(f)||!s.destination.live(f)||!f.own_types.contains(&(id,s.actor.ty))
++                ||!f.auth.permits(id,Domain::Forces)||id.session!=self.session||blocked.contains(&id.native)
++                ||f.own_handles.contains(&s.threat.id)
++                ||frame.fighters.iter().filter(|u|u.id!=id&&u.domain==TargetDomain::Land&&u.hp>=800&&u.idle
++                    &&m::distance(u.at,s.donor.at)<=12&&m::distance(u.at,s.destination.at)>RAID
++                    &&f.auth.permits(u.id,Domain::Forces)&&!blocked.contains(&u.id.native)
++                    &&self.l2.holder(&Resource::Actor(u.id)).is_none()).count()<2
++                ||state.cooldown.contains_key(&id)||self.l2.holder(&Resource::Actor(id)).is_some(){continue;}
++            let order=Order::RegionalSupport{s};
++            let Ok(task)=self.l2.assign(TaskSpec{actor:id,domain:Domain::Forces,goal:order,
++                claims:vec![Resource::Shared(format!("combat.post:{}",s.post.cell.0))],
++                deadline:now.saturating_add(300),no_progress_limit:180},&f.auth,now)else{continue;};
++            let p=Proposal{task,revision:1,actor:id,domain:Domain::Forces,action:order};
++            if self.gateway.submit(&self.l2,&f.auth,now,p,sink)==Submit::Submitted{
++                state.goal.get_or_insert((now,Relief{actor:id,ty:s.actor.ty,donor:s.donor,destination:s.destination}));
++                state.active.insert(id,Leg{task,s,order,sent:now});return(Report::Submitted,true);
++            }
++            self.l2.cancel(task);state.cooldown.insert(id,now.saturating_add(90));return(report,true);
++        }
++        (report,false)
++    }
++}
+--- /dev/null
++++ b/tests/runtime_theater_m08.rs
+@@ -0,0 +1,121 @@
++//! M08 policy and transaction fixtures. Mock submission is not native effect.
++use skylyn::{core::*,ra2::{CellKey,l0::{plan_policy::BuildPlanItem as Item,strategy_policy::{Director,Signals}},
++    runtime::{Asset,AuxiliaryLines,HostSnapshot,Line,Order,Report,Role,Runtime,theater::{self as t,Core,Fighter,Support,Relief},
++        mobility::{Contact,TargetDomain},ability::{self as ab,Charge},expansion::{self as ex},front::rotation::Post}}};
++fn id(n:i64)->ActorId{ActorId{session:1,native:n,incarnation:n as u64}}
++fn p(x:u16,y:u16)->Post{Post{cell:CellKey(1+i64::from(x)+512*i64::from(y)),xy:(x,y)}}
++fn core(n:i64,x:u16,y:u16,role:Role)->Core{Core{id:id(n),ty:100+n,at:p(x,y),role}}
++fn fighter(n:i64,x:u16,y:u16,d:TargetDomain)->Fighter{Fighter{id:id(n),ty:100+n,at:p(x,y),domain:d,hp:1000,cost:900,idle:true,attacking:false}}
++fn enemy(n:i64,x:u16,y:u16,d:TargetDomain,building:bool)->Contact{Contact{id:n,ty:200+n,at:p(x,y),hp:300,domain:d,building}}
++fn theater()->t::Frame{
++    let donor=core(1,10,10,Role::Yard);let destination=core(2,50,10,Role::Yard);
++    let threat=enemy(91,54,10,TargetDomain::Air,false);
++    let fighters=vec![fighter(20,12,10,TargetDomain::Land),fighter(21,11,10,TargetDomain::Land),fighter(22,10,11,TargetDomain::Land)];
++    let s=Support{actor:fighters[0],donor,destination,threat,post:p(16,10)};
++    t::Frame{at:1,contacts_complete:true,fighters_complete:true,contacts:vec![threat],cores:vec![donor,destination],fighters,support:vec![s],relief:None}
++}
++fn snap(t:t::Frame)->HostSnapshot{
++    let mut assets=t.cores.iter().map(|c|Asset{id:c.id,ty:c.ty,role:c.role,cell:c.at.cell,ready:true,radar:false}).collect::<Vec<_>>();
++    assets.push(Asset{id:id(3),ty:103,role:Role::Building(Item::Refinery),cell:p(9,10).cell,ready:true,radar:false});
++    assets.push(Asset{id:id(4),ty:104,role:Role::Truck,cell:p(8,10).cell,ready:true,radar:false});
++    let actors=assets.iter().map(|a|(a.id,a.ty)).chain(t.fighters.iter().map(|a|(a.id,a.ty))).collect::<Vec<_>>();
++    let auth=Authority{epoch:1,allowed:actors.iter().flat_map(|(id,_)|[(*id,Domain::Production),(*id,Domain::Forces),(*id,Domain::Abilities)]).collect()};
++    let mut f=HostSnapshot{stamp:snapshot::SnapshotStamp{tick:t.at,revision:1,host_generation:Fact::Unknown},
++        own_handles:actors.iter().map(|(a,_)|a.native).collect(),own_types:actors,own_pages:1,auxiliary:AuxiliaryLines::default(),
++        native_land:None,defense:Default::default(),aux_production:Default::default(),autonomous:true,power:Some(100),now:t.at,
++        auth,assets,offers:vec![],cash:0,line:Line::Empty,site:None,front:None,district:None};
++    f.aux_production.theater=Some(t);f
++}
++fn tick(f:&mut HostSnapshot,now:u64){f.now=now;f.stamp.tick=now;if let Some(t)=&mut f.aux_production.theater{t.at=now;}
++    if let Some(a)=&mut f.aux_production.ability{a.at=now;}}
++#[derive(Default)]struct Sink(Vec<Order>);
++impl CommandSink<Order> for Sink{fn submit(&mut self,_:ActorId,action:&Order)->bool{self.0.push(*action);true}}
++#[test]fn air_and_sea_can_threaten_actual_core(){
++    let mut t=theater();assert_eq!(t.defense().unwrap().target.domain,TargetDomain::Air);
++    t.contacts[0].domain=TargetDomain::Sea;assert_eq!(t.defense().unwrap().target.domain,TargetDomain::Sea);
++    t.contacts[0].at=p(100,100);assert!(t.defense().is_none());
++}
++#[test]fn force_is_hp_weighted_material_not_bounded_front_count(){
++    let mut t=theater();t.fighters[0].hp=500;t.fighters[1].attacking=true;
++    assert_eq!(t.force(),Some(t::Force{members:3,attacking:1,points:2250}));
++    t.fighters_complete=false;assert!(t.force().is_none());
++}
++#[test]fn duplicate_fighter_identity_is_not_a_complete_force(){
++    let mut t=theater();t.fighters.push(t.fighters[0]);assert!(t.force().is_none());
++}
++#[test]fn skipped_force_samples_do_not_invent_losses(){
++    let mut d=Director::default();
++    let s=Signals{yards:1,refineries:1,harvesters:2,credits:9000,..Default::default()};
++    d.observe_with_points(1,s,Some(3000));
++    d.observe_with_points(121,s,None);assert!(!d.rebuilding_force());
++    d.observe_with_points(241,s,Some(800));assert!(d.rebuilding_force());
++}
++#[test]fn partial_contact_scan_cannot_launch_relief(){
++    let mut t=theater();let s=t.support[0];assert!(t.admits(s));t.contacts_complete=false;assert!(!t.admits(s));
++}
++#[test]fn donor_keeps_two_reserves_and_cannot_be_under_attack(){
++    let mut t=theater();let s=t.support[0];t.fighters.pop();assert!(!t.admits(s));
++    t=theater();t.contacts.push(enemy(92,11,11,TargetDomain::Land,false));assert!(!t.admits(s));
++}
++#[test]fn ticket_retains_actor_outside_donor_apron_without_stripping_reserve(){
++    let mut t=theater();let s=t.support[0];t.fighters[0].at=p(25,10);
++    assert!(t.donors(s.destination).is_empty());
++    t.relief=Some(Relief{actor:s.actor.id,ty:s.actor.ty,donor:s.donor,destination:s.destination});
++    assert_eq!(t.donors(s.destination),vec![(s.donor,t.fighters[0])]);
++}
++#[test]fn actual_regional_move_uses_lease_and_requires_later_arrival(){
++    let mut f=snap(theater());let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    assert_eq!(r.advance(&f,&mut s),Report::Submitted);
++    assert!(matches!(s.0.as_slice(),[Order::RegionalSupport{..}]));
++    r.advance(&f,&mut s);assert_eq!(s.0.len(),1);
++    tick(&mut f,120);let t=f.aux_production.theater.as_mut().unwrap();t.support.clear();t.fighters_complete=false;t.fighters.clear();
++    assert_ne!(r.advance(&f,&mut s),Report::Observed);
++    tick(&mut f,150);let t=f.aux_production.theater.as_mut().unwrap();let mut u=theater().fighters[0];u.at=p(16,10);t.fighters.push(u);
++    assert_eq!(r.advance(&f,&mut s),Report::Observed);
++}
++#[test]fn regional_move_needs_current_grant(){
++    let mut f=snap(theater());f.auth.allowed.remove(&(id(20),Domain::Forces));
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);assert!(s.0.is_empty());
++}
++#[test]fn offensive_focus_requires_combined_positive_force_and_complete_contacts(){
++    let mut t=theater();t.contacts=vec![enemy(91,100,100,TargetDomain::Land,true)];
++    t.fighters=(20..30).map(|n|fighter(n,95,95,TargetDomain::Land)).collect();
++    assert!(t.focus().is_none());t.fighters[9].domain=TargetDomain::Sea;
++    assert_eq!(t.focus().unwrap().target,t.contacts[0]);t.contacts_complete=false;assert!(t.focus().is_none());
++}
++fn ability_frame()->HostSnapshot{
++    let mut f=snap(theater());let t=f.aux_production.theater.as_mut().unwrap();t.support.clear();
++    let core=t.cores[1];let threat=t.contacts[0];
++    let q=ab::Quote{at:1,provider:id(3),provider_ty:103,raw:999,ty:300,type_id:4,core,threat,target:p(42,10)};
++    f.aux_production.ability=Some(ab::Frame{at:1,quote:Some(q),charge:vec![Charge{raw:999,ty:300,ready:true,percent:100}]});f
++}
++#[test]fn ability_needs_grant_and_event_registration(){
++    let mut f=ability_frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);assert!(s.0.is_empty());
++    tick(&mut f,2);r.set_ability_events(true);f.auth.allowed.remove(&(id(3),Domain::Abilities));
++    f.aux_production.ability.as_mut().unwrap().quote.as_mut().unwrap().at=2;
++    r.advance(&f,&mut s);assert!(s.0.is_empty());
++}
++#[test]fn ability_event_and_later_charge_transition_are_both_required(){
++    let mut f=ability_frame();let mut r=Runtime::new(1,1,1);r.set_ability_events(true);let mut s=Sink::default();
++    assert_eq!(r.advance(&f,&mut s),Report::Submitted);assert!(matches!(s.0.as_slice(),[Order::Ability{..}]));
++    assert!(!r.ability_event(2,5,p(42,10).cell.0));assert!(!r.ability_event(2,4,p(43,10).cell.0));
++    tick(&mut f,3);let a=f.aux_production.ability.as_mut().unwrap();a.quote=None;a.charge[0].ready=false;a.charge[0].percent=1;
++    assert_ne!(r.advance(&f,&mut s),Report::Observed);assert_eq!(s.0.len(),1);
++    assert!(r.ability_event(4,4,p(42,10).cell.0));tick(&mut f,5);assert_eq!(r.advance(&f,&mut s),Report::Observed);
++}
++#[test]fn ability_timeout_does_not_authorize_another_launch(){
++    let mut f=ability_frame();let mut r=Runtime::new(1,1,1);r.set_ability_events(true);let mut s=Sink::default();r.advance(&f,&mut s);
++    tick(&mut f,500);f.aux_production.ability.as_mut().unwrap().quote.as_mut().unwrap().at=500;
++    r.advance(&f,&mut s);assert_eq!(s.0.len(),1);assert!(!r.ability_event(501,4,p(42,10).cell.0));
++}
++#[test]fn expansion_requires_remote_measured_unique_ore_and_live_spare_maker(){
++    let mut t=theater();t.contacts.clear();t.support.clear();t.cores.truncate(1);
++    let mut f=snap(t);let plot=ex::Plot{actor:id(30),ty:130,into:101,goal:p(48,10),origin:p(47,9),size:(4,4)};
++    f.assets.push(Asset{id:id(30),ty:130,role:Role::Maker(101),cell:p(44,10).cell,ready:true,radar:false});
++    f.auth.allowed.insert((id(30),Domain::Forces));f.own_types.push((id(30),130));f.own_handles.push(30);
++    let mut q=ex::Quote{at:1,action:ex::Action{plot,from:p(44,10),post:Some(p(48,10))},ore:(40..56).map(|x|p(x,15)).collect()};
++    // refinery is part of the exact core census, even in policy fixtures.
++    f.aux_production.theater.as_mut().unwrap().cores.push(core(3,9,10,Role::Building(Item::Refinery)));
++    assert!(q.valid(&f));q.ore=vec![p(45,15);16];assert!(!q.valid(&f));
++    q.ore=(40..56).map(|x|p(x,15)).collect();q.action.post=Some(p(52,10));assert!(!q.valid(&f));
++}
+--- /dev/null
++++ b/tools/verify_m08_source.py
+@@ -0,0 +1,81 @@
++"""M08 active-path/static native-contract checks, not Rust compile/runtime."""
++import argparse, hashlib, json, re, zipfile
++from pathlib import Path
++ROOT=Path(__file__).resolve().parents[1]
++def r(p):return (ROOT/p).read_text(encoding='utf-8')
++def h(b):return hashlib.sha256(b).hexdigest()
++def main():
++    p=argparse.ArgumentParser()
++    p.add_argument('--sdk',type=Path,required=True)
++    p.add_argument('--engine',type=Path,required=True)
++    args=p.parse_args()
++    native=['theater','ability','expansion']
++    policy={n:r('src/ra2/runtime/'+n+'.rs') for n in native}
++    host={n:r('adapters/shared/host/'+n+'.rs') for n in native}
++    runtime=r('src/ra2/runtime.rs');writer=r('adapters/shared/host.rs');bot=r('adapters/vera20k-bot/src/lib.rs')
++    sdk=r('migration2/reference/sdk/src/lib.rs');trig=r('migration2/reference/sdk/src/triggers.rs')
++    props=dict(re.findall(r'pub const (\w+): Prop = Prop\((\d+)\);',r('migration2/reference/sdk/src/props.rs')))
++    used=set(re.findall(r'Prop::(\w+)','\n'.join(host.values())))
++    assert used<=props.keys(),used-props.keys()
++    for n in native:
++        assert 'vera20k_sdk' not in policy[n] and 'client::' not in policy[n]
++        assert f'pub mod {n};' in runtime and f'{n}::project(' in writer and f'{n}::admit(' in writer
++        assert f'self.{n}_step(' in runtime and 'self.l2.assign(' in policy[n]
++        assert 'send(me' not in host[n] and 'self.gateway.' in policy[n]
++    assert 'points.and_then(|p|self.observe_force(now,p))' in r('src/ra2/l0/strategy_policy.rs')
++    assert 'new_points(f.now)' in runtime and 'if f.autonomous {current_points}' in runtime
++    assert 'self.cohort.iter().all' in policy['theater'] and 'frame.contacts_complete{self.alarm=None;}' in policy['theater']
++    assert 'local.len()>=3' in policy['theater'] and 'reserves>=2' in policy['theater'] and 'reserves<2' in host['theater']
++    assert 'm::distance(s.post,s.destination.at)<m::distance(s.actor.at,s.destination.at)' in policy['theater']
++    assert 'self.theater_focus' in r('src/ra2/runtime/front/engagement.rs')
++    assert 'focus!=Some((c.target,c.ty))' in r('src/ra2/runtime/front/formation.rs')
++    assert 'focus!=Some((c.id,c.ty))' in r('adapters/shared/host/mobility.rs')
++    assert 'Order::move_to(&units,Cell(s.post.cell.0))' in writer
++    assert 'self.gateway.submit_guarded(scope' in policy['ability'] and 'p.event.is_some_and(|t|now>t)' in policy['ability']
++    assert 'self.gateway.effect(scope,p.task,&order,now)' in policy['ability'] and 'self.gateway.time_out(scope)' in policy['ability']
++    assert 'Order::launch_super_weapon(TypeRef(q.ty),Cell(q.target.cell.0))' in writer
++    assert 'Find::super_weapons().owned_by(me)' in host['ability'] and 'Money.Amount' in host['ability']
++    assert 'Prop::ControlDomains' in host['ability'] and 'b&4==4' in host['ability']
++    assert 'Trigger::on(Event::SUPER_WEAPON_LAUNCHED).house(me)' in bot and 'e.house!=me.0' in bot
++    assert 'Order::deploy_mcv(&units)' in writer and 'offset(p.goal,-1,-1)' in host['expansion']
++    assert 'before.contains(&u.id)' in policy['expansion'] and '!present&&yard' in policy['expansion']
++    assert 'Find::cells().near' in host['expansion'] and '.seen_by(me).where_prop(Prop::Ore' in host['expansion']
++    assert 'empty_footprint(me,p' in host['expansion'] and 'engagement::clear_segment' in host['expansion']
++    assert 'Prop::Placeable' not in host['expansion']
++    assert 'self.gateway.time_out(scope)' in policy['expansion'] and 'CommandScope::Deployment(p.actor.native)' in policy['expansion']
++    assert 'ground_available && !mobility_attempted' in runtime and 'mobility_attempted||specialist_attempted||theater_attempted' in runtime
++    assert 'observed_ability:None' in r('adapters/vera20k-copilot/src/lib.rs')
++    assert re.search(r'\bLaunchSuperWeapon\s*=\s*19\b',sdk)
++    assert re.search(r'pub const SUPER_WEAPON_LAUNCHED: i32 = 1024;',trig)
++    sdk_files=['Cargo.toml','src/lib.rs','src/props.rs','src/sys.rs','src/triggers.rs']
++    with zipfile.ZipFile(args.sdk) as z:
++        files={n:z.read('wasm-sdk-main/rust/vera20k-sdk/'+n) for n in sdk_files}
++        assert all(v==(ROOT/'migration2/reference/sdk'/n).read_bytes() for n,v in files.items())
++    paths=['crates/wasm-ext/abi/src/lib.rs','src/sim/ext_modules/supers.rs','src/sim/ext_modules/orders.rs',
++        'src/sim/ext_state/event_types.rs','src/sim/ext_modules/triggers.rs','src/sim/ext_modules/cells.rs',
++        'src/sim/mcv_deploy.rs','src/sim/world/world_spawn.rs','src/sim/world/world_spawn/mcv_deploy.rs',
++        'src/sim/superweapon/paradrop.rs','src/rules/superweapon_type.rs','src/sim/ext_modules/client_reads.rs']
++    with zipfile.ZipFile(args.engine) as z:
++        raw={n:z.read('vera20k-main/'+n) for n in paths}
++    e={n:raw[n].decode() for n in paths}
++    assert 'DOMAIN_ABILITIES: i64 = 1 << 2' in e[paths[0]]
++    assert '"ChargePercent" if ready => 100' in e[paths[1]] and 'granted Supers only' in e[paths[1]]
++    assert '(19, Target::Cell(x, y), Some(id)) => C::LaunchSuperWeapon' in e[paths[2]]
++    assert 'ModuleOffer::SuperWeaponLaunched { id, cell, house }' in e[paths[3]] and '.global(EVENT_SUPER_WEAPON_LAUNCHED)' in e[paths[3]]
++    assert 'record_house.map_or(0, |index| house_ref(index as usize))' in e[paths[4]]
++    assert 'Obstructed\x60 leaves out trees' in e[paths[5]] and 'is_within_build_area' in e[paths[5]]
++    assert 'can_place_building_at(' in e[paths[6]] and 'can_deploy_slash_unload(' in e[paths[7]]
++    assert 'if width > 2 || height > 2' in e[paths[8]] and '(x.wrapping_sub(1), y.wrapping_sub(1))' in e[paths[8]]
++    assert 'Case 5, `Type=ParaDrop`' in e[paths[9]] and 'Money.Amount' in e[paths[10]]
++    tests=len(re.findall(r'#\[test\]',r('tests/runtime_theater_m08.rs')))
++    assert tests>=14
++    print(json.dumps({'scope':'S0 static source and supplied native contract references only',
++        'sdk_sha256':h(args.sdk.read_bytes()),'sdk_byte_equal_files':{k:h(v) for k,v in files.items()},
++        'engine_sha256':h(args.engine.read_bytes()),'native_reference_sha256':{k:h(v) for k,v in raw.items()},
++        'sdk_properties_used':sorted(used),'ability_command':19,'ability_event':1024,'abilities_domain_bit':4,
++        'model_force':'current bounded ordinary land/surface navy/airport-air cohort, HP-weighted cost; missing sample is not zero',
++        'relief':'positive current core alarm, exact actor, two local donor reserves, <=4 cell witnessed segment',
++        'expansion':'existing spare MCV, distinct positive ore cells, fixed plot, native NW origin, exact new yard later',
++        'ability':'existing Abilities grant, no-money ordinary paradrop, exact own launch event and later charge transition',
++        'rust_contract_test_functions':tests,'rust_compile_and_tests':'NOT RUN: cargo unavailable','native_wasm_gameplay':'NOT RUN'},indent=2))
++if __name__=='__main__':main()

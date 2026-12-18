@@ -1,0 +1,33 @@
+{
+  "scope": "S0 source sentinels / archived declarations and ACL only",
+  "sdk_properties": 243,
+  "visible_enemy_reads": [
+    "Cell",
+    "Health",
+    "OnBridge",
+    "OnMap",
+    "Type"
+  ],
+  "own_native_property_ids": {
+    "Mission": 12,
+    "Target": 13,
+    "Rank": 14,
+    "Ammo": 16,
+    "Transport": 18,
+    "TargetInRange": 34,
+    "CanFireAtTarget": 35,
+    "WeaponRangeMultiplier": 42,
+    "WeaponRangeExtra": 43,
+    "DisableWeapons": 55,
+    "Destination": 181,
+    "WeaponReady": 182,
+    "Parasite": 185,
+    "OnBridge": 241
+  },
+  "actor_sample_cap": 4,
+  "pair_sample_cap": 8,
+  "live_gateway_wiring_and_exact_recheck": "source sentinel pass",
+  "rust_contract_test_functions": 13,
+  "rust_compilation": "not run: cargo unavailable",
+  "native_and_gameplay": "not run"
+}

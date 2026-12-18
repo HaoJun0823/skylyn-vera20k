@@ -1,0 +1,45 @@
+{
+  "stage": "M03-partial",
+  "baseline": "skylyn-migration-II-M02-source.zip",
+  "baseline_sha256": "21c6ea687faad8a555f3bcffe09a1f7371a0ebc1426be951c86571147bdb2529",
+  "modified": [
+    {
+      "path": "adapters/shared/host.rs",
+      "before": "dddd086e35a5f3745a0533d5f03c46b31c55395b8caf5ccab198e33b9b18dda4",
+      "after": "08104655c06a77fe2f0056836ffb3401d73421c18e685d46306580193aecf010"
+    },
+    {
+      "path": "src/ra2/runtime.rs",
+      "before": "7f8c7af8ff192b01154197d6632f25ce2c38a9845f2f6fcfe295f9cdb3b7b36b",
+      "after": "e7505fd1db8f8986cc8f9bc0dd896da923a352efe561b5b7d831036c56ef1f6d"
+    },
+    {
+      "path": "src/ra2/runtime/service.rs",
+      "before": "8fe2009bca79b90f78f42e02ed9aaadcf38c2f3cb88b76280c18b3d8cf528d50",
+      "after": "c4055b57ff4c4942694b822bc945dc598fd527f7832563de472825c22ca4e422"
+    },
+    {
+      "path": "tests/runtime_production_lanes.rs",
+      "before": "2e3521134196050e37b21f4a268990e4900f9948affbee1f5a0be9d229a2b6d8",
+      "after": "2eec6e58677660fb467fb0ba7f77003f07d2c0d054fede3b56db535d28ba088d"
+    }
+  ],
+  "added": [
+    {
+      "path": "migration2/M03.md",
+      "sha256": "ebf31eaed8cf94cd623923f1c61580d8e97d40fb23d02f04e02d94fc10a6bae1"
+    },
+    {
+      "path": "migration2/M03.patch",
+      "sha256": "20c090140207b098204fc2261b68a5a651a76a6d2227c026cd05bf65cd1efd36"
+    },
+    {
+      "path": "migration2/evidence/M03-production-contract.csv",
+      "sha256": "f4df137783903e06f7e42686b50eff031719a923e5aaf6075bcc2bb852150406"
+    }
+  ],
+  "python_tests_passed": 6,
+  "new_rust_tests": 4,
+  "rust": "not run",
+  "game": "not run"
+}

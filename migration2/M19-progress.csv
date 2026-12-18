@@ -1,0 +1,22 @@
+audit_id,M11_baseline_status,M11_priority,M19_source_progress,still_needed,closure
+CTL05,I,P0,归队 typed task+post claim+统一Gateway和live writer；精确到达独立诊断,原生Move拒绝/长局冲突和实际回执验证,OPEN / S1-S3 NOT_RUN
+INF02,P,P1,陆舰/能力共享真实坐标短期sight及单独peer claim；原生产防御原址复查,全地图探索与原生fog长期验证,OPEN / S1-S3 NOT_RUN
+INF03,P,P1,跨域exact sight与完整可见敌情合并记忆；原址复访有界,完整势力控制/influence graph及持续实战,OPEN / S1-S3 NOT_RUN
+INF04,M,P1,Refit实际短腿归队及缺reserve Rally；Search旧origin复访,专职炮兵准备/Quality/实际长期战役,OPEN / S1-S3 NOT_RUN
+INF05,I,P0,坐标后验与提交/失败分离；复查不等于击杀/胜利,原生真实效果与归因,OPEN / S1-S3 NOT_RUN
+INF06,P,P1,海巡实际到达和M18 Reveal/SPYP当前匹配探针进入共享sight,控制者/高级专属侦察及远区实战,OPEN / S1-S3 NOT_RUN
+INF07,P,P1,现存重要core缺reserve与战损整备的单actor移动和exact后来arrival,持久整队身份/远距撤回/多角色,OPEN / S1-S3 NOT_RUN
+INF08,P,P1,ordinary同区短段和边角复核复用于归队；危险期排除,完整多段寻路与主动疏散,OPEN / S1-S3 NOT_RUN
+ECO02,M,P1,固定同矿格货币值时间序列结合负净钱包下行保守buffer,原生gross earned/spent及资源增长率,OPEN / S1-S3 NOT_RUN
+ECO03,I,P1,全部鲜活面板低值才约束可选矿车；保留两矿车/每bay最低及最后矿车,原生并发买入/支付/应急负例,OPEN / S1-S3 NOT_RUN
+ECO05,P,P1,至多8 ready bay固定8–24格样本；同格复查/恢复/重采样/重叠去除/衰减,地图全局 ore/实际收益和复杂矿区,OPEN / S1-S3 NOT_RUN
+ECO07,P,P1,保留M13周期现金能力与净额证据；正矿证和region报价覆盖保守压力,油井精确长期收益及投资回报,OPEN / S1-S3 NOT_RUN
+ECO09,P,P1,长局矿区压力优先既有regional_ore合法报价轮次且保留two-miner前提,多基地实际新湾/MCV远距路径和安全,OPEN / S1-S3 NOT_RUN
+ECO10,P,P1,矿格失效未知非零；保留M13 recovery与loaded bay,实际dock slot拥塞及复杂卡死,OPEN / S1-S3 NOT_RUN
+BAT12,M,P1,Refit/Rally与旧M17/M18联合战术尝试协调,完整炮兵/多队联合围攻和实际效果,OPEN / S1-S3 NOT_RUN
+BAT13,M,P1,旧生产防御exact origin完整场景复查和1200 tick复访；旧soft cleanup保留,跨区隐蔽资产/终局native对照,OPEN / S1-S3 NOT_RUN
+MOB01,P,P1,海巡真实到达共享坐标避免重复选择；失败重试不计sight,复杂海图探索及绕行,OPEN / S1-S3 NOT_RUN
+SUP02,P,P1,SPYP/Reveal明确probe全部已有共享覆盖或peer时不重复报价,远区/永久地图及原生归因,OPEN / S1-S3 NOT_RUN
+SUP07,M,P1,归队遵守M18 Hazard路径排除和当前threat envelope,主动疏散/敌方灾害位置和移动中任务安全,OPEN / S1-S3 NOT_RUN
+OPS01,I,P0,同house/match挂载只恢复带原tick共享坐标；不继承typed panel/lease,原生长期任务回执恢复,OPEN / S1-S3 NOT_RUN
+OPS02,P,P0,面板和视野/旧址/归队诊断有界；独立经济扫描窗口,大图长局原生p95/max fuel及实际进度,OPEN / S1-S3 NOT_RUN

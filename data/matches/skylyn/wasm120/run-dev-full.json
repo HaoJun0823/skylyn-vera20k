@@ -1,0 +1,13 @@
+{
+  "mode": "diagnostic (bot WASM in computer seat; not a fair V41 pair)",
+  "sim_bench": "E:/Projects/vera20k/target/owned-worktrees/1cd1e4a5ab9c9602/fast/sim-bench.exe",
+  "wasm": "E:\\Projects\\skylyn-vera20k\\adapters\\vera20k-bot\\target\\wasm32-unknown-unknown\\release\\skylyn_bot.wasm",
+  "ra2_dir": "I:\\SteamLibrary\\steamapps\\common\\Command & Conquer Red Alert II",
+  "ticks": 200000,
+  "difficulty": "hard",
+  "opponent_ai": "Original AI (seat 2)",
+  "seat1_country_from": "v41 case.local",
+  "seat2_country_from": "v41 case.opponent",
+  "cases": 120,
+  "started": "2026-12-17 23:29:30"
+}

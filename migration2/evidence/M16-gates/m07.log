@@ -1,0 +1,79 @@
+{
+  "scope": "S0 static source/integration sentinels only",
+  "sdk_properties_used": [
+    "BridgeDeck",
+    "Buildable",
+    "Category",
+    "Cell",
+    "Cost",
+    "Deployed",
+    "Destination",
+    "Health",
+    "HealthPercent",
+    "IsCivilian",
+    "Layer",
+    "Mission",
+    "Obstructed",
+    "OnBridge",
+    "OnMap",
+    "Overlay",
+    "Owner",
+    "Parasite",
+    "Passable_Foot",
+    "PassengerCount",
+    "Relation",
+    "Revealed",
+    "Strength",
+    "Target",
+    "Transport",
+    "TransportSpaceLeft",
+    "Type",
+    "UnderConstruction",
+    "Visible",
+    "Zone_Infantry"
+  ],
+  "command_ids": {
+    "Move": 0,
+    "UnloadPassengers": 16,
+    "CaptureBuilding": 17,
+    "Enter": 25
+  },
+  "event_ids": {
+    "TRANSPORT_ENTERED": 1012,
+    "TRANSPORT_EXITED": 1013,
+    "SPIED_BY": 2
+  },
+  "rust_contract_test_functions": 24,
+  "transport": "one own size-1 infantry, empty verified ferry, exact transfer event plus later own state, tracked anchor and cargo, fresh passenger incarnation on exit",
+  "specialists": "current objective quote and shared infantry lane; reversible staging; own capture; exact prior repair intent and later full HP; SpiedBy pair + own absence",
+  "deferred": "paid repair/hospital/Grinder, garrison, IFV/open-topped/multi-load, bridge repair, C4/drain/psychic/special weapons, class-specific spy benefit, full routing and native acceptance",
+  "rust_compilation": "Not Run: cargo unavailable",
+  "native_effects_and_gameplay": "Not Run",
+  "supplied_sdk": {
+    "zip_sha256": "394ed9b14a49e972b302f8c11f923cdd1c07d8f867e4b1ea0c9995598726b394",
+    "byte_equal_frozen_files": {
+      "Cargo.toml": "8a907d14ca2a5ac2202985f817f307f8586d779698abd17f0970343e33962b36",
+      "src/lib.rs": "4c8d0e49e9bbae59d71b6c65c3977e21e8f7045f8e3165f75c929fbe72de4f0b",
+      "src/props.rs": "7d8b370c357829a4d91ed18f153c461f817feacb006f764c4fc4bcbfaa1e798d",
+      "src/triggers.rs": "421b5d3fd5f5f477404409fef2a62042fa931f9480bc4177681fb93d91de17b8",
+      "src/sys.rs": "553fe05de2d208a7d17bc668daccb6d3c3116366cfea14e905028105472a5915"
+    }
+  },
+  "supplied_engine": {
+    "zip_sha256": "57921799dd2f3633ec79bf5ec007cc4eb9f3f4dd4da4023a9f8b69080ad0e6e8",
+    "reference_file_sha256": {
+      "src/sim/ext_state/event_types.rs": "0d7346a355a8387e571d90158dff46474175821e342060516e429ab8e3adcbb3",
+      "src/sim/passenger.rs": "76cd31db3237145b9ecb0d20f5e7304edc138ee382aeb5cd1d3781e7d8acfc00",
+      "src/sim/passenger/departure.rs": "89a517545e8c344011139809087a866e2703f13b608e19ccde5f8debbc988129",
+      "src/sim/world/world_orders.rs": "adbc48928a81b0171d81b3bff72c86f221d7d7bc0331aba116adab3083650baa",
+      "src/sim/mission/capture.rs": "5d7f57ea91302191751077271bd228e7b153b4f6412d0845580038b93b0d0782",
+      "src/sim/spy_infiltration.rs": "ead169ffa6edb74348c9e4e2f8502a69ca8b74c2d8f7b408a917aea238ba52e3",
+      "src/sim/ext_modules/orders.rs": "b96b988713891b97916eda00e3cc46960922ca61dfb94bcc79c30e0e42532cf6",
+      "src/sim/ext_modules/client_reads.rs": "67751565d6ccab7002a9af990f7a9b44fe2350ef5a2b17f9f58f902ed80f76f4",
+      "src/sim/ext_modules/triggers.rs": "0f4e92e28aa34cdbf9da4f15c8fe7e0424809137a10dc9feb1b8dbe46a6b4a99",
+      "src/sim/trigger_runtime/module_events.rs": "346882dc229eae68a811c88e6285c21a47e7e104d732a536d567a0baa5ca5618",
+      "src/sim/ext_modules/events.rs": "5b77b8fbae4557d512b26e21bd3be7b12146cda5cf1eef5b13ace8167e01d76c"
+    },
+    "native_contracts": "actual receiver codes, transport/garrison discriminator, SpiedBy post-entry source, trigger clauses, foreign seen ACL; no executable engine validation"
+  }
+}

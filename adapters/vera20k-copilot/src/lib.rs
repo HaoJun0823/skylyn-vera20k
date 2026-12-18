@@ -5,7 +5,12 @@ use host::Port;
 fn unselected(u: Techno) -> bool {
     client::get(u, Prop::Selected) == Ok(0)
 }
-fn send(_: House, order: &Order) -> bool {
+fn current_grant(me:House,planned:Delegation)->Option<Delegation>{
+    (allowed_viewer()==Some(me)).then_some(planned)
+}
+fn send(me:House,order:&Order,actor:Techno,domain:Domain,planned:Delegation,dual:bool)->bool{
+    if !seat::current(planned,current_grant(me,planned),domain,grouped(actor))
+        ||dual&&!planned.domain_enabled(Domain::Production){return false;}
     Client::order(order).is_ok()
 }
 const OPEN: &str = "SkyLynOpening";
@@ -15,7 +20,8 @@ use skylyn::{
     },
     ra2::{Action, CellKey, Controller, Goal, Intent, Mode, UnitFacts, World, l0, lifecycle},
 };
-use std::cell::RefCell;
+use std::{cell::RefCell,collections::BTreeMap};
+use skylyn::ra2::runtime::seat;
 use vera20k_sdk::client;
 use vera20k_sdk::client::prelude::*;
 use vera20k_sdk::{Category, CommandIssuer, Event, Find, Op, Order};
@@ -24,7 +30,8 @@ const ARM: &str = "SkyLynMoveProbe";
 const CANCEL: &str = "SkyLynCancelProbe";
 const SCOPE: &str = "SkyLynGroupScope";
 const MIN_BUDGET: i32 = 90_000;
-const MAX_SCAN_PAGES: usize = 64;
+const MAX_SCAN_PAGES: u16 = 16;
+const HOLD: &str = "SkyLynManualHold";
 
 #[derive(Clone)]
 struct Request {
@@ -42,7 +49,9 @@ struct State {
     active: Option<(ActorId, TaskId, i64)>,
     last_frame: Option<u64>,
     run: Option<host::Session>,
-    suspended: Option<host::SuspendedOrders>,
+    suspended: BTreeMap<i64,host::SuspendedOrders>,
+    protected:seat::ManualHolds,
+    hold_key:i32,
     front_key: i32,
     reinforce_key: i32,
     economy_key: i32,
@@ -62,7 +71,9 @@ impl Default for State {
             active: None,
             last_frame: None,
             run: None,
-            suspended: None,
+            suspended:BTreeMap::new(),
+            protected:Default::default(),
+            hold_key:-1,
             front_key: -1,
             reinforce_key: -1,
             economy_key: -1,
@@ -81,8 +92,9 @@ impl State {
         self.epoch = self.epoch.saturating_add(1);
         self.delegation.forces = false;
         self.delegation.production = false;
+        self.delegation.abilities = false;
         if let Some(session) = self.run.take() {
-            self.suspended = Some(session.suspend());
+            self.suspended.insert(session.viewer,session.suspend());
         }
         // No Stop: cancelling the controller does not undo an admitted native action.
     }
@@ -152,7 +164,7 @@ fn snapshot(st: &State, id: ActorId, viewer: i64, now: u64) -> World {
         ..World::default()
     };
     if let Some(me) = allowed_viewer().filter(|me| me.0 == viewer) {
-        if id.session == st.session {
+        if id.session == st.session && !st.protected.contains(viewer,id.native) {
             if let Some(facts) = read_unit(me, id, &st.delegation) {
                 world.authority.allowed.insert((id, Domain::Forces));
                 world.actors.insert(id, facts);
@@ -174,43 +186,29 @@ fn snapshot(st: &State, id: ActorId, viewer: i64, now: u64) -> World {
 }
 /// Only one explicitly selected own unit is accepted. Truncated enumeration
 /// never masquerades as a complete selection.
-fn selected_one(me: House) -> Option<Techno> {
-    let mut find = Find::objects()
-        .owned_by(me)
-        .where_prop(Prop::OnMap, Op::Eq, 1);
-    let mut after = 0;
-    let mut page = [NO_HANDLE; 32];
-    let mut selected = None;
-    for _ in 0..MAX_SCAN_PAGES {
-        if client::budget_left() < MIN_BUDGET {
-            return None;
+fn selected_actors(me:House)->Option<Vec<i64>>{
+    use skylyn::core::snapshot::{scan,Incomplete};
+    let now=client::frame();
+    let mut find=Find::objects().owned_by(me).where_prop(Prop::OnMap,Op::Eq,1);
+    let rows=scan::<128>(MAX_SCAN_PAGES,|after,page|{
+        if client::budget_left()<MIN_BUDGET{return Err(Incomplete::Budget);}
+        client::find_page(&mut find,page,after).map_err(|_|Incomplete::Host)
+    }).complete().ok()?;
+    let mut selected=Vec::new();
+    for raw in rows{
+        if client::budget_left()<MIN_BUDGET{return None;}
+        let obj=Techno(raw);
+        match client::get(obj,Prop::Selected){
+            Ok(0)=>{},
+            Ok(1) if client::get(obj,Prop::Owner)==Ok(me.0)=>selected.push(raw),
+            _=>return None,
         }
-        let (n, next) = client::find_page(&mut find, &mut page, after).ok()?;
-        if n > page.len() {
-            return None;
-        }
-        for &raw in &page[..n] {
-            let obj = Techno(raw);
-            match client::get(obj, Prop::Selected) {
-                Ok(0) => {}
-                Ok(1) => {
-                    if selected.is_some() {
-                        return None;
-                    }
-                    selected = Some(obj);
-                }
-                _ => return None,
-            }
-        }
-        if next == 0 {
-            return selected;
-        }
-        if next == after {
-            return None;
-        }
-        after = next;
     }
-    None
+    (client::frame()==now&&allowed_viewer()==Some(me)).then_some(selected)
+}
+fn selected_one(me:House)->Option<Techno>{
+    let selected=selected_actors(me)?;
+    (selected.len()==1).then(||Techno(selected[0]))
 }
 /// L4 movement execution. The writer is private to this adapter. No method
 /// other than Native is implemented; fixture flight/burrow edges aren't
@@ -220,7 +218,7 @@ impl CommandSink<Action> for Port<'_> {
         let Some(me) = allowed_viewer().filter(|h| h.0 == self.me) else {
             return false;
         };
-        if id.session != self.session || client::budget_left() < MIN_BUDGET {
+        if id.session != self.session || self.protected.contains(&id.native) || u64::try_from(client::frame()).ok()!=Some(self.frame) || client::budget_left() < MIN_BUDGET {
             return false;
         }
         let Some(facts) = read_unit(me, id, &self.delegation) else {
@@ -238,7 +236,7 @@ impl CommandSink<Action> for Port<'_> {
                 to,
                 mode: Mode::Native,
             } if to.0 != NO_HANDLE => {
-                let result = send(me, &Order::move_to(&[Techno(id.native)], Cell(to.0)));
+                let result = send(me, &Order::move_to(&[Techno(id.native)], Cell(to.0)),Techno(id.native),Domain::Forces,self.delegation,false);
                 client::log(&format!(
                     "skylyn move submit: {}",
                     if result { "submitted" } else { "rejected" }
@@ -262,6 +260,9 @@ fn start() {
         let cancellable = Local::register_hotkey(CANCEL, "Ctrl+Alt+X").is_ok()
             && Hotkey::id(CANCEL).is_ok_and(|id| id >= 0);
         let _ = Local::register_hotkey(SCOPE, "Ctrl+Alt+G");
+        if cancellable&&Local::register_hotkey(HOLD,"Ctrl+Alt+H").is_ok(){
+            st.hold_key=Hotkey::id(HOLD).unwrap_or(-1);
+        }
         if cancellable && Local::register_hotkey("SkyLynEconomy", "Ctrl+Alt+E").is_ok() {
             st.economy_key = Hotkey::id("SkyLynEconomy").unwrap_or(-1);
         }
@@ -288,6 +289,21 @@ fn on_hotkey(e: &ClientEventRecord) {
         if st.cancel_key >= 0 && e.id == st.cancel_key {
             st.cancel();
             announce("SkyLyn: cancelled; no new orders");
+            return;
+        }
+        if st.hold_key>=0&&e.id==st.hold_key{
+            let Some(me)=allowed_viewer()else{return;};
+            let Some(selected)=selected_actors(me)else{
+                announce("SkyLyn: incomplete selection; manual holds unchanged");return;
+            };
+            let Some(held)=st.protected.toggle(me.0,&selected)else{
+                announce("SkyLyn: select units to reserve or release");return;
+            };
+            // Cancel live grants without issuing Stop; already queued effects
+            // remain in same-house recovery. Holds persist through rearming.
+            st.cancel();
+            announce(if held{"SkyLyn: selected units reserved for player"}
+                else{"SkyLyn: selected holds released; rearm explicitly"});
             return;
         }
         if st.scope_key >= 0 && e.id == st.scope_key {
@@ -323,6 +339,7 @@ fn on_hotkey(e: &ClientEventRecord) {
                 return;
             };
             st.cancel();
+            st.session=st.session.saturating_add(1);
             st.delegation.forces = true;
             st.delegation.production = true;
             st.run = Some(host::Session {
@@ -336,7 +353,7 @@ fn on_hotkey(e: &ClientEventRecord) {
                 expires: now.saturating_add(10800),
                 runtime: skylyn::ra2::runtime::Runtime::new(now, st.session, st.epoch),
             });
-            let suspended = st.suspended.take();
+            let suspended = st.suspended.remove(&me.0);
             st.run.as_mut().unwrap().restore(suspended);
             announce(if combat {
                 "SkyLyn: economy, production and ground combat delegated. Ctrl+Alt+X cancels"
@@ -367,6 +384,9 @@ fn on_hotkey(e: &ClientEventRecord) {
             announce("SkyLyn: select exactly one own unit");
             return;
         };
+        if st.protected.contains(me.0,unit.0){
+            announce("SkyLyn: held unit; release with Ctrl+Alt+H first");return;
+        }
         let Ok(target) = Cursor::cell() else {
             return;
         };
@@ -424,6 +444,12 @@ fn on_sim_event(e: &ClientEventRecord) {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
             if st.run.as_ref().is_some_and(|o| o.viewer == sim.house) {
+                // The native event is per actor when subject is nonzero.
+                // A house-wide order still yields the entire opening.
+                if sim.subject!=NO_HANDLE&&allowed_viewer()==Some(House(sim.house))
+                    &&client::get(Techno(sim.subject),Prop::Owner)==Ok(sim.house){
+                    st.protected.reserve(sim.house,sim.subject);
+                }
                 st.cancel();
                 announce("SkyLyn: player control");
                 return;
@@ -436,6 +462,10 @@ fn on_sim_event(e: &ClientEventRecord) {
                     .active
                     .is_some_and(|(id, _, viewer)| id.native == sim.subject && viewer == sim.house);
             if matches {
+                if sim.subject!=NO_HANDLE&&allowed_viewer()==Some(House(sim.house))
+                    &&client::get(Techno(sim.subject),Prop::Owner)==Ok(sim.house){
+                    st.protected.reserve(sim.house,sim.subject);
+                }
                 st.cancel();
             }
         });
@@ -449,7 +479,8 @@ fn render(_dt: f32, _alpha: f32) {
         let mut st = s.borrow_mut();
         if st.last_frame.is_some_and(|t| now < t) {
             st.cancel();
-            st.suspended = None;
+            st.suspended.clear();
+            st.protected.clear_match();
             st.session = st.session.saturating_add(1);
             st.brain = Controller::default();
         }
@@ -493,9 +524,33 @@ fn render(_dt: f32, _alpha: f32) {
             return;
         };
         let world = snapshot(&st, id, viewer, now);
+        let protected=st.protected.for_house(viewer);
         let mut writer = Port {
+            frame:now,
+            protected:&protected,
+            expansion_recruit:None,
+            observed_expansion:None,
+            initial_sites:&[],
+            observed_long_game:None,
+            observed_ability:None,
+            ability_hazards:Vec::new(),
+            ability_protected:std::collections::BTreeSet::new(),
+            observed_economy:None,
+            observed_maintenance:None,
+            observed_ground_ops:None,
+            observed_hospital:None,
+            observed_theater:None,
+            observed_specialists: None,
+            blocked_specialist: Vec::new(),
+            specialist_quote: None,
+            observed_mobility: None,
             observed_front: None,
+            defense_preflight: Default::default(),
+            regional_preflight:None,
+            shipyard_preflight:None,
+            auxiliary_quotes:Vec::new(),
             committed: 0,
+            purchase_quotes: Default::default(),
             identities: None,
             economy: false,
             combat: false,

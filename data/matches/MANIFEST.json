@@ -1,427 +1,427 @@
 {
-  "generated": "2026-12-16T09:33:39",
-  "policy": "结构化数据(json/jsonl/csv)原文件入库；大体积 log/zip/rar 仅登记路径与大小，不搬入仓库",
+  "generated": "2026-12-18T07:25:00",
+  "policy": "\u7ed3\u6784\u5316\u6570\u636e(json/jsonl/csv)\u539f\u6587\u4ef6\u5165\u5e93\uff1b\u5927\u4f53\u79ef log/zip/rar \u4ec5\u767b\u8bb0\u8def\u5f84\u4e0e\u5927\u5c0f\uff0c\u4e0d\u642c\u5165\u4ed3\u5e93",
   "sources": {
     "autoplay-results": {
       "original_path": "E:/Projects/vera20k-autoplay-v4/target/autoplay-results",
-      "archived_path": "E:/Projects/skylyn-vera20k/data/matches/autoplay-results",
+      "archived_path": "E:/Projects/skylyn-vera20k/data/matches/legacy",
       "kept_files": 1286,
       "kept_bytes": 4411770,
       "file_index": [
         {
-          "path": "able-limbo.jsonl",
+          "path": "misc/able-limbo.jsonl",
           "bytes": 1820
         },
         {
-          "path": "adv32.jsonl",
+          "path": "misc/adv32.jsonl",
           "bytes": 1819
         },
         {
-          "path": "after-census.jsonl",
+          "path": "misc/after-census.jsonl",
           "bytes": 1204
         },
         {
-          "path": "anchor.jsonl",
+          "path": "misc/anchor.jsonl",
           "bytes": 1825
         },
         {
-          "path": "army20.jsonl",
+          "path": "misc/army20.jsonl",
           "bytes": 3648
         },
         {
-          "path": "back10.jsonl",
+          "path": "misc/back10.jsonl",
           "bytes": 1815
         },
         {
-          "path": "back1200.jsonl",
+          "path": "misc/back1200.jsonl",
           "bytes": 1823
         },
         {
-          "path": "back1200b.jsonl",
+          "path": "misc/back1200b.jsonl",
           "bytes": 1823
         },
         {
-          "path": "back1200c.jsonl",
+          "path": "misc/back1200c.jsonl",
           "bytes": 1823
         },
         {
-          "path": "back1200d.jsonl",
+          "path": "misc/back1200d.jsonl",
           "bytes": 1815
         },
         {
-          "path": "base-858a8ec.jsonl",
+          "path": "misc/base-858a8ec.jsonl",
           "bytes": 1825
         },
         {
-          "path": "baseline-v1.jsonl",
+          "path": "misc/baseline-v1.jsonl",
           "bytes": 591
         },
         {
-          "path": "baseline-v1.txt",
+          "path": "misc/baseline-v1.txt",
           "bytes": 482
         },
         {
-          "path": "baseline-v2.jsonl",
+          "path": "misc/baseline-v2.jsonl",
           "bytes": 1824
         },
         {
-          "path": "canhurt.jsonl",
+          "path": "misc/canhurt.jsonl",
           "bytes": 3639
         },
         {
-          "path": "centroid.jsonl",
+          "path": "misc/centroid.jsonl",
           "bytes": 3650
         },
         {
-          "path": "compare_runs.py",
+          "path": "misc/compare_runs.py",
           "bytes": 2404
         },
         {
-          "path": "compare_v48_v52.py",
+          "path": "misc/compare_v48_v52.py",
           "bytes": 2168
         },
         {
-          "path": "defend-raid.jsonl",
+          "path": "misc/defend-raid.jsonl",
           "bytes": 1823
         },
         {
-          "path": "defend12-b.jsonl",
+          "path": "misc/defend12-b.jsonl",
           "bytes": 1823
         },
         {
-          "path": "defend12.jsonl",
+          "path": "misc/defend12.jsonl",
           "bytes": 1823
         },
         {
-          "path": "deploy-pickup.jsonl",
+          "path": "misc/deploy-pickup.jsonl",
           "bytes": 3669
         },
         {
-          "path": "depot-nearest.jsonl",
+          "path": "misc/depot-nearest.jsonl",
           "bytes": 3636
         },
         {
-          "path": "dropheld.jsonl",
+          "path": "misc/dropheld.jsonl",
           "bytes": 3649
         },
         {
-          "path": "field-army.jsonl",
+          "path": "misc/field-army.jsonl",
           "bytes": 3639
         },
         {
-          "path": "finish.jsonl",
+          "path": "misc/finish.jsonl",
           "bytes": 3645
         },
         {
-          "path": "finish4.jsonl",
+          "path": "misc/finish4.jsonl",
           "bytes": 1827
         },
         {
-          "path": "fistanchor.jsonl",
+          "path": "misc/fistanchor.jsonl",
           "bytes": 3649
         },
         {
-          "path": "fresh3-1150.jsonl",
+          "path": "misc/fresh3-1150.jsonl",
           "bytes": 1826
         },
         {
-          "path": "fresh3.jsonl",
+          "path": "misc/fresh3.jsonl",
           "bytes": 1824
         },
         {
-          "path": "garrison-cap.jsonl",
+          "path": "misc/garrison-cap.jsonl",
           "bytes": 1824
         },
         {
-          "path": "harv3.jsonl",
+          "path": "misc/harv3.jsonl",
           "bytes": 1825
         },
         {
-          "path": "harv4.jsonl",
+          "path": "misc/harv4.jsonl",
           "bytes": 1830
         },
         {
-          "path": "history.jsonl",
+          "path": "misc/history.jsonl",
           "bytes": 1689
         },
         {
-          "path": "hopeless-armed.jsonl",
+          "path": "misc/hopeless-armed.jsonl",
           "bytes": 1822
         },
         {
-          "path": "hopeless-stalled.jsonl",
+          "path": "misc/hopeless-stalled.jsonl",
           "bytes": 1825
         },
         {
-          "path": "hopeless.jsonl",
+          "path": "misc/hopeless.jsonl",
           "bytes": 1822
         },
         {
-          "path": "idle-front.jsonl",
+          "path": "misc/idle-front.jsonl",
           "bytes": 3666
         },
         {
-          "path": "live-standing.jsonl",
+          "path": "misc/live-standing.jsonl",
           "bytes": 1832
         },
         {
-          "path": "live-targets.jsonl",
+          "path": "misc/live-targets.jsonl",
           "bytes": 1832
         },
         {
-          "path": "mopup-empty.jsonl",
+          "path": "misc/mopup-empty.jsonl",
           "bytes": 1825
         },
         {
-          "path": "mopup12.jsonl",
+          "path": "misc/mopup12.jsonl",
           "bytes": 1828
         },
         {
-          "path": "mopup16.jsonl",
+          "path": "misc/mopup16.jsonl",
           "bytes": 1823
         },
         {
-          "path": "move-mission.jsonl",
+          "path": "misc/move-mission.jsonl",
           "bytes": 1837
         },
         {
-          "path": "neutral-am.jsonl",
+          "path": "misc/neutral-am.jsonl",
           "bytes": 3636
         },
         {
-          "path": "neutral-am2.jsonl",
+          "path": "misc/neutral-am2.jsonl",
           "bytes": 3636
         },
         {
-          "path": "neutral.jsonl",
+          "path": "misc/neutral.jsonl",
           "bytes": 3649
         },
         {
-          "path": "postmerge-majority.jsonl",
+          "path": "misc/postmerge-majority.jsonl",
           "bytes": 3657
         },
         {
-          "path": "push-army.jsonl",
+          "path": "misc/push-army.jsonl",
           "bytes": 1827
         },
         {
-          "path": "push-census.jsonl",
+          "path": "misc/push-census.jsonl",
           "bytes": 1213
         },
         {
-          "path": "push-census2.jsonl",
+          "path": "misc/push-census2.jsonl",
           "bytes": 1213
         },
         {
-          "path": "push-lock.jsonl",
+          "path": "misc/push-lock.jsonl",
           "bytes": 1821
         },
         {
-          "path": "push1000.jsonl",
+          "path": "misc/push1000.jsonl",
           "bytes": 1824
         },
         {
-          "path": "push1100.jsonl",
+          "path": "misc/push1100.jsonl",
           "bytes": 1825
         },
         {
-          "path": "raid-detachment-2.jsonl",
+          "path": "misc/raid-detachment-2.jsonl",
           "bytes": 1825
         },
         {
-          "path": "raid-detachment.jsonl",
+          "path": "misc/raid-detachment.jsonl",
           "bytes": 2431
         },
         {
-          "path": "raid-scale.jsonl",
+          "path": "misc/raid-scale.jsonl",
           "bytes": 1823
         },
         {
-          "path": "raid8.jsonl",
+          "path": "misc/raid8.jsonl",
           "bytes": 1833
         },
         {
-          "path": "rally20.jsonl",
+          "path": "misc/rally20.jsonl",
           "bytes": 1815
         },
         {
-          "path": "rally20w.jsonl",
+          "path": "misc/rally20w.jsonl",
           "bytes": 1815
         },
         {
-          "path": "reach-attack.jsonl",
+          "path": "misc/reach-attack.jsonl",
           "bytes": 3657
         },
         {
-          "path": "reach-target.jsonl",
+          "path": "misc/reach-target.jsonl",
           "bytes": 1825
         },
         {
-          "path": "recheck-base.jsonl",
+          "path": "misc/recheck-base.jsonl",
           "bytes": 1825
         },
         {
-          "path": "refinery-early.jsonl",
+          "path": "misc/refinery-early.jsonl",
           "bytes": 3648
         },
         {
-          "path": "refinery-reserve.jsonl",
+          "path": "misc/refinery-reserve.jsonl",
           "bytes": 1824
         },
         {
-          "path": "retreat600.jsonl",
+          "path": "misc/retreat600.jsonl",
           "bytes": 1834
         },
         {
-          "path": "revert-adv32.jsonl",
+          "path": "misc/revert-adv32.jsonl",
           "bytes": 1820
         },
         {
-          "path": "revert-harv4.jsonl",
+          "path": "misc/revert-harv4.jsonl",
           "bytes": 1815
         },
         {
-          "path": "revert-hopeless.jsonl",
+          "path": "misc/revert-hopeless.jsonl",
           "bytes": 1825
         },
         {
-          "path": "revert-lock.jsonl",
+          "path": "misc/revert-lock.jsonl",
           "bytes": 1825
         },
         {
-          "path": "revert-mopup.jsonl",
+          "path": "misc/revert-mopup.jsonl",
           "bytes": 606
         },
         {
-          "path": "revert-move.jsonl",
+          "path": "misc/revert-move.jsonl",
           "bytes": 1820
         },
         {
-          "path": "revert-neutral.jsonl",
+          "path": "misc/revert-neutral.jsonl",
           "bytes": 3639
         },
         {
-          "path": "revert-push-army.jsonl",
+          "path": "misc/revert-push-army.jsonl",
           "bytes": 606
         },
         {
-          "path": "revert-raid8.jsonl",
+          "path": "misc/revert-raid8.jsonl",
           "bytes": 1823
         },
         {
-          "path": "revert-reach.jsonl",
+          "path": "misc/revert-reach.jsonl",
           "bytes": 3637
         },
         {
-          "path": "revert-refearly.jsonl",
+          "path": "misc/revert-refearly.jsonl",
           "bytes": 3639
         },
         {
-          "path": "revert-wave.jsonl",
+          "path": "misc/revert-wave.jsonl",
           "bytes": 1815
         },
         {
-          "path": "revert.jsonl",
+          "path": "misc/revert.jsonl",
           "bytes": 606
         },
         {
-          "path": "revert1150.jsonl",
+          "path": "misc/revert1150.jsonl",
           "bytes": 1823
         },
         {
-          "path": "revert2.jsonl",
+          "path": "misc/revert2.jsonl",
           "bytes": 606
         },
         {
-          "path": "seed10-lock2.jsonl",
+          "path": "misc/seed10-lock2.jsonl",
           "bytes": 608
         },
         {
-          "path": "seed24301-smoke.json",
+          "path": "misc/seed24301-smoke.json",
           "bytes": 23759
         },
         {
-          "path": "sendhome36.jsonl",
+          "path": "misc/sendhome36.jsonl",
           "bytes": 1825
         },
         {
-          "path": "six-1200.jsonl",
+          "path": "misc/six-1200.jsonl",
           "bytes": 3639
         },
         {
-          "path": "six-fallback.jsonl",
+          "path": "misc/six-fallback.jsonl",
           "bytes": 3655
         },
         {
-          "path": "six-struct.jsonl",
+          "path": "misc/six-struct.jsonl",
           "bytes": 3639
         },
         {
-          "path": "six-verify.jsonl",
+          "path": "misc/six-verify.jsonl",
           "bytes": 3639
         },
         {
-          "path": "smoke.jsonl",
+          "path": "misc/smoke.jsonl",
           "bytes": 1109
         },
         {
-          "path": "sq19.jsonl",
+          "path": "misc/sq19.jsonl",
           "bytes": 611
         },
         {
-          "path": "sq19b.jsonl",
+          "path": "misc/sq19b.jsonl",
           "bytes": 611
         },
         {
-          "path": "stagger10.jsonl",
+          "path": "misc/stagger10.jsonl",
           "bytes": 1815
         },
         {
-          "path": "stagger10b.jsonl",
+          "path": "misc/stagger10b.jsonl",
           "bytes": 1815
         },
         {
-          "path": "stagger20.jsonl",
+          "path": "misc/stagger20.jsonl",
           "bytes": 1838
         },
         {
-          "path": "stagger6.jsonl",
+          "path": "misc/stagger6.jsonl",
           "bytes": 1829
         },
         {
-          "path": "sup1150.jsonl",
+          "path": "misc/sup1150.jsonl",
           "bytes": 1834
         },
         {
-          "path": "sup1150b.jsonl",
+          "path": "misc/sup1150b.jsonl",
           "bytes": 1829
         },
         {
-          "path": "sup1175.jsonl",
+          "path": "misc/sup1175.jsonl",
           "bytes": 1819
         },
         {
-          "path": "unreachable.jsonl",
+          "path": "misc/unreachable.jsonl",
           "bytes": 3636
         },
         {
-          "path": "vanguard.jsonl",
+          "path": "misc/vanguard.jsonl",
           "bytes": 3636
         },
         {
-          "path": "wave8.jsonl",
+          "path": "misc/wave8.jsonl",
           "bytes": 1825
         },
         {
-          "path": "winnable.jsonl",
+          "path": "misc/winnable.jsonl",
           "bytes": 1823
         },
         {
-          "path": "winnable12.jsonl",
+          "path": "misc/winnable12.jsonl",
           "bytes": 1823
         },
         {
-          "path": "yardpack.jsonl",
+          "path": "misc/yardpack.jsonl",
           "bytes": 1828
         },
         {
@@ -5156,7 +5156,7 @@
     },
     "autoplay-runs": {
       "original_path": "G:/Projects/_E_Projects/vera20k-autoplay-v4/autoplay-runs",
-      "archived_path": "E:/Projects/skylyn-vera20k/data/matches/autoplay-results/runs",
+      "archived_path": "E:/Projects/skylyn-vera20k/data/matches/legacy",
       "kept_files": 1176,
       "kept_bytes": 4924443,
       "file_index": [
@@ -9865,6 +9865,148 @@
           "bytes": 3019
         }
       ]
+    },
+    "skylyn": {
+      "original_path": "three diagnostic runs: target/wasm120-* + target/country-challenge-r12 (this repo) + autoplay-runs/country-challenge-baseline (vera20k-autoplay-v4)",
+      "archived_path": "E:/Projects/skylyn-vera20k/data/matches/skylyn",
+      "file_index": [
+        {
+          "path": "country-challenge-baseline/REPORT.md",
+          "bytes": 4245
+        },
+        {
+          "path": "country-challenge-baseline/results.csv",
+          "bytes": 2116
+        },
+        {
+          "path": "country-challenge-baseline/run.json",
+          "bytes": 930
+        },
+        {
+          "path": "country-challenge-baseline/summary.json",
+          "bytes": 3346
+        },
+        {
+          "path": "country-challenge-baseline/vs_america.log",
+          "bytes": 1768254
+        },
+        {
+          "path": "country-challenge-baseline/vs_cuba.log",
+          "bytes": 1235965
+        },
+        {
+          "path": "country-challenge-baseline/vs_france.log",
+          "bytes": 2015289
+        },
+        {
+          "path": "country-challenge-baseline/vs_germany.log",
+          "bytes": 2224790
+        },
+        {
+          "path": "country-challenge-baseline/vs_greatbritain.log",
+          "bytes": 1853846
+        },
+        {
+          "path": "country-challenge-baseline/vs_iraq.log",
+          "bytes": 909773
+        },
+        {
+          "path": "country-challenge-baseline/vs_korea.log",
+          "bytes": 1682175
+        },
+        {
+          "path": "country-challenge-baseline/vs_libya.log",
+          "bytes": 943482
+        },
+        {
+          "path": "country-challenge-baseline/vs_russia.log",
+          "bytes": 1140006
+        },
+        {
+          "path": "country-challenge-baseline/vs_yuri.log",
+          "bytes": 3382102
+        },
+        {
+          "path": "country-challenge-r12/results.csv",
+          "bytes": 1907
+        },
+        {
+          "path": "country-challenge-r12/run.json",
+          "bytes": 1294
+        },
+        {
+          "path": "country-challenge-r12/summary.json",
+          "bytes": 3442
+        },
+        {
+          "path": "country-challenge-r12/vs_america.log",
+          "bytes": 148228
+        },
+        {
+          "path": "country-challenge-r12/vs_cuba.log",
+          "bytes": 123341
+        },
+        {
+          "path": "country-challenge-r12/vs_france.log",
+          "bytes": 134516
+        },
+        {
+          "path": "country-challenge-r12/vs_germany.log",
+          "bytes": 137445
+        },
+        {
+          "path": "country-challenge-r12/vs_greatbritain.log",
+          "bytes": 167936
+        },
+        {
+          "path": "country-challenge-r12/vs_iraq.log",
+          "bytes": 173547
+        },
+        {
+          "path": "country-challenge-r12/vs_korea.log",
+          "bytes": 160274
+        },
+        {
+          "path": "country-challenge-r12/vs_libya.log",
+          "bytes": 123341
+        },
+        {
+          "path": "country-challenge-r12/vs_russia.log",
+          "bytes": 125822
+        },
+        {
+          "path": "country-challenge-r12/vs_yuri.log",
+          "bytes": 155112
+        },
+        {
+          "path": "wasm120/results-dev-full.csv",
+          "bytes": 17330
+        },
+        {
+          "path": "wasm120/results-final.csv",
+          "bytes": 17981
+        },
+        {
+          "path": "wasm120/results-rerun.csv",
+          "bytes": 2261
+        },
+        {
+          "path": "wasm120/run-dev-full.json",
+          "bytes": 614
+        },
+        {
+          "path": "wasm120/summary-dev-full.json",
+          "bytes": 4764
+        },
+        {
+          "path": "wasm120/summary-final.json",
+          "bytes": 2021
+        },
+        {
+          "path": "wasm120/summary-rerun.json",
+          "bytes": 1252
+        }
+      ]
     }
   },
   "large_files_skipped": [
@@ -9876,19 +10018,19 @@
     },
     {
       "source": "autoplay-results",
-      "path": "V52基准.zip",
+      "path": "V52\u57fa\u51c6.zip",
       "bytes": 5914848,
       "mtime": "2026-11-26T02:01:49"
     },
     {
       "source": "autoplay-results",
-      "path": "v66基准.zip",
+      "path": "v66\u57fa\u51c6.zip",
       "bytes": 8272990,
       "mtime": "2026-11-27T10:56:11"
     },
     {
       "source": "autoplay-results",
-      "path": "合集基线测试.zip",
+      "path": "\u5408\u96c6\u57fa\u7ebf\u6d4b\u8bd5.zip",
       "bytes": 123539208,
       "mtime": "2026-12-02T21:04:59"
     },
@@ -13338,7 +13480,7 @@
     },
     {
       "source": "autoplay-results",
-      "path": "v48/v48基线.zip",
+      "path": "v48/v48\u57fa\u7ebf.zip",
       "bytes": 6915541,
       "mtime": "2026-11-25T21:46:51"
     },
@@ -17028,7 +17170,7 @@
     },
     {
       "source": "autoplay-runs",
-      "path": "ap010之后的基线测试.zip",
+      "path": "ap010\u4e4b\u540e\u7684\u57fa\u7ebf\u6d4b\u8bd5.zip",
       "bytes": 183756133,
       "mtime": "2026-12-08T02:30:15"
     },
@@ -23982,14 +24124,14 @@
     }
   ],
   "totals": {
-    "archived_files": 2462,
-    "archived_bytes": 9336213,
+    "archived_files": 2496,
+    "archived_bytes": 28004960,
     "skipped_large_files": 2352,
     "skipped_large_bytes": 3227072353
   },
   "notes": [
-    {
-      "2026-12-17": "autoplay-runs（G盘 11 个批次）已并入 autoplay-results/runs/；source 字段保留原始来源，file_index 路径相对 archived_path"
-    }
+    "\u76ee\u5f55\u7ed3\u6784\uff1adata/matches \u4e0b skylyn/\uff08\u4e09\u8f6e\u8bca\u65ad\u6d4b\u8bd5\uff09\u3001legacy/\uff08\u539f autoplay-results\uff0c\u5168\u90e8 legacy \u5de5\u5177\u4ea7\u7269\uff1b\u5386\u53f2\u6279\u6b21\u5df2\u5e73\u94fa\u5230 legacy/ \u6839\uff0c\u6839\u76ee\u5f55\u6563\u4ef6\u5f52\u5165 misc/\uff09\u3002",
+    "legacy \u7684 file_index \u4e2d misc/ \u524d\u7f00\u4e3a\u539f autoplay-results \u6839\u76ee\u5f55\u6563\u4ef6\uff08100 jsonl + 2 py + 1 txt + 1 json\uff09\uff0c\u5747\u4e3a autoplay_check \u9010\u573a\u8bca\u65ad\u8f93\u51fa\u3002",
+    "skylyn \u4e09\u8f6e\u4e3a\u8bca\u65ad\u5bf9\u7167\uff0c\u53e3\u5f84\u4e0e legacy \u5386\u53f2 V41 \u4e0d\u540c\uff0c\u4e0d\u80fd\u6df7\u7b97\u80dc\u7387\uff1b\u8be6\u89c1 README.md\u3002"
   ]
 }

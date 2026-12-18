@@ -1,0 +1,244 @@
+﻿property,id,sdk_source,latest_adapter_lexical_uses
+Type,0,rust/vera20k-sdk/src/props.rs:11,adapters/shared/host.rs:281; adapters/shared/host.rs:460; adapters/vera20k-copilot/src/lib.rs:123
+Owner,1,rust/vera20k-sdk/src/props.rs:12,adapters/shared/host.rs:453; adapters/vera20k-bot/src/probe.rs:41; adapters/vera20k-copilot/src/lib.rs:116
+Category,2,rust/vera20k-sdk/src/props.rs:13,adapters/shared/host.rs:122; adapters/shared/host.rs:137; adapters/shared/host.rs:343; adapters/shared/host/front.rs:29; adapters/shared/host/reinforce.rs:29; adapters/shared/host/reinforce.rs:109; adapters/shared/host/service.rs:99; adapters/vera20k-copilot/src/lib.rs:127
+Health,3,rust/vera20k-sdk/src/props.rs:14,
+Strength,4,rust/vera20k-sdk/src/props.rs:15,
+HealthPercent,5,rust/vera20k-sdk/src/props.rs:16,adapters/shared/host.rs:280; adapters/shared/host.rs:455; adapters/shared/host/front.rs:12; adapters/shared/host/front.rs:88; adapters/vera20k-copilot/src/lib.rs:118
+X,6,rust/vera20k-sdk/src/props.rs:17,
+Y,7,rust/vera20k-sdk/src/props.rs:18,
+Z,8,rust/vera20k-sdk/src/props.rs:19,
+Cell,9,rust/vera20k-sdk/src/props.rs:20,adapters/shared/host.rs:311; adapters/shared/host.rs:529; adapters/shared/host.rs:545; adapters/shared/host.rs:590; adapters/shared/host/front.rs:36; adapters/shared/host/front.rs:83; adapters/shared/host/front.rs:124; adapters/shared/host/front.rs:155; adapters/shared/host/front.rs:164; adapters/shared/host/front.rs:238; adapters/shared/host/service.rs:58; adapters/vera20k-copilot/src/lib.rs:135
+Layer,10,rust/vera20k-sdk/src/props.rs:21,
+LandType,11,rust/vera20k-sdk/src/props.rs:22,
+Mission,12,rust/vera20k-sdk/src/props.rs:23,adapters/shared/host.rs:234; adapters/shared/host/front.rs:172; adapters/shared/host/service.rs:129
+Target,13,rust/vera20k-sdk/src/props.rs:24,adapters/shared/host.rs:517; adapters/shared/host/front.rs:99
+Rank,14,rust/vera20k-sdk/src/props.rs:25,
+Experience,15,rust/vera20k-sdk/src/props.rs:26,
+Ammo,16,rust/vera20k-sdk/src/props.rs:27,
+Storage,17,rust/vera20k-sdk/src/props.rs:28,adapters/shared/host/service.rs:36
+Transport,18,rust/vera20k-sdk/src/props.rs:29,
+PassengerCount,19,rust/vera20k-sdk/src/props.rs:30,adapters/shared/host/front.rs:52; adapters/shared/host/front.rs:169
+TransportSpaceLeft,20,rust/vera20k-sdk/src/props.rs:31,
+Team,21,rust/vera20k-sdk/src/props.rs:32,
+Tag,22,rust/vera20k-sdk/src/props.rs:33,
+DisguiseType,23,rust/vera20k-sdk/src/props.rs:34,
+DisguiseOwner,24,rust/vera20k-sdk/src/props.rs:35,
+Cloaked,25,rust/vera20k-sdk/src/props.rs:36,
+Moving,26,rust/vera20k-sdk/src/props.rs:37,adapters/shared/host.rs:232
+Facing,27,rust/vera20k-sdk/src/props.rs:38,
+TurretFacing,28,rust/vera20k-sdk/src/props.rs:39,
+Armor,29,rust/vera20k-sdk/src/props.rs:40,
+Online,30,rust/vera20k-sdk/src/props.rs:41,
+Selected,31,rust/vera20k-sdk/src/props.rs:42,adapters/vera20k-copilot/src/lib.rs:6; adapters/vera20k-copilot/src/lib.rs:194
+Relation,32,rust/vera20k-sdk/src/props.rs:43,adapters/shared/host/front.rs:13
+NearbyEnemyCount,33,rust/vera20k-sdk/src/props.rs:44,
+TargetInRange,34,rust/vera20k-sdk/src/props.rs:45,adapters/shared/host.rs:518; adapters/shared/host/front.rs:106
+CanFireAtTarget,35,rust/vera20k-sdk/src/props.rs:46,adapters/shared/host/front.rs:105
+DoorOpen,36,rust/vera20k-sdk/src/props.rs:47,
+Animating,37,rust/vera20k-sdk/src/props.rs:48,
+ArmorMultiplier,38,rust/vera20k-sdk/src/props.rs:49,
+FirepowerMultiplier,39,rust/vera20k-sdk/src/props.rs:50,
+SpeedMultiplier,40,rust/vera20k-sdk/src/props.rs:51,
+ROFMultiplier,41,rust/vera20k-sdk/src/props.rs:52,
+WeaponRangeMultiplier,42,rust/vera20k-sdk/src/props.rs:53,
+WeaponRangeExtra,43,rust/vera20k-sdk/src/props.rs:54,
+TargetPriorityMultiplier,44,rust/vera20k-sdk/src/props.rs:55,
+CritMultiplier,45,rust/vera20k-sdk/src/props.rs:56,
+CritExtraChance,46,rust/vera20k-sdk/src/props.rs:57,
+DamageReceivedExtra,47,rust/vera20k-sdk/src/props.rs:58,
+ReflectDamagePercent,48,rust/vera20k-sdk/src/props.rs:59,
+RevengeWeapon,49,rust/vera20k-sdk/src/props.rs:60,
+PrimaryWeapon,50,rust/vera20k-sdk/src/props.rs:61,
+SecondaryWeapon,51,rust/vera20k-sdk/src/props.rs:62,
+Unkillable,52,rust/vera20k-sdk/src/props.rs:63,
+Cloakable,53,rust/vera20k-sdk/src/props.rs:64,
+ForceDecloak,54,rust/vera20k-sdk/src/props.rs:65,
+DisableWeapons,55,rust/vera20k-sdk/src/props.rs:66,
+DisableTargeting,56,rust/vera20k-sdk/src/props.rs:67,
+Selectable,57,rust/vera20k-sdk/src/props.rs:68,
+IgnoreOrders,58,rust/vera20k-sdk/src/props.rs:69,
+Targetable,59,rust/vera20k-sdk/src/props.rs:70,
+PenetratesForceShield,60,rust/vera20k-sdk/src/props.rs:71,
+ImmunityFlags,61,rust/vera20k-sdk/src/props.rs:72,
+TintColor,62,rust/vera20k-sdk/src/props.rs:73,
+TintIntensity,63,rust/vera20k-sdk/src/props.rs:74,
+LaserTrailType,64,rust/vera20k-sdk/src/props.rs:75,
+PowerOutage,65,rust/vera20k-sdk/src/props.rs:76,
+Property,66,rust/vera20k-sdk/src/props.rs:77,
+Op,67,rust/vera20k-sdk/src/props.rs:78,
+Value,68,rust/vera20k-sdk/src/props.rs:79,
+Remaining,69,rust/vera20k-sdk/src/props.rs:80,
+Source,70,rust/vera20k-sdk/src/props.rs:81,
+Group,71,rust/vera20k-sdk/src/props.rs:82,
+Origin,72,rust/vera20k-sdk/src/props.rs:83,
+VX,73,rust/vera20k-sdk/src/props.rs:84,
+VY,74,rust/vera20k-sdk/src/props.rs:85,
+VZ,75,rust/vera20k-sdk/src/props.rs:86,
+Data0,76,rust/vera20k-sdk/src/props.rs:87,
+Data1,77,rust/vera20k-sdk/src/props.rs:88,
+Name,78,rust/vera20k-sdk/src/props.rs:89,
+Country,79,rust/vera20k-sdk/src/props.rs:90,
+Side,80,rust/vera20k-sdk/src/props.rs:91,
+Index,81,rust/vera20k-sdk/src/props.rs:92,
+Money,82,rust/vera20k-sdk/src/props.rs:93,adapters/shared/host.rs:369; adapters/shared/host.rs:580
+PowerOutput,83,rust/vera20k-sdk/src/props.rs:94,adapters/shared/host.rs:414
+PowerDrain,84,rust/vera20k-sdk/src/props.rs:95,adapters/shared/host.rs:416
+LowPower,85,rust/vera20k-sdk/src/props.rs:96,
+TechLevel,86,rust/vera20k-sdk/src/props.rs:97,
+IsDefeated,87,rust/vera20k-sdk/src/props.rs:98,adapters/vera20k-bot/src/lib.rs:27; adapters/vera20k-copilot/src/lib.rs:100
+IsHuman,88,rust/vera20k-sdk/src/props.rs:99,
+IsCivilian,89,rust/vera20k-sdk/src/props.rs:100,
+Kills,90,rust/vera20k-sdk/src/props.rs:101,
+Losses,91,rust/vera20k-sdk/src/props.rs:102,
+AiTriggersActive,92,rust/vera20k-sdk/src/props.rs:103,
+Height,93,rust/vera20k-sdk/src/props.rs:104,
+Overlay,94,rust/vera20k-sdk/src/props.rs:105,
+Ore,95,rust/vera20k-sdk/src/props.rs:106,adapters/shared/host/service.rs:49; adapters/shared/host/service.rs:153
+Revealed,96,rust/vera20k-sdk/src/props.rs:107,adapters/shared/host/front.rs:223
+Placeable,97,rust/vera20k-sdk/src/props.rs:108,adapters/shared/host.rs:189; adapters/shared/host.rs:200
+CellTag,98,rust/vera20k-sdk/src/props.rs:109,
+Waypoint,99,rust/vera20k-sdk/src/props.rs:110,
+Buildable,100,rust/vera20k-sdk/src/props.rs:111,adapters/shared/host.rs:342; adapters/shared/host.rs:571; adapters/shared/host/reinforce.rs:108; adapters/shared/host/service.rs:98
+Enabled,101,rust/vera20k-sdk/src/props.rs:112,
+Damage,102,rust/vera20k-sdk/src/props.rs:113,adapters/shared/host/reinforce.rs:59
+ROF,103,rust/vera20k-sdk/src/props.rs:114,adapters/shared/host/reinforce.rs:59
+Burst,104,rust/vera20k-sdk/src/props.rs:115,
+MinimumRange,105,rust/vera20k-sdk/src/props.rs:116,
+Range,106,rust/vera20k-sdk/src/props.rs:117,adapters/shared/host/reinforce.rs:58
+CellSpread,107,rust/vera20k-sdk/src/props.rs:118,
+PercentAtMax,108,rust/vera20k-sdk/src/props.rs:119,
+Wall,109,rust/vera20k-sdk/src/props.rs:120,
+Wood,110,rust/vera20k-sdk/src/props.rs:121,
+Sparky,111,rust/vera20k-sdk/src/props.rs:122,
+Fire,112,rust/vera20k-sdk/src/props.rs:123,
+Conventional,113,rust/vera20k-sdk/src/props.rs:124,
+Rocker,114,rust/vera20k-sdk/src/props.rs:125,
+InfDeath,115,rust/vera20k-sdk/src/props.rs:126,
+Cost,116,rust/vera20k-sdk/src/props.rs:127,adapters/shared/host.rs:355; adapters/shared/host.rs:573; adapters/shared/host/reinforce.rs:117; adapters/shared/host/service.rs:108; adapters/shared/host/service.rs:121
+Speed,117,rust/vera20k-sdk/src/props.rs:128,adapters/shared/host/front.rs:79; adapters/vera20k-copilot/src/lib.rs:133
+ROT,118,rust/vera20k-sdk/src/props.rs:129,
+Points,119,rust/vera20k-sdk/src/props.rs:130,
+Soylent,120,rust/vera20k-sdk/src/props.rs:131,
+Crushable,121,rust/vera20k-sdk/src/props.rs:132,
+Selfhealing,122,rust/vera20k-sdk/src/props.rs:133,
+Explodes,123,rust/vera20k-sdk/src/props.rs:134,
+Power,124,rust/vera20k-sdk/src/props.rs:135,adapters/shared/host.rs:130; adapters/shared/host.rs:356
+Inaccurate,125,rust/vera20k-sdk/src/props.rs:136,
+Arcing,126,rust/vera20k-sdk/src/props.rs:137,
+Shadow,127,rust/vera20k-sdk/src/props.rs:138,
+Sight,128,rust/vera20k-sdk/src/props.rs:139,
+InitialAmmo,129,rust/vera20k-sdk/src/props.rs:140,
+Passengers,130,rust/vera20k-sdk/src/props.rs:141,adapters/shared/host/reinforce.rs:74
+SizeLimit,131,rust/vera20k-sdk/src/props.rs:142,
+Frame,132,rust/vera20k-sdk/src/props.rs:143,
+Difficulty,133,rust/vera20k-sdk/src/props.rs:144,
+GameMode,134,rust/vera20k-sdk/src/props.rs:145,
+PlayerCount,135,rust/vera20k-sdk/src/props.rs:146,
+MissionTimer,136,rust/vera20k-sdk/src/props.rs:147,
+MissionTimerRunning,137,rust/vera20k-sdk/src/props.rs:148,
+AmbientLight,138,rust/vera20k-sdk/src/props.rs:149,
+IonStormActive,139,rust/vera20k-sdk/src/props.rs:150,
+GameSpeed,140,rust/vera20k-sdk/src/props.rs:151,
+House,141,rust/vera20k-sdk/src/props.rs:152,
+Repeat,142,rust/vera20k-sdk/src/props.rs:153,
+MapId,143,rust/vera20k-sdk/src/props.rs:154,
+Script,144,rust/vera20k-sdk/src/props.rs:155,
+Cursor,145,rust/vera20k-sdk/src/props.rs:156,
+Succeeded,146,rust/vera20k-sdk/src/props.rs:157,
+MemberCount,147,rust/vera20k-sdk/src/props.rs:158,
+Ready,148,rust/vera20k-sdk/src/props.rs:159,
+ChargePercent,149,rust/vera20k-sdk/src/props.rs:160,
+RechargeTime,150,rust/vera20k-sdk/src/props.rs:161,
+Label,151,rust/vera20k-sdk/src/props.rs:162,
+Art,152,rust/vera20k-sdk/src/props.rs:163,
+Width,153,rust/vera20k-sdk/src/props.rs:164,
+Hold,154,rust/vera20k-sdk/src/props.rs:165,
+Gap,155,rust/vera20k-sdk/src/props.rs:166,
+Visible,156,rust/vera20k-sdk/src/props.rs:167,adapters/shared/host/front.rs:11
+Dismissable,157,rust/vera20k-sdk/src/props.rs:168,
+Clickable,158,rust/vera20k-sdk/src/props.rs:169,
+Hoverable,159,rust/vera20k-sdk/src/props.rs:170,
+Items,160,rust/vera20k-sdk/src/props.rs:171,
+ItemProgress,161,rust/vera20k-sdk/src/props.rs:172,
+ItemTooltips,162,rust/vera20k-sdk/src/props.rs:173,
+Fill,163,rust/vera20k-sdk/src/props.rs:174,
+Anchor,164,rust/vera20k-sdk/src/props.rs:175,
+Palette,165,rust/vera20k-sdk/src/props.rs:176,
+Tint,166,rust/vera20k-sdk/src/props.rs:177,
+Anim,167,rust/vera20k-sdk/src/props.rs:178,
+HideAnchor,168,rust/vera20k-sdk/src/props.rs:179,
+Number,169,rust/vera20k-sdk/src/props.rs:180,
+Viewer,170,rust/vera20k-sdk/src/props.rs:181,
+IsSpectator,171,rust/vera20k-sdk/src/props.rs:182,
+CaptureMapClick,172,rust/vera20k-sdk/src/props.rs:183,
+Passable_Foot,173,rust/vera20k-sdk/src/props.rs:184,adapters/shared/host/front.rs:187
+Passable_Track,174,rust/vera20k-sdk/src/props.rs:185,adapters/shared/host/front.rs:185
+Passable_Wheel,175,rust/vera20k-sdk/src/props.rs:186,adapters/shared/host/front.rs:186
+Passable_Hover,176,rust/vera20k-sdk/src/props.rs:187,
+Passable_Winged,177,rust/vera20k-sdk/src/props.rs:188,
+Passable_Float,178,rust/vera20k-sdk/src/props.rs:189,
+Passable_Amphibious,179,rust/vera20k-sdk/src/props.rs:190,
+Passable_FloatBeach,180,rust/vera20k-sdk/src/props.rs:191,
+Destination,181,rust/vera20k-sdk/src/props.rs:192,adapters/shared/host.rs:233; adapters/shared/host/service.rs:131
+WeaponReady,182,rust/vera20k-sdk/src/props.rs:193,
+Deployed,183,rust/vera20k-sdk/src/props.rs:194,adapters/shared/host/front.rs:50; adapters/shared/host/front.rs:170; adapters/shared/host/service.rs:36
+UnderConstruction,184,rust/vera20k-sdk/src/props.rs:195,adapters/shared/host.rs:320; adapters/shared/host.rs:503
+Parasite,185,rust/vera20k-sdk/src/props.rs:196,
+ControlGroup,186,rust/vera20k-sdk/src/props.rs:197,adapters/vera20k-copilot/src/lib.rs:108
+Engage,187,rust/vera20k-sdk/src/props.rs:198,adapters/vera20k-bot/src/probe.rs:47; adapters/vera20k-bot/src/probe.rs:51
+ControlDomains,188,rust/vera20k-sdk/src/props.rs:199,adapters/vera20k-bot/src/lib.rs:28
+Factory_Building_Type,189,rust/vera20k-sdk/src/props.rs:200,adapters/shared/host.rs:141
+Factory_Building_Progress,190,rust/vera20k-sdk/src/props.rs:201,
+Factory_Building_Ready,191,rust/vera20k-sdk/src/props.rs:202,adapters/shared/host.rs:145
+Factory_Building_Queued,192,rust/vera20k-sdk/src/props.rs:203,adapters/shared/host.rs:144
+Factory_Defense_Type,193,rust/vera20k-sdk/src/props.rs:204,
+Factory_Defense_Progress,194,rust/vera20k-sdk/src/props.rs:205,
+Factory_Defense_Ready,195,rust/vera20k-sdk/src/props.rs:206,
+Factory_Defense_Queued,196,rust/vera20k-sdk/src/props.rs:207,
+Factory_Infantry_Type,197,rust/vera20k-sdk/src/props.rs:208,adapters/shared/host/reinforce.rs:10
+Factory_Infantry_Progress,198,rust/vera20k-sdk/src/props.rs:209,
+Factory_Infantry_Ready,199,rust/vera20k-sdk/src/props.rs:210,adapters/shared/host/reinforce.rs:12
+Factory_Infantry_Queued,200,rust/vera20k-sdk/src/props.rs:211,adapters/shared/host/reinforce.rs:11
+Factory_Vehicle_Type,201,rust/vera20k-sdk/src/props.rs:212,adapters/shared/host/service.rs:12
+Factory_Vehicle_Progress,202,rust/vera20k-sdk/src/props.rs:213,
+Factory_Vehicle_Ready,203,rust/vera20k-sdk/src/props.rs:214,adapters/shared/host/service.rs:14
+Factory_Vehicle_Queued,204,rust/vera20k-sdk/src/props.rs:215,adapters/shared/host/service.rs:13
+Factory_Naval_Type,205,rust/vera20k-sdk/src/props.rs:216,
+Factory_Naval_Progress,206,rust/vera20k-sdk/src/props.rs:217,
+Factory_Naval_Ready,207,rust/vera20k-sdk/src/props.rs:218,
+Factory_Naval_Queued,208,rust/vera20k-sdk/src/props.rs:219,
+Factory_Aircraft_Type,209,rust/vera20k-sdk/src/props.rs:220,
+Factory_Aircraft_Progress,210,rust/vera20k-sdk/src/props.rs:221,
+Factory_Aircraft_Ready,211,rust/vera20k-sdk/src/props.rs:222,
+Factory_Aircraft_Queued,212,rust/vera20k-sdk/src/props.rs:223,
+Zone_Normal,213,rust/vera20k-sdk/src/props.rs:224,adapters/shared/host/front.rs:178; adapters/shared/host/service.rs:43
+Zone_Crusher,214,rust/vera20k-sdk/src/props.rs:225,adapters/shared/host/front.rs:179; adapters/shared/host/service.rs:42
+Zone_Destroyer,215,rust/vera20k-sdk/src/props.rs:226,adapters/shared/host/front.rs:181; adapters/shared/host/service.rs:44
+Zone_AmphibiousDestroyer,216,rust/vera20k-sdk/src/props.rs:227,
+Zone_AmphibiousCrusher,217,rust/vera20k-sdk/src/props.rs:228,
+Zone_Amphibious,218,rust/vera20k-sdk/src/props.rs:229,
+Zone_Subterrannean,219,rust/vera20k-sdk/src/props.rs:230,
+Zone_Infantry,220,rust/vera20k-sdk/src/props.rs:231,adapters/shared/host/front.rs:180
+Zone_InfantryDestroyer,221,rust/vera20k-sdk/src/props.rs:232,
+Zone_Fly,222,rust/vera20k-sdk/src/props.rs:233,
+Zone_Water,223,rust/vera20k-sdk/src/props.rs:234,
+Zone_WaterBeach,224,rust/vera20k-sdk/src/props.rs:235,
+Zone_CrusherAll,225,rust/vera20k-sdk/src/props.rs:236,
+Obstructed,226,rust/vera20k-sdk/src/props.rs:237,adapters/shared/host/front.rs:225; adapters/shared/host/service.rs:50
+AutomationAllowed,227,rust/vera20k-sdk/src/props.rs:238,adapters/vera20k-copilot/src/lib.rs:99
+ROTMultiplier,228,rust/vera20k-sdk/src/props.rs:239,
+Backdrop,229,rust/vera20k-sdk/src/props.rs:240,
+ImageOverride,230,rust/vera20k-sdk/src/props.rs:241,
+BuildTimeMultiplier,231,rust/vera20k-sdk/src/props.rs:242,
+IgnorePrerequisites,232,rust/vera20k-sdk/src/props.rs:243,
+InstantProduction,233,rust/vera20k-sdk/src/props.rs:244,
+ProductionQueued,234,rust/vera20k-sdk/src/props.rs:245,
+ArtFrame,235,rust/vera20k-sdk/src/props.rs:246,
+ArtFrames,236,rust/vera20k-sdk/src/props.rs:247,
+ArtSpeed,237,rust/vera20k-sdk/src/props.rs:248,
+ArtLoop,238,rust/vera20k-sdk/src/props.rs:249,
+OnMap,239,rust/vera20k-sdk/src/props.rs:250,adapters/shared/host.rs:259; adapters/shared/host.rs:454; adapters/shared/host/front.rs:10; adapters/shared/host/front.rs:156; adapters/vera20k-bot/src/probe.rs:12; adapters/vera20k-bot/src/probe.rs:24; adapters/vera20k-copilot/src/lib.rs:117; adapters/vera20k-copilot/src/lib.rs:180
+SeatHouse,240,rust/vera20k-sdk/src/props.rs:251,adapters/vera20k-bot/src/lib.rs:25
+OnBridge,241,rust/vera20k-sdk/src/props.rs:252,adapters/shared/host/front.rs:53; adapters/shared/host/front.rs:171
+BridgeDeck,242,rust/vera20k-sdk/src/props.rs:253,adapters/shared/host/front.rs:224; adapters/shared/host/service.rs:51; adapters/shared/host/service.rs:52

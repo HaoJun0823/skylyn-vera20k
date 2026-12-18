@@ -12,3 +12,8 @@ path = "src/lib.rs"
 # Core and domain code have no SDK or engine dependency.
 # The optional guest is a separate build in adapters/vera20k-copilot.
 [workspace]
+exclude = ["migration2/reference/sdk"]
+
+[features]
+# Native diagnostic only; never enabled for production WASM.
+migration-trace = []

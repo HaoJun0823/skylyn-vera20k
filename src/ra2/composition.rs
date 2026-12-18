@@ -178,3 +178,81 @@ impl CrossFunding {
         FundingAdvice::YieldNewGround
     }
 }
+
+// Active host-backed matchup projection. This deliberately models the
+// direct-fire subset of legacy refresh_matchup, not hypothetical gunner or
+// special-effect fire. A missing quality/coverage entry is Unknown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MatchupKind { Controller, Air, Battery, Standoff, Armour, Infantry }
+
+#[derive(Clone, Debug)]
+pub struct MatchupRow {
+    pub kind: MatchupKind,
+    pub ty: i64,
+    pub near: usize,
+    pub far: usize,
+    pub covered: Option<usize>,
+    /// Best proven direct weapon quality per buildable type (zero means
+    /// modeled incompatible; missing means unresolved).
+    pub quality: std::collections::BTreeMap<i64, u64>,
+}
+
+#[derive(Clone, Debug)]
+pub struct MatchupFrame {
+    pub observed_at: Tick,
+    pub rows: Vec<MatchupRow>,
+}
+
+pub const MATCHUP_TERM: Tick = 120;
+
+/// Legacy direct counter threshold and firing-range guards. A modeled
+/// compatible slot is not a shot oracle or a claim of native damage parity.
+pub fn matchup_quality(fire: super::l0::combat::DirectFire, kind: MatchupKind,
+    enemy_reach: i32, control_immune: bool) -> u64 {
+    let reach = fire.range_cells();
+    let output = fire.output90();
+    if output < 8 || reach <= 0 || fire.minimum_range_leptons >= fire.range_leptons
+        || (kind == MatchupKind::Controller && !control_immune
+            && reach <= enemy_reach.saturating_add(1))
+        || (kind == MatchupKind::Battery && reach <= enemy_reach)
+        || (kind == MatchupKind::Standoff && reach.saturating_add(2) < enemy_reach) {
+        return 0;
+    }
+    output.saturating_add(reach.saturating_mul(4)) as u64
+}
+
+/// Weighted best quality per price for comparable, observed cohorts. Do not
+/// use raw enemy population as if it were the native effectiveness ratio.
+/// A cohort with no known offer on either strip cannot set the ratio.
+pub fn matchup_mix(frame: &MatchupFrame,
+    choices: &[super::runtime::reinforce::Candidate]) -> Option<(usize, usize)> {
+    use super::runtime::reinforce::Product;
+    let mut totals = [0u64; 2];
+    let mut comparable = false;
+    for row in frame.rows.iter().take(8) {
+        let quality = |kind| choices.iter().filter(|c| c.kind == kind && c.cost > 0)
+            .filter_map(|c| row.quality.get(&c.ty).map(|q|
+                q.saturating_mul(1000) / c.cost as u64)).max();
+        let (Some(i), Some(v)) = (quality(Product::Infantry), quality(Product::Armor)) else { continue; };
+        let weight = (row.near.min(6)*2 + row.far.min(2)).max(1) as u64;
+        totals[0] = totals[0].saturating_add(i.saturating_mul(weight));
+        totals[1] = totals[1].saturating_add(v.saturating_mul(weight));
+        comparable = true;
+    }
+    comparable.then(|| mix_band(totals[0], totals[1]))
+}
+
+/// Retain the native infantry ceiling's wallet-saving window without
+/// starving the barracks when the base cannot afford any vehicle at all.
+pub fn barracks_holds(foot: usize, armor: usize, refineries: usize, free: i64,
+    vehicle_floor: i64, ceiling: usize) -> bool {
+    if vehicle_floor <= 0 { return false; }
+    let share=(foot as u128)*100;
+    let limit=(foot.saturating_add(armor).max(1) as u128)*ceiling as u128;
+    let full = share > limit;
+    let rich = free >= vehicle_floor.saturating_mul(6);
+    let fragile = refineries <= 1 && foot >= 5 && free < vehicle_floor.saturating_mul(3);
+    let rich_needs_armor = rich && (foot >= 6 && full && armor.saturating_mul(2) < foot
+        || foot >= 8 && share >= limit);
+    fragile || rich_needs_armor || (full && !rich && free >= vehicle_floor.saturating_sub(500))
+}

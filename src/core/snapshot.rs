@@ -91,10 +91,16 @@ pub struct IdentityLedger {
     own: BTreeMap<i64, OwnIdentity>,
     sequence: u64,
     stamp: Option<SnapshotStamp>,
+    gap:bool,
 }
 
 impl IdentityLedger {
+    /// A skipped/invalid census supplies no disappearance evidence. Withhold
+    /// the previous command identity until the next complete same-frame census.
+    pub fn mark_gap(&mut self){self.gap=true;}
+    pub fn has_gap(&self)->bool{self.gap}
     pub fn own(&self, handle: i64) -> Option<OwnIdentity> {
+        if self.gap{return None;}
         self.own.get(&handle).copied()
     }
 
@@ -140,6 +146,7 @@ impl IdentityLedger {
         self.own = next;
         self.sequence = sequence;
         self.stamp = Some(stamp.clone());
+        self.gap=false;
         Ok(stamp)
     }
 }

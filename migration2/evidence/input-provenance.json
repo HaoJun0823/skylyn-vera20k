@@ -1,0 +1,27 @@
+[
+  {
+    "name": "country-challenge-baseline.zip",
+    "sha256": "a9f61a7ba5b3565bb3eb1013b8d2d8924ae5917b4dd3549d9675c7eb9d31720a",
+    "bytes": 1940270
+  },
+  {
+    "name": "country-challenge-r12.zip",
+    "sha256": "7594bfde9553b3405773de7320fd3f84d8bc2e6dd1a77b25cfa05fe33b7120b2",
+    "bytes": 259787
+  },
+  {
+    "name": "wasm120-dev-full.zip",
+    "sha256": "9c7706687605f59bfe49a92a5bd1516e0abae327112f40e338e9e6ea0e414e2f",
+    "bytes": 1211368
+  },
+  {
+    "name": "vera20k-main(1).zip",
+    "sha256": "57921799dd2f3633ec79bf5ec007cc4eb9f3f4dd4da4023a9f8b69080ad0e6e8",
+    "bytes": 122986349
+  },
+  {
+    "name": "skylyn.zip",
+    "sha256": "0841b00abee38e31838cff4c5cacb019320cc7e496d5cdbf5a6f089cee2a326a",
+    "bytes": 17482214
+  }
+]

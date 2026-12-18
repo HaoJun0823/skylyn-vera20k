@@ -1,0 +1,4 @@
+M20 matrix: 103/103 IDs, source anchors and baseline checked; counts: {'CORE': 14, 'PART': 63, 'QUARANTINED': 2, 'MISSING': 11, 'BENCH': 1, 'SCOPE': 1}
+M20 provenance: all 3985 baseline files retained, 7 authorized changed paths, 10 guard entrypoints + district gate
+M20 native/SDK/legacy source anchors: 48
+S0 PASS; S1/S2/S3 NOT_RUN

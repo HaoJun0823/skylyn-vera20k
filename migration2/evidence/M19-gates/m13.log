@@ -1,0 +1,150 @@
+{
+  "scope": "S0 source and exact reference text only",
+  "sdk_sha256": "394ed9b14a49e972b302f8c11f923cdd1c07d8f867e4b1ea0c9995598726b394",
+  "engine_sha256": "57921799dd2f3633ec79bf5ec007cc4eb9f3f4dd4da4023a9f8b69080ad0e6e8",
+  "sdk_files_equal": [
+    "Cargo.toml",
+    "src/lib.rs",
+    "src/props.rs",
+    "src/sys.rs",
+    "src/triggers.rs",
+    "src/client.rs"
+  ],
+  "sdk_properties_used": [
+    "BridgeDeck",
+    "Category",
+    "Cell",
+    "Cost",
+    "Country",
+    "Deployed",
+    "Destination",
+    "Health",
+    "Mission",
+    "Moving",
+    "Obstructed",
+    "OnMap",
+    "Online",
+    "Ore",
+    "Owner",
+    "PassengerCount",
+    "Revealed",
+    "Storage",
+    "Strength",
+    "Transport",
+    "Type",
+    "UnderConstruction"
+  ],
+  "native_witnesses": {
+    "src/sim/ext_modules/events.rs": {
+      "sha256": "5b77b8fbae4557d512b26e21bd3be7b12146cda5cf1eef5b13ace8167e01d76c",
+      "line_anchors": {
+        "events answer `Unsupported`": [
+          127
+        ],
+        "the modifier events and `ProductionCancelled`": [
+          133
+        ]
+      }
+    },
+    "src/sim/ext_modules/orders.rs": {
+      "sha256": "b96b988713891b97916eda00e3cc46960922ca61dfb94bcc79c30e0e42532cf6",
+      "line_anchors": {
+        "(25, Target::Object(id), _) => C::Enter(id)": [
+          596
+        ],
+        "(26, Target::Cell(x, y), _) => C::Harvest(x, y)": [
+          597
+        ]
+      }
+    },
+    "src/sim/production/can_build.rs": {
+      "sha256": "6bba28e50da479bcc6f4b380fea3d53ab88471896d091bda5cdf2cdb52f03782",
+      "line_anchors": {
+        "fn toggle_factory_primary": [
+          2339
+        ],
+        "production.clear_primary_factory(id)": [
+          2361
+        ]
+      }
+    },
+    "src/sim/production/production_repair.rs": {
+      "sha256": "978b0497c074c2f35438c5a6bbd3cd9e63f035b273ba267a3ef17032623e6775",
+      "line_anchors": {
+        "RepairControl::Toggle => entity.building.repairing.toggle()": [
+          147
+        ]
+      }
+    },
+    "src/sim/docking/building_dock.rs": {
+      "sha256": "f4762c5bc97b5a219387d00c3c2cdfa6a977480d3acb37fea4847544a8c606f1",
+      "line_anchors": {
+        "Admission is contact-slot capacity": [
+          6
+        ],
+        "RepairTick": [
+          60,
+          1933,
+          2254,
+          2356,
+          2749,
+          2836
+        ],
+        "Queue_Mission(Move)": [
+          50
+        ],
+        "Set_Destination(exit cell)": [
+          50
+        ]
+      }
+    },
+    "src/sim/radio/receive.rs": {
+      "sha256": "22e5b6c2be9a854495266808edd1ee3b789579c85ec84b47665f735f0b801bb3",
+      "line_anchors": {
+        "fn unit_repair_terms": [
+          3525
+        ],
+        "production::repair_step_cost": [
+          3577
+        ],
+        "credit_income::spend_money": [
+          3471
+        ]
+      }
+    },
+    "src/rules/native_processing/pass_references.rs": {
+      "sha256": "c43bfc30e00c91ce3236a8b01d3d2cc9f450143c9900b45e0333ff33cca28e56",
+      "line_anchors": {
+        "section.read_double_bits(\"URepairRate\"": [
+          285
+        ]
+      }
+    },
+    "src/sim/credit_income.rs": {
+      "sha256": "d8c41a667010258cfea8d550b61e0e9400b8bd519872bdfa6e5155ef5fbeb739",
+      "line_anchors": {
+        "stock_produce_cash_step": [
+          462,
+          485,
+          509
+        ],
+        "produce_cash_amount": [
+          389,
+          538,
+          609
+        ]
+      }
+    }
+  },
+  "authored_rust_tests_not_executed": [
+    "m13_live_building_exact_site",
+    "m13_live_defense_exact_site",
+    "m13_mobile_delivery_rejects_raw_reuse_and_two_new_matches",
+    "m13_native_ready_releases_only_matching_paid_line_without_district",
+    "m13_wallet_uses_net_drawdown_and_resets_on_gap",
+    "m13_stalled_miner_requires_continuous_empty_harvest_and_cooldown",
+    "m13_repair_quote_reserve_and_departure",
+    "m13_facilities_classify_by_positive_rule_capability"
+  ],
+  "s2_s3": "NOT_RUN"
+}

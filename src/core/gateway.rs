@@ -59,7 +59,20 @@ pub enum CommandScope {
     Building,
     Vehicle,
     Infantry,
+    Defense,
+    Naval,
+    Aircraft,
     Deployment(i64),
+    SpecialistTransport,
+    SpecialistCapture,
+    SpecialistRepair,
+    SpecialistSpy,
+    SpecialistGarrison,
+    SpecialistConvoy,
+    StrategicAbility,
+    HospitalService,
+    VehicleRepair,
+    InfantryPose(i64),
 }
 
 /// Observation without a caller token. Even a unique match is only a hint.
@@ -140,6 +153,11 @@ impl<A: Clone + Eq> Gateway<A> {
     pub fn pending(&self, scope: CommandScope) -> bool {
         self.unresolved.contains_key(&scope)
     }
+    /// Inspection only: the domain must provide current native evidence
+    /// before removing a retained irreversible attempt.
+    pub(crate) fn pending_attempt(&self, scope: CommandScope) -> Option<&Attempt<A>> {
+        self.unresolved.get(&scope).and_then(|id| self.last.get(id))
+    }
 
     pub fn submit_guarded<G>(
         &mut self,
@@ -175,6 +193,18 @@ impl<A: Clone + Eq> Gateway<A> {
         }
         attempt.state = AttemptState::EffectObserved;
         self.unresolved.remove(&scope);
+        true
+    }
+
+    /// Observe the exact native intent of a reversible order. This is not
+    /// task completion or causality, and cannot release guarded obligations.
+    pub fn observe_reversible(&mut self, actor: ActorId, task: TaskId, revision: u64,
+        action: &A, now: Tick) -> bool {
+        if self.unresolved.values().any(|a| *a == actor) { return false; }
+        let Some(attempt) = self.last.get_mut(&actor) else { return false; };
+        if !attempt.submitted || attempt.task != task || attempt.revision != revision
+            || &attempt.action != action || now <= attempt.tick { return false; }
+        attempt.state = AttemptState::EffectObserved;
         true
     }
 
@@ -251,7 +281,11 @@ impl<A: Clone + Eq> Gateway<A> {
         if !l2.permits_revision(p.task, p.revision, p.actor, p.domain, auth, now) {
             return Submit::Denied;
         }
-        if self.unresolved.values().any(|actor| *actor == p.actor) {
+        if self.unresolved.iter().any(|(scope,actor)| *actor==p.actor
+            || actor.native==p.actor.native && matches!(scope,
+                CommandScope::Deployment(_)|CommandScope::SpecialistTransport|
+                CommandScope::SpecialistCapture|CommandScope::SpecialistRepair|
+                CommandScope::SpecialistSpy|CommandScope::SpecialistGarrison|CommandScope::SpecialistConvoy|CommandScope::HospitalService|CommandScope::VehicleRepair|CommandScope::InfantryPose(_))) {
             return Submit::Deferred;
         }
         if let Some(last) = self.last.get(&p.actor) {

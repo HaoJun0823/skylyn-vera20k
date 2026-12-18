@@ -1,0 +1,368 @@
+{
+  "round": "M20",
+  "level": "S0 source-only",
+  "base_sha256": "adc4b77e53a982f8728d2ae94821432676b053c051497b0ce4471cd26eced853",
+  "sdk_archive_sha256": "394ed9b14a49e972b302f8c11f923cdd1c07d8f867e4b1ea0c9995598726b394",
+  "engine_archive_sha256": "57921799dd2f3633ec79bf5ec007cc4eb9f3f4dd4da4023a9f8b69080ad0e6e8",
+  "research_sha256": "13cac6791b0e1e3a01b93fdc513cfd94186d01a2ebe63705a6cf655c2c4c0ce6",
+  "research_checked": true,
+  "default_counts": {
+    "CORE": 14,
+    "PART": 63,
+    "QUARANTINED": 2,
+    "MISSING": 11,
+    "BENCH": 1,
+    "SCOPE": 1
+  },
+  "matrix_rows": 103,
+  "changed_source_files": [
+    "adapters/shared/host.rs",
+    "adapters/shared/host/economy_ops.rs",
+    "adapters/shared/host/expansion.rs",
+    "adapters/shared/host/long_game.rs",
+    "adapters/shared/host/mobility.rs",
+    "adapters/shared/host/service.rs",
+    "adapters/vera20k-bot/src/probe.rs"
+  ],
+  "contract_anchors": [
+    {
+      "contract": "VIEW",
+      "path": "src/sim/ext_modules/mod.rs",
+      "sha256": "c1e5d16edddf9c7a710eb6f8718c73d49a2568654a1d945822f25b7edd3d83b0",
+      "line": 705,
+      "snippet": "gate: None,"
+    },
+    {
+      "contract": "VIEW",
+      "path": "src/sim/ext_modules/mod.rs",
+      "sha256": "c1e5d16edddf9c7a710eb6f8718c73d49a2568654a1d945822f25b7edd3d83b0",
+      "line": 1056,
+      "snippet": "self.reader().read(reference, prop)"
+    },
+    {
+      "contract": "VIEW",
+      "path": "src/sim/ext_modules/mod.rs",
+      "sha256": "c1e5d16edddf9c7a710eb6f8718c73d49a2568654a1d945822f25b7edd3d83b0",
+      "line": 1234,
+      "snippet": "self.reader().find(query, cap)"
+    },
+    {
+      "contract": "VIEW",
+      "path": "src/sim/ext_modules/mod.rs",
+      "sha256": "c1e5d16edddf9c7a710eb6f8718c73d49a2568654a1d945822f25b7edd3d83b0",
+      "line": 1605,
+      "snippet": "self.read_in(reference, prop, View::default())"
+    },
+    {
+      "contract": "VIEW",
+      "path": "src/sim/ext_modules/props.rs",
+      "sha256": "93d0ea4c7f8346757d4dd9010d45ef21960813b565b753e203852bb277fca247",
+      "line": 182,
+      "snippet": "let index = view.house.ok_or(Status::Unsupported)?;"
+    },
+    {
+      "contract": "VIEW",
+      "path": "src/sim/ext_modules/cells.rs",
+      "sha256": "8ae4aa429e3abfa153bb7cd1c31bbaf0c55bd700bed296c73da9411efd5c8d22",
+      "line": 141,
+      "snippet": "i64::from(self.fog.shows_objects_to(house, x, y, false, Some(terrain)))"
+    },
+    {
+      "contract": "VIEW",
+      "path": "src/sim/ext_modules/client_reads.rs",
+      "sha256": "67751565d6ccab7002a9af990f7a9b44fe2350ef5a2b17f9f58f902ed80f76f4",
+      "line": 471,
+      "snippet": "sim.effective_fog_of_war(Some(viewer)),"
+    },
+    {
+      "contract": "VIEW",
+      "path": "src/sim/ext_modules/client_reads.rs",
+      "sha256": "67751565d6ccab7002a9af990f7a9b44fe2350ef5a2b17f9f58f902ed80f76f4",
+      "line": 831,
+      "snippet": "gate: Some(view),"
+    },
+    {
+      "contract": "VIEW",
+      "path": "src/sim/ext_modules/client_reads.rs",
+      "sha256": "67751565d6ccab7002a9af990f7a9b44fe2350ef5a2b17f9f58f902ed80f76f4",
+      "line": 752,
+      "snippet": "(\"Owner\", _) => (house_ref(house), Status::Ok),"
+    },
+    {
+      "contract": "COMBAT",
+      "path": "src/sim/ext_modules/props.rs",
+      "sha256": "93d0ea4c7f8346757d4dd9010d45ef21960813b565b753e203852bb277fca247",
+      "line": 611,
+      "snippet": "let Some(shooter) = view.object else {"
+    },
+    {
+      "contract": "COMBAT",
+      "path": "src/sim/ext_modules/props.rs",
+      "sha256": "93d0ea4c7f8346757d4dd9010d45ef21960813b565b753e203852bb277fca247",
+      "line": 351,
+      "snippet": "\"TargetInRange\" | \"CanFireAtTarget\" => match self.entities.attack_target_of(id) {"
+    },
+    {
+      "contract": "PATH",
+      "path": "crates/wasm-ext/abi/src/decide.rs",
+      "sha256": "32665ef54988313ddcc7561d80be4727a0866d26d649bd67a93102a4cc99a028",
+      "line": 35,
+      "snippet": "//! - `PathFound` (4.5, preview): the cells of a found route in the result"
+    },
+    {
+      "contract": "PATH",
+      "path": "src/sim/ext_modules/cells.rs",
+      "sha256": "8ae4aa429e3abfa153bb7cd1c31bbaf0c55bd700bed296c73da9411efd5c8d22",
+      "line": 147,
+      "snippet": "\"Obstructed\" => {"
+    },
+    {
+      "contract": "RECEIPT",
+      "path": "crates/wasm-ext/abi/src/lib.rs",
+      "sha256": "fa1a7a803c1641f6151b5e1112d7cda37cfe7cae72243bd7aaa6bea9643394d3",
+      "line": 711,
+      "snippet": "pub struct Order {"
+    },
+    {
+      "contract": "RECEIPT",
+      "path": "src/sim/ext_modules/orders.rs",
+      "sha256": "b96b988713891b97916eda00e3cc46960922ca61dfb94bcc79c30e0e42532cf6",
+      "line": 58,
+      "snippet": "//!   appendix 8.3 number, `other` and `cell` its target, `value2` a serial"
+    },
+    {
+      "contract": "RECEIPT",
+      "path": "src/sim/ext_modules/orders.rs",
+      "sha256": "b96b988713891b97916eda00e3cc46960922ca61dfb94bcc79c30e0e42532cf6",
+      "line": 69,
+      "snippet": "//!   receiver names `Other` whose actor is no longer alive reads `Gone`)."
+    },
+    {
+      "contract": "PROD",
+      "path": "src/sim/ext_modules/props.rs",
+      "sha256": "93d0ea4c7f8346757d4dd9010d45ef21960813b565b753e203852bb277fca247",
+      "line": 37,
+      "snippet": "//! | House `Factory.<Kind>.*` | `FactoryRegistry::owner_view`: the House slot, else the first building-held factory of the category |"
+    },
+    {
+      "contract": "LINEAGE",
+      "path": "src/sim/ext_modules/events.rs",
+      "sha256": "5b77b8fbae4557d512b26e21bd3be7b12146cda5cf1eef5b13ace8167e01d76c",
+      "line": 57,
+      "snippet": "//!   into (UnitClass::Deploy `0x007393C0`, before the unit's UnInit) and"
+    },
+    {
+      "contract": "LINEAGE",
+      "path": "src/sim/ext_modules/events.rs",
+      "sha256": "5b77b8fbae4557d512b26e21bd3be7b12146cda5cf1eef5b13ace8167e01d76c",
+      "line": 59,
+      "snippet": "//!   before the building's UnInit), the origin as `other`; for each"
+    },
+    {
+      "contract": "LINEAGE",
+      "path": "src/sim/ext_modules/events.rs",
+      "sha256": "5b77b8fbae4557d512b26e21bd3be7b12146cda5cf1eef5b13ace8167e01d76c",
+      "line": 112,
+      "snippet": "//! - `Birth` is not raised for paradropped reinforcement members (they"
+    },
+    {
+      "contract": "SUPER",
+      "path": "src/sim/ext_modules/supers.rs",
+      "sha256": "a913325db4e335a4ae6ac79ac29187dac77ebd0d872e8e7ce25b45ff5c3bc407",
+      "line": 60,
+      "snippet": "\"ChargePercent\" if ready => 100,"
+    },
+    {
+      "contract": "SUPER",
+      "path": "src/sim/superweapon/two_stage.rs",
+      "sha256": "f810cd023b4888e8dfd52a3bc58bed31443aed452214cdc1eddff311d8bbe332",
+      "line": 123,
+      "snippet": "pub fn next_paid_super_weapon_selection("
+    },
+    {
+      "contract": "ECON",
+      "path": "src/sim/ext_modules/cells.rs",
+      "sha256": "8ae4aa429e3abfa153bb7cd1c31bbaf0c55bd700bed296c73da9411efd5c8d22",
+      "line": 113,
+      "snippet": "\"Ore\" => {"
+    },
+    {
+      "contract": "PROJECTILE",
+      "path": "src/sim/ext_modules/client_reads.rs",
+      "sha256": "67751565d6ccab7002a9af990f7a9b44fe2350ef5a2b17f9f58f902ed80f76f4",
+      "line": 134,
+      "snippet": "const SEEN_PROJECTILE: &[&str] = &[\"Type\", \"Category\", \"X\", \"Y\", \"Z\", \"Cell\"];"
+    },
+    {
+      "contract": "RULES",
+      "path": "src/sim/ext_modules/mod.rs",
+      "sha256": "c1e5d16edddf9c7a710eb6f8718c73d49a2568654a1d945822f25b7edd3d83b0",
+      "line": 1315,
+      "snippet": "fn rules_get(&mut self, section: &str, key: &str) -> Result<(Option<String>, Status), Invalid> {"
+    },
+    {
+      "contract": "SNAPSHOT",
+      "path": "src/sim/ext_modules/cells.rs",
+      "sha256": "8ae4aa429e3abfa153bb7cd1c31bbaf0c55bd700bed296c73da9411efd5c8d22",
+      "line": 319,
+      "snippet": "// A later page starts at its key instead of walking up to it."
+    },
+    {
+      "contract": "STATUS",
+      "path": "src/sim/ext_modules/props.rs",
+      "sha256": "93d0ea4c7f8346757d4dd9010d45ef21960813b565b753e203852bb277fca247",
+      "line": 348,
+      "snippet": "\"Parasite\" => entity.parasite().eater().map_or(0, |eater| eater as i64),"
+    },
+    {
+      "contract": "PLACEMENT",
+      "path": "src/sim/ext_modules/cells.rs",
+      "sha256": "8ae4aa429e3abfa153bb7cd1c31bbaf0c55bd700bed296c73da9411efd5c8d22",
+      "line": 184,
+      "snippet": "fn placeable(&self, x: u16, y: u16, view: View) -> (i64, Status) {"
+    },
+    {
+      "contract": "SERVICE",
+      "path": "src/sim/ext_modules/orders.rs",
+      "sha256": "b96b988713891b97916eda00e3cc46960922ca61dfb94bcc79c30e0e42532cf6",
+      "line": 586,
+      "snippet": "(14, ..) => C::ToggleRepair,"
+    },
+    {
+      "contract": "MANIFEST",
+      "path": "src/sim/ext_modules/orders.rs",
+      "sha256": "b96b988713891b97916eda00e3cc46960922ca61dfb94bcc79c30e0e42532cf6",
+      "line": 72,
+      "snippet": "//! - `EjectBunker` answers `Unsupported`: it is a record no player input"
+    },
+    {
+      "contract": "MANIFEST",
+      "path": "src/sim/ext_modules/props.rs",
+      "sha256": "93d0ea4c7f8346757d4dd9010d45ef21960813b565b753e203852bb277fca247",
+      "line": 255,
+      "snippet": "\"PassengerCount\" => {"
+    },
+    {
+      "contract": "MAP",
+      "path": "src/sim/ext_modules/cells.rs",
+      "sha256": "8ae4aa429e3abfa153bb7cd1c31bbaf0c55bd700bed296c73da9411efd5c8d22",
+      "line": 108,
+      "snippet": "\"Overlay\" => match overlay().and_then(|o| o.overlay_id) {"
+    },
+    {
+      "contract": "MAP",
+      "path": "src/sim/ext_modules/events.rs",
+      "sha256": "5b77b8fbae4557d512b26e21bd3be7b12146cda5cf1eef5b13ace8167e01d76c",
+      "line": 28,
+      "snippet": "//!   cell. A repair raises nothing, as natively;"
+    },
+    {
+      "contract": "EXISTING",
+      "path": "src/sim/ext_modules/orders.rs",
+      "sha256": "b96b988713891b97916eda00e3cc46960922ca61dfb94bcc79c30e0e42532cf6",
+      "line": 576,
+      "snippet": "(5, Target::Cell(x, y), _) => C::GuardArea(x, y),"
+    },
+    {
+      "contract": "VIEW",
+      "path": "migration2/reference/sdk/src/lib.rs",
+      "sha256": "4c8d0e49e9bbae59d71b6c65c3977e21e8f7045f8e3165f75c929fbe72de4f0b",
+      "line": 1859,
+      "snippet": "/// without automatically hiding fogged objects; filter on"
+    },
+    {
+      "contract": "VIEW",
+      "path": "migration2/reference/sdk/src/lib.rs",
+      "sha256": "4c8d0e49e9bbae59d71b6c65c3977e21e8f7045f8e3165f75c929fbe72de4f0b",
+      "line": 1861,
+      "snippet": "pub fn seen_by(mut self, house: House) -> Self {"
+    },
+    {
+      "contract": "VIEW",
+      "path": "migration2/reference/sdk/src/lib.rs",
+      "sha256": "4c8d0e49e9bbae59d71b6c65c3977e21e8f7045f8e3165f75c929fbe72de4f0b",
+      "line": 390,
+      "snippet": "pub fn get(reference: impl Ref, prop: Prop) -> Result<i64> {"
+    },
+    {
+      "contract": "RECEIPT",
+      "path": "migration2/reference/sdk/src/lib.rs",
+      "sha256": "4c8d0e49e9bbae59d71b6c65c3977e21e8f7045f8e3165f75c929fbe72de4f0b",
+      "line": 1493,
+      "snippet": "pub struct Order<'a> {"
+    },
+    {
+      "contract": "RECEIPT",
+      "path": "migration2/reference/sdk/src/sys.rs",
+      "sha256": "553fe05de2d208a7d17bc668daccb6d3c3116366cfea14e905028105472a5915",
+      "line": 274,
+      "snippet": "pub struct EventRecord {"
+    },
+    {
+      "contract": "SNAPSHOT",
+      "path": "migration2/reference/sdk/src/lib.rs",
+      "sha256": "4c8d0e49e9bbae59d71b6c65c3977e21e8f7045f8e3165f75c929fbe72de4f0b",
+      "line": 404,
+      "snippet": "pub fn get_many(refs: &[i64], props: &[i32], out: &mut [i64]) -> Result<usize> {"
+    },
+    {
+      "contract": "SNAPSHOT",
+      "path": "migration2/reference/sdk/src/client.rs",
+      "sha256": "b4efa73a3f6fe58dac6bea60308ff77e73cf4d8941d223fbd07f67a38d49720a",
+      "line": 229,
+      "snippet": "pub fn get_many(refs: &[i64], props: &[i32], out: &mut [i64]) -> Result<usize> {"
+    },
+    {
+      "contract": "LINEAGE",
+      "path": "migration2/reference/sdk/src/triggers.rs",
+      "sha256": "421b5d3fd5f5f477404409fef2a62042fa931f9480bc4177681fb93d91de17b8",
+      "line": 924,
+      "snippet": "BirthEvent {"
+    },
+    {
+      "contract": "MANIFEST",
+      "path": "migration2/reference/sdk/src/triggers.rs",
+      "sha256": "421b5d3fd5f5f477404409fef2a62042fa931f9480bc4177681fb93d91de17b8",
+      "line": 933,
+      "snippet": "TransportEnteredEvent {"
+    },
+    {
+      "contract": "STATUS",
+      "path": "migration2/reference/sdk/src/triggers.rs",
+      "sha256": "421b5d3fd5f5f477404409fef2a62042fa931f9480bc4177681fb93d91de17b8",
+      "line": 1002,
+      "snippet": "HouseTransferredEvent {"
+    },
+    {
+      "contract": "SUPER",
+      "path": "migration2/reference/sdk/src/triggers.rs",
+      "sha256": "421b5d3fd5f5f477404409fef2a62042fa931f9480bc4177681fb93d91de17b8",
+      "line": 1012,
+      "snippet": "SuperWeaponLaunchedEvent {"
+    },
+    {
+      "contract": "SERVICE",
+      "path": "migration2/reference/sdk/src/lib.rs",
+      "sha256": "4c8d0e49e9bbae59d71b6c65c3977e21e8f7045f8e3165f75c929fbe72de4f0b",
+      "line": 1395,
+      "snippet": "ToggleRepair = 14,"
+    },
+    {
+      "contract": "EXISTING",
+      "path": "migration2/reference/sdk/src/lib.rs",
+      "sha256": "4c8d0e49e9bbae59d71b6c65c3977e21e8f7045f8e3165f75c929fbe72de4f0b",
+      "line": 673,
+      "snippet": "Guard = 5,"
+    },
+    {
+      "contract": "BASELINE",
+      "path": "legacy/vera20k/src/sim/strategy/assist/mod.rs",
+      "sha256": "07963677df904c503162c44575ffe057dfeb72724e351436e09603ded19244f6",
+      "line": 1019,
+      "snippet": "honest: std::env::var(\"AUTOPLAY_HONEST\").map_or(true, |raw| raw.trim() != \"0\"),"
+    }
+  ],
+  "s1": "NOT_RUN",
+  "s2": "NOT_RUN",
+  "s3": "NOT_RUN"
+}

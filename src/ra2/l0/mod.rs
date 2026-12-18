@@ -192,3 +192,5 @@ pub mod site_risk;
 pub mod maker_review;
 
 pub mod siege_counter;
+
+pub mod naval_purchase;

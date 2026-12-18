@@ -7,3 +7,4 @@ __pycache__/
 /local/
 *.miora
 /_trash/
+/scripts/*.zip

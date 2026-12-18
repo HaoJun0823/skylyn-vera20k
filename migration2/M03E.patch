@@ -1,0 +1,1287 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -3,6 +3,8 @@
+     pub(super) identities: Option<&'a IdentityLedger>,
+     pub(super) observed_front: Option<&'a skylyn::ra2::runtime::front::Front>,
+     pub(super) defense_preflight: Option<(i64,CellKey)>,
++    pub(super) shipyard_preflight: Option<(i64,CellKey)>,
++    pub(super) auxiliary_quotes: Vec<(i64,Product)> ,
+     pub(super) economy: bool,
+     pub(super) combat: bool,
+     pub(super) reinforce: bool,
+@@ -13,6 +15,8 @@
+     pub(super) delegation: Delegation,
+ }
+ 
++#[path = "host/aux_production.rs"]
++mod aux_production;
+ #[path = "host/defense.rs"]
+ mod defense;
+ #[path = "host/front.rs"]
+@@ -99,6 +103,7 @@
+ }
+ pub(super) fn invalidate() {
+     defense::invalidate();
++    aux_production::invalidate();
+     ROLES.with(|c| c.borrow_mut().clear());
+     ARMY.with(|c| c.borrow_mut().clear());
+     AIR_RADAR.with(|c| c.borrow_mut().clear());
+@@ -383,7 +388,10 @@
+             })
+         && client::budget_left() >= MIN_BUDGET
+     {
+-        target = site(me, ty, Cell(a.cell.0));
++        target = if AUTONOMOUS && classify(TypeRef(ty))==Some(Role::Building(skylyn::ra2::l0::plan_policy::BuildPlanItem::Shipyard)){
++            let contacts=session.runtime.sea_contacts(now);
++            aux_production::yard_site(me,ty,Cell(a.cell.0),&contacts).or_else(||site(me,ty,Cell(a.cell.0)))
++        }else{site(me, ty, Cell(a.cell.0))};
+     }
+     let front_contacts = if tactical && target.is_none()
+         && client::budget_left() >= FIND_RESERVE {
+@@ -393,7 +401,7 @@
+     };
+     // Positive visible-air evidence shares the existing tactical enemy scan.
+     // A partial scan with zero results does not clear recent air contact.
+-    let air_sample = front_contacts.as_ref().and_then(|(_,complete,air)| {
++    let air_sample = front_contacts.as_ref().and_then(|(_,complete,air,_)| {
+         let count=air.iter().filter(|&&(x,y)| assets.iter().filter(|a|
+             a.role==Role::Yard || a.role==Role::Building(skylyn::ra2::l0::plan_policy::BuildPlanItem::Refinery))
+             .any(|a| { let c=Cell(a.cell.0);
+@@ -402,13 +410,15 @@
+             })).count();
+         (*complete || count>0).then_some(count)
+     });
++    let sea_sample=front_contacts.as_ref().map_or_else(Vec::new,|(_,_,_,s)|s.clone());
++    let mut naval_types=Vec::new();
+     let cash = client::get(me, Prop::Money).ok()?;
+     let district = if session.economy {
+         let shared_truck_quote = AUTONOMOUS && session.reinforce
+             && assets.iter().any(|a| a.role == Role::Truck);
+         let mut d = service::district(me, &assets, &auth, cash, !tactical, shared_truck_quote)?;
+         if session.reinforce {
+-            let (roster, truck) = reinforce::roster(
++            let (roster, truck, types) = reinforce::roster(
+                 me,
+                 &objects,
+                 !tactical
+@@ -423,6 +433,7 @@
+                     && assets.iter().any(|a| a.role == Role::Truck),
+                 cash,
+             )?;
++            naval_types=types;
+             if shared_truck_quote && d.vehicle == Line::Empty { d.truck = truck; }
+             d.roster = Some(roster);
+         }
+@@ -445,14 +456,23 @@
+             &assets,
+             district.as_ref()?.roster.as_ref()?,
+             &mut auth,
+-            front_contacts.map(|(ground,complete,_)|(ground,complete)),
++            front_contacts.map(|(ground,complete,_,_)|(ground,complete)),
+         )
+     } else {
+         None
+     };
++    // Alternate expensive optional construction reviews. Ready collection
++    // is independent of this phase; the Defense grid remains cheap evidence.
++    let aux_phase=!tactical && (now/30)%2==0 && target.is_none()
++        && !matches!(auxiliary.defense,Line::Ready(_));
++    let mut aux_production = if AUTONOMOUS && session.reinforce {
++        let contacts=session.runtime.sea_contacts(now);
++        aux_production::project(me,&assets,&auth,&rows,&offers,&contacts,&naval_types,auxiliary,line,cash,now,aux_phase)
++    }else{Default::default()};
++    aux_production.contacts=sea_sample;
+     let mut defense = if AUTONOMOUS {
+         defense::project(me,&assets,&auth,&rows,auxiliary.defense,line,cash,
+-            !tactical,&offers,session.runtime.approaching_air(now),cash.saturating_sub(session.runtime.committed()))
++            !tactical && !aux_phase,&offers,session.runtime.approaching_air(now),cash.saturating_sub(session.runtime.committed()))
+     } else { Default::default() };
+     defense.observed_air=air_sample;
+     if u64::try_from(client::frame()).ok()? != stamp.tick {
+@@ -465,6 +485,7 @@
+         own_types,
+         auxiliary,
+         defense,
++        aux_production,
+         autonomous: AUTONOMOUS,
+         power: if AUTONOMOUS {
+             client::get(me, Prop::PowerOutput)
+@@ -625,7 +646,13 @@
+             }
+             Request::Queue(ty) | Request::Train(ty, _)
+                 if (AUTONOMOUS && product.is_some() || line(me) == Some(Line::Empty))
+-                    && product.is_none_or(|kind| !matches!(kind, Product::Naval | Product::Aircraft))
++                    && product.is_none_or(|kind| !matches!(kind, Product::Naval | Product::Aircraft)
++                        || AUTONOMOUS && self.auxiliary_quotes.contains(&(ty,kind)))
++                    && (product.is_some() || classify(TypeRef(ty))!=Some(Role::Building(skylyn::ra2::l0::plan_policy::BuildPlanItem::Shipyard))
++                        || AUTONOMOUS && self.shipyard_preflight.is_some_and(|(product,cell)|product==ty&&placeable(me,ty,cell))
++                            && client::get(me,Prop::PowerOutput).ok().zip(client::get(me,Prop::PowerDrain).ok())
++                                .zip(client::get(TypeRef(ty),Prop::Power).ok())
++                                .is_some_and(|((o,d),p)|o.saturating_sub(d).saturating_add(p.min(0))>=0))
+                     && (product.is_some() || building_line_type(TypeRef(ty)))
+                     && product.is_none_or(|kind| {
+                         mobile_line(kind) == Some(Line::Empty) && matches_product(ty, kind)
+@@ -638,7 +665,7 @@
+                     )
+                     && client::get(TypeRef(ty), Prop::Cost).is_ok_and(|cost| {
+                         let floor = match product {
+-                            Some(Product::Infantry | Product::Armor) => self.reserve,
++                            Some(Product::Infantry | Product::Armor | Product::Naval | Product::Aircraft) => self.reserve,
+                             _ => Some(0),
+                         };
+                         cost > 0
+@@ -770,6 +797,9 @@
+     let mut writer = Port {
+         observed_front: f.front.as_ref(),
+         defense_preflight: f.defense.air.or(f.defense.ground).or(f.defense.ring).map(|q|(q.offer.product,q.site)),
++        shipyard_preflight:f.aux_production.shipyard.map(|q|(q.offer.product,q.site)),
++        auxiliary_quotes:f.aux_production.air.iter().flat_map(|a|a.candidates.iter().map(|c|(c.ty,Product::Aircraft)))
++            .chain(f.aux_production.sea.iter().flat_map(|a|a.candidates.iter().map(|c|(c.ty,Product::Naval)))).collect(),
+         committed: if AUTONOMOUS { session.runtime.committed_for(&f) } else { session.runtime.committed() },
+         identities: Some(&identities),
+         economy: session.economy,
+--- /dev/null
++++ b/adapters/shared/host/aux_production.rs
+@@ -0,0 +1,362 @@
++//! Native air stock, maritime contact, rule/zone and shipyard projection.
++//! A missing rule or incomplete scan never supplies a positive purchase fact.
++use super::*;
++use skylyn::ra2::{
++    census::price_tier,
++    l0::{combat::{weapon_match,TargetFacts,WeaponEffect,WeaponFacts,WeaponMatch},
++        facility_policy::{self,FactoryCandidate,FactoryDomain},
++        naval_purchase as sea,plan_policy::BuildPlanItem as Item},
++    runtime::aux_production::{AirCandidate,AirFrame,Contact,Frame,SeaFrame,YardQuote},
++};
++use std::collections::BTreeSet;
++
++thread_local! {
++    static SEA_FLAGS:std::cell::RefCell<BTreeMap<i64,bool>>=Default::default();
++    // A complete enumeration may be reused across adjacent budget phases;
++    // final Port buildability/cost is still re-read before every send.
++    static AIR_TYPES:std::cell::RefCell<Option<(i64,u64,Vec<(ActorId,i64)>,Vec<i64>)>>=Default::default();
++}
++pub(super) fn invalidate(){SEA_FLAGS.with(|c|c.borrow_mut().clear());AIR_TYPES.with(|c|*c.borrow_mut()=None);}
++fn name(t:i64)->Option<String>{
++    let mut b=[0;128];
++    Some(client::name_of(NameKind::TechnoType,TypeRef(t).id(),&mut b).ok()?.to_owned())
++}
++fn flag(s:&str,k:&str,default:bool)->Option<bool>{
++    match rule(s,k)?.to_ascii_lowercase().as_str(){
++        ""=>Some(default),"yes"|"true"|"1"=>Some(true),"no"|"false"|"0"=>Some(false),_=>None
++    }
++}
++fn integer(s:&str,k:&str,default:i32)->Option<i32>{
++    let v=rule(s,k)?; if v.is_empty(){Some(default)}else{v.parse().ok()}
++}
++fn tokens(s:&str)->Vec<String>{s.split(',').map(str::trim).filter(|s|!s.is_empty()).map(str::to_owned).collect()}
++fn country(me:House)->Option<String>{
++    let raw=client::get(me,Prop::Country).ok()?;
++    let mut b=[0;128];
++    Some(client::name_of(NameKind::Country,TypeRef(raw).id(),&mut b).ok()?.to_owned())
++}
++pub(super) fn sea_type(ty:i64)->Option<bool>{
++    if let Some(v)=SEA_FLAGS.with(|c|c.borrow().get(&ty).copied()){return Some(v);}
++    let n=name(ty)?;
++    let v=flag(&n,"Naval",false)?||flag(&n,"Underwater",false)?;
++    SEA_FLAGS.with(|c|{let mut c=c.borrow_mut();if c.len()<1024{c.insert(ty,v);}});
++    Some(v)
++}
++pub(super) fn contact(u:Techno,ty:i64,now:u64)->Option<Contact>{
++    let c=Cell(client::get(u,Prop::Cell).ok()?);
++    let hp=u64::try_from(client::get(u,Prop::Health).ok()?).ok()?;
++    if c.0==NO_HANDLE||hp==0{return None;}
++    let (water_zone,waterbeach_zone)=if direct_water(c){
++        (client::get(c,Prop::Zone_Water).ok().filter(|&z|z>0),
++         client::get(c,Prop::Zone_WaterBeach).ok().filter(|&z|z>0))
++    }else{(None,None)};
++    Some(Contact{id:u.0,ty,cell:CellKey(c.0),xy:(c.x(),c.y()),hp,seen:now,water_zone,waterbeach_zone})
++}
++fn weapon_name(n:&str,slot:usize)->Option<String>{
++    let turret=integer(n,"TurretCount",0)?;
++    if turret>0{rule(n,&format!("Weapon{}",slot+1))}
++    else {rule(n,if slot==0{"Primary"}else{"Secondary"})}
++}
++fn naval_slot(n:&str,target:&str)->Option<Option<usize>>{
++    Some(sea::naval_slot(integer(n,"NavalTargeting",0)?,flag(target,"Underwater",false)?,
++        flag(target,"Organic",false)?,flag(target,"Unnatural",false)?,
++        rule(target,"SpeedType")?.eq_ignore_ascii_case("Hover")))
++}
++fn weapon(name:&str)->Option<TypeRef>{
++    Some(TypeRef::new(NameKind::Weapon,client::lookup(NameKind::Weapon,name).ok()?))
++}
++fn direct(n:&str,target:i64)->Option<u64>{
++    if n.is_empty(){return Some(0);}
++    if flag(n,"NeverUse",false)?{return Some(0);}
++    if flag(n,"Spawner",false)?||flag(n,"Suicide",false)?||flag(n,"AreaFire",false)?{return None;}
++    let w=weapon(n)?;
++    let wh=rule(n,"Warhead")?;
++    if wh.is_empty(){return None;}
++    for key in ["MindControl","Temporal","IsLocomotor","Parasite","IvanBomb","BombDisarm"]{
++        if flag(&wh,key,false)?{return None;}
++    }
++    let projectile=rule(n,"Projectile")?;
++    if projectile.is_empty(){return None;}
++    let target_name=name(target)?;
++    let armour=usize::try_from(client::get(TypeRef(target),Prop::Armor).ok()?).ok()?;
++    const ARMOURS:[&str;11]=["none","flak","plate","light","medium","heavy","wood","steel","concrete","special_1","special_2"];
++    let armor_name=*ARMOURS.get(armour)?;
++    // Retail explicit Verses only. Ares overrides are not flattened to a
++    // guessed multiplier or guessed permission.
++    let key=format!("Versus.{armor_name}");
++    if !rule(&wh,&key)?.is_empty()||!rule(&wh,&format!("{key}.ForceFire"))?.is_empty(){return None;}
++    let raw=rule(&wh,"Verses")?;
++    let values:Vec<_>=raw.split(',').collect();
++    if values.len()!=11{return None;}
++    let ratio=values[armour].trim().strip_suffix('%')?.trim().parse::<f64>().ok()?/100.0;
++    if !ratio.is_finite(){return None;}
++    let get=|p|i32::try_from(client::get(w,p).ok()?).ok();
++    let result=weapon_match(&WeaponFacts {
++        effect:WeaponEffect::Direct,aa:Some(flag(&projectile,"AA",false)?),
++        ag:Some(flag(&projectile,"AG",true)?),damage:get(Prop::Damage),burst:get(Prop::Burst),
++        rof:get(Prop::ROF),range_leptons:get(Prop::Range),minimum_range_leptons:get(Prop::MinimumRange),
++        armor_multiplier:Some(ratio),armor_allows_fire:Some(ratio!=0.0),
++    },TargetFacts{airborne:Some(false),immune:Some(flag(&target_name,"Immune",false)?)});
++    match result{WeaponMatch::Direct(f)=>Some(f.output90_milli),WeaponMatch::Incompatible=>Some(0),_=>None}
++}
++fn sea_fire(attacker:i64,target:i64)->Option<u64>{
++    let n=name(attacker)?;let t=name(target)?;
++    let Some(slot)=naval_slot(&n,&t)? else{return Some(0);};
++    if flag(&n,"Gunner",false)?&&slot!=0{return Some(0);}
++    let gun=weapon_name(&n,slot)?;
++    if gun.is_empty(){return Some(0);}
++    if flag(&gun,"NeverUse",false)?{return Some(0);}
++    if flag(&gun,"Spawner",false)?{
++        let child=rule(&n,"Spawns")?;
++        if child.is_empty()||flag(&child,"MissileSpawn",false)? {return None;}
++        let Some(child_slot)=naval_slot(&child,&t)? else{return Some(0);};
++        let child_gun=weapon_name(&child,child_slot)?;
++        let output=direct(&child_gun,target)?;
++        return Some(if output==0{0}else{(output/4).max(1)});
++    }
++    direct(&gun,target)
++}
++// Direct get has NO viewpoint in the native ABI. Only own or just
++// visibly observed location may use this terrain query; producer entries
++// come from Find with explicit seen_by and Revealed.
++fn direct_water(c:Cell)->bool{
++    client::get(c,Prop::Passable_Float)==Ok(1)&&client::get(c,Prop::BridgeDeck)==Ok(0)
++}
++fn entries(me:House,base:Cell)->Vec<CellKey>{
++    if client::budget_left()<FIND_RESERVE.saturating_add(100_000){return Vec::new();}
++    let mut q=Find::cells().near(base,12*256).seen_by(me)
++        .where_prop(Prop::Revealed,Op::Eq,1).where_prop(Prop::Passable_Float,Op::Eq,1)
++        .where_prop(Prop::BridgeDeck,Op::Eq,0);
++    let mut page=[NO_HANDLE;64];
++    let Ok((n,_))=read_page(&mut q,&mut page,0)else{return Vec::new();};
++    let mut out=BTreeSet::new();
++    for &raw in page.get(..n).unwrap_or(&[]){
++        if raw==NO_HANDLE{continue;}
++        let c=Cell(raw);
++        let dx=c.x().abs_diff(base.x());let dy=c.y().abs_diff(base.y());
++        let r=dx.max(dy);
++        if [0u16,2,4,6,8].contains(&r)&&(dx==0||dy==0||dx==dy){out.insert(raw);}
++    }
++    out.into_iter().map(CellKey).collect()
++}
++fn zone(ty:i64)->Option<Prop>{
++    let n=name(ty)?;
++    match rule(&n,"MovementZone")?.to_ascii_lowercase().as_str(){
++        "water"=>Some(Prop::Zone_Water),"waterbeach"=>Some(Prop::Zone_WaterBeach),
++        "amphibious"=>Some(Prop::Zone_Amphibious),"amphibiouscrusher"=>Some(Prop::Zone_AmphibiousCrusher),
++        "amphibiousdestroyer"=>Some(Prop::Zone_AmphibiousDestroyer),
++        "normal"=>Some(Prop::Zone_Normal),"crusher"=>Some(Prop::Zone_Crusher),
++        "destroyer"=>Some(Prop::Zone_Destroyer),_=>None
++    }
++}
++fn connected(from:&[CellKey],to:Contact,z:Prop)->bool{
++    // Memory keeps the witnessed zone at the contact's last visible cell,
++    // never a fresh read of a hidden object or hidden map location.
++    let id=if z==Prop::Zone_Water{to.water_zone}
++        else if z==Prop::Zone_WaterBeach{to.waterbeach_zone}else{None};
++    id.is_some_and(|id|id>0&&from.iter().any(|c|client::get(Cell(c.0),z)==Ok(id)))
++}
++fn answer(ty:i64,from:&[CellKey],at:Contact,target:sea::Target)->Option<sea::Capacity>{
++    let z=zone(ty)?;
++    if !connected(from,at,z){return Some(Default::default());}
++    let n=name(ty)?;
++    let output=sea_fire(ty,target.ty)?;
++    Some(sea::Capacity{connected:true,output90_milli:output,detector:integer(&n,"SensorsSight",0)?>0})
++}
++fn groups(contacts:&[Contact],now:u64)->Option<Vec<(sea::Target,Contact)>>{
++    let mut g:BTreeMap<(i64,(u16,u16)),(sea::Target,Contact)>=BTreeMap::new();
++    for c in contacts{
++        if c.seen>now||now-c.seen>5400||c.hp==0{continue;}
++        let key=(c.ty,(c.xy.0/24,c.xy.1/24));
++        if let Some((t,at))=g.get_mut(&key){
++            t.hp=t.hp.saturating_add(c.hp);t.count+=1;t.recent|=now-c.seen<=600;
++            // Conservatively refuse a district whose witnessed water
++            // components differ. The original native grouping is geometric,
++            // but the SDK projection cannot connect the entire group.
++            if at.water_zone!=c.water_zone||at.waterbeach_zone!=c.waterbeach_zone{return None;}
++        }else{
++            let n=name(c.ty)?;
++            g.insert(key,(sea::Target{ty:c.ty,district:key.1,hp:c.hp,count:1,
++                underwater:flag(&n,"Underwater",false)?,sensed:None,recent:now-c.seen<=600},*c));
++        }
++    }
++    if g.len()>8{return None;}
++    Some(g.into_values().collect())
++}
++fn combat_air(ty:i64,n:&str)->Option<bool>{
++    if flag(n,"Spawned",false)?||flag(n,"Suicide",false)?||flag(n,"Engineer",false)?
++        ||flag(n,"Infiltrate",false)?||flag(n,"Harvester",false)?||flag(n,"ResourceGatherer",false)?
++        ||flag(n,"C4",false)?||!rule(n,"DeploysInto")?.is_empty(){return Some(false);}
++    if client::get(TypeRef(ty),Prop::Passengers).ok()?>=5&&!flag(n,"OpenTopped",false)? {return Some(false);}
++    let gun=weapon_name(n,0)?;
++    if gun.is_empty()||flag(&gun,"NeverUse",false)?||flag(&gun,"Suicide",false)?{return Some(false);}
++    let w=weapon(&gun)?;
++    Some(client::get(w,Prop::Damage).ok()?>0&&client::get(w,Prop::Range).ok()?>0&&client::get(w,Prop::ROF).ok()?>0)
++}
++fn heavy(ty:i64,n:&str)->Option<bool>{
++    Some(flag(n,"BalloonHover",false)?&&!flag(n,"AirportBound",false)?
++        &&client::get(TypeRef(ty),Prop::Strength).ok()?>=500)
++}
++fn signature(n:&str,country:Option<&str>)->Option<bool>{
++    let Some(c)=country else{return Some(false);};
++    Some(facility_policy::country_special_tokens(&tokens(&rule(n,"Owner")?),&tokens(&rule(n,"RequiredHouses")?),c))
++}
++fn air_frame(me:House,assets:&[Asset],auth:&Authority,line:Line,cash:i64)->Option<AirFrame>{
++    let mut f=AirFrame::default();
++    for a in assets.iter().filter(|a|a.ready&&a.role==Role::Building(Item::Aircraft)&&auth.permits(a.id,Domain::Production)){
++        let n=name(a.ty)?;
++        f.pads=f.pads.saturating_add(integer(&n,"NumberOfDocks",1)?.max(0) as usize);
++    }
++    if !assets.iter().any(|a|a.ready&&a.role==Role::Building(Item::Aircraft)&&auth.permits(a.id,Domain::Production)){return None;}
++    if client::budget_left()<FIND_RESERVE.saturating_add(100_000){return None;}
++    let now=u64::try_from(client::frame()).ok()?;
++    let fingerprint:Vec<_>=assets.iter().filter(|a|matches!(a.role,Role::Building(_)|Role::Yard))
++        .map(|a|(a.id,a.ty)).collect();
++    let mut types=AIR_TYPES.with(|c|c.borrow().as_ref().filter(|(house,at,fp,_)|
++        *house==me.0&&now>=*at&&now-*at<=120&&fp==&fingerprint).map(|(_,_,_,v)|v.clone()));
++    if line==Line::Empty&&cash>=500&&types.is_none(){
++        if let Some(v)=collect(Find::types(TypeRef::any(NameKind::TechnoType)).seen_by(me)
++            .where_prop(Prop::Category,Op::Eq,Category::Aircraft as i64).where_prop(Prop::Buildable,Op::Eq,1)){
++            AIR_TYPES.with(|c|*c.borrow_mut()=Some((me.0,now,fingerprint,v.clone())));
++            types=Some(v);
++        }
++    }
++    if client::budget_left()<FIND_RESERVE.saturating_add(100_000){return None;}
++    // The stock scan is independent of OnMap: a plane being serviced still
++    // consumes stock. A partial page cannot authorize a new purchase.
++    let own=collect(Find::objects().owned_by(me).where_prop(Prop::Category,Op::Eq,Category::Aircraft as i64)
++        .where_prop(Prop::HealthPercent,Op::Gt,0))?;
++    let c=country(me);
++    let signature_country=c.as_deref().filter(|c|rule(c,"Side").is_some_and(|s|!s.eq_ignore_ascii_case("ThirdSide")&&!s.eq_ignore_ascii_case("Yuri")));
++    let mut held=BTreeMap::<i64,usize>::new();
++    for raw in own {
++        if client::budget_left()<MIN_BUDGET{return None;}
++        let u=Techno(raw);
++        let ty=client::get(u,Prop::Type).ok()?;
++        let n=name(ty)?;
++        let bound=flag(&n,"AirportBound",false)?;
++        if bound{f.stock+=1;}
++        if heavy(ty,&n)?{f.heavy+=1;}
++        if !combat_air(ty,&n)?{continue;}
++        *held.entry(ty).or_default()+=1;f.pool+=1;
++        f.signatures+=usize::from(signature(&n,signature_country)?);
++        f.tiers[price_tier(i32::try_from(client::get(TypeRef(ty),Prop::Cost).ok()?).ok()?)]+=1;
++        if bound{
++            let ammo=client::get(u,Prop::Ammo).ok()?;
++            let target=client::get(u,Prop::Target).ok()?;
++            let mission=client::get(u,Prop::Mission).ok()?;
++            let hp=client::get(u,Prop::HealthPercent).ok()?;
++            let x=f.idle_by_type.entry(ty).or_default();x.0+=1;
++            if ammo>0&&target==NO_HANDLE&&mission!=Mission::Enter as i64&&hp>=50{x.1+=1;}
++        }
++    }
++    if line!=Line::Empty||cash<500{return Some(f);}
++    let Some(types)=types else{return Some(f);};
++    for ty in types{
++        if client::budget_left()<MIN_BUDGET{return None;}
++        let n=name(ty)?;
++        if !combat_air(ty,&n)?{continue;}
++        let cost=client::get(TypeRef(ty),Prop::Cost).ok()?;
++        if cost<=0||cost>cash{continue;}
++        let airport_bound=flag(&n,"AirportBound",false)?;
++        if airport_bound&&f.stock>=f.pads{continue;}
++        f.candidates.push(AirCandidate{ty,cost,owned:*held.get(&ty).unwrap_or(&0),airport_bound,
++            heavy:heavy(ty,&n)?,signature:signature(&n,signature_country)?});
++    }
++    Some(f)
++}
++fn sea_frame(me:House,assets:&[Asset],auth:&Authority,rows:&[(i64,i64)],contacts:&[Contact],native_types:&[i64],now:u64,cash:i64)->Option<SeaFrame>{
++    if contacts.is_empty()||native_types.is_empty()||client::budget_left()<FIND_RESERVE{return None;}
++    let mut yards=assets.iter().filter(|a|a.ready&&a.role==Role::Building(Item::Shipyard)&&auth.permits(a.id,Domain::Production));
++    let yard=yards.next()?;
++    // The SDK queue command does not pick a regional producer. When there
++    // are multiple yards, we cannot prove the native chosen region here.
++    if yards.next().is_some()||assets.iter().filter(|a|a.ready&&a.role==Role::Building(Item::Shipyard)).count()!=1{return None;}
++    let groups=groups(contacts,now)?;
++    if groups.is_empty(){return None;}
++    let entry=entries(me,Cell(yard.cell.0));
++    if entry.is_empty(){return None;}
++    let mut f=SeaFrame{targets:groups.iter().map(|(t,_)|*t).collect(),..Default::default()};
++    for &(raw,ty) in rows{
++        if client::budget_left()<MIN_BUDGET{return None;}
++        if client::get(TypeRef(ty),Prop::Category)!=Ok(Category::Vehicle as i64)||!sea_type(ty)?{continue;}
++        let n=name(ty)?;
++        if flag(&n,"Spawned",false)?||flag(&n,"Harvester",false)?{continue;}
++        let u=Techno(raw);let c=Cell(client::get(u,Prop::Cell).ok()?);
++        if c.0==NO_HANDLE||!direct_water(c){continue;}
++        let hp=client::get(u,Prop::HealthPercent).ok()?.clamp(0,100) as u16*10;
++        let target=client::get(u,Prop::Target).ok()?;
++        let committed=contacts.iter().find(|x|x.id==target).map(|x|(x.ty,(x.xy.0/24,x.xy.1/24)));
++        if target!=NO_HANDLE&&committed.is_none()&&client::get(u,Prop::CanFireAtTarget)==Ok(1){continue;}
++        let mut answers=Vec::new();let mut distance=Vec::new();
++        for (t,at) in &groups{
++            // Unknown existing compatible output must not become zero and
++            // create a false deficit; defer the procurement review.
++            answers.push(answer(ty,&[CellKey(c.0)],*at,*t)?);
++            let d=Cell(at.cell.0);distance.push(i32::from(c.x().abs_diff(d.x()).max(c.y().abs_diff(d.y()))));
++        }
++        f.hulls.push(sea::Hull{health_permille:hp,committed,answers,distance});
++    }
++    for &ty in native_types{
++        if client::budget_left()<MIN_BUDGET{return None;}
++        let n=name(ty)?;
++        if !flag(&n,"Naval",false)?||flag(&n,"Spawned",false)?||flag(&n,"Harvester",false)?
++            ||flag(&n,"Suicide",false)?||client::get(TypeRef(ty),Prop::Passengers).ok()?>0{continue;}
++        let cost=client::get(TypeRef(ty),Prop::Cost).ok()?;
++        if cost<=0||cost>cash{continue;}
++        let Some(answers)=groups.iter().map(|(t,at)|answer(ty,&entry,*at,*t)).collect::<Option<Vec<_>>>()else{continue;};
++        f.candidates.push(sea::Candidate{ty,cost,producer:yard.id.native,
++            owned:rows.iter().filter(|(_,t)|*t==ty).count(),answers});
++    }
++    Some(f)
++}
++pub(super) fn yard_site(me:House,ty:i64,base:Cell,contacts:&[Contact])->Option<CellKey>{
++    if client::budget_left()<FIND_RESERVE.saturating_add(100_000){return None;}
++    let mut q=Find::cells().near(base,14*256).seen_by(me).of_type(TypeRef(ty))
++        .where_prop(Prop::Placeable,Op::Eq,1);
++    let mut page=[NO_HANDLE;32];let (n,_)=read_page(&mut q,&mut page,0).ok()?;
++    let mut plots:Vec<_>=page.get(..n)?.iter().copied().filter(|&p|p!=NO_HANDLE).collect();
++    plots.sort_by_key(|p|{let c=Cell(*p);(c.x().abs_diff(base.x()).max(c.y().abs_diff(base.y())),*p)});
++    let targets=contacts;
++    // Native legal coastal footprint plus a positive known water-component
++    // witness. Do not infer that an unrelated lake can reach this contact.
++    plots.into_iter().take(4).find(|&p|{
++        if client::budget_left()<MIN_BUDGET{return false;}
++        let entries=entries(me,Cell(p));
++        targets.iter().any(|&at|connected(&entries,at,Prop::Zone_Water))
++    }).map(CellKey)
++}
++fn yard_quote(me:House,assets:&[Asset],auth:&Authority,offers:&[Offer],contacts:&[Contact])->Option<YardQuote>{
++    if !contacts.iter().any(|c|c.water_zone.is_some())||assets.iter().any(|a|a.role==Role::Building(Item::Shipyard)){return None;}
++    let base=assets.iter().find(|a|a.ready&&a.role==Role::Yard&&auth.permits(a.id,Domain::Production))?;
++    let named=tokens(&rule("AI","BuildNavalYard")?);
++    let mut options:Vec<_>=offers.iter().copied().filter(|o|o.item==Item::Shipyard&&o.cost>0).collect();
++    options.sort_by_key(|o|{let name=name(o.product);(name.as_ref().and_then(|n|named.iter().position(|v|v.eq_ignore_ascii_case(n))).unwrap_or(usize::MAX),o.product)});
++    for offer in options.into_iter().take(2){
++        if client::budget_left()<FIND_RESERVE.saturating_add(100_000){return None;}
++        if let Some(site)=yard_site(me,offer.product,Cell(base.cell.0),contacts){
++            let candidate=FactoryCandidate{type_id:offer.product,domain:FactoryDomain::NavalUnit,
++                is_building:true,house_owns:true,already_owned:false,can_build:true,producer_available:true,
++                naval_site_exists:true,available:true};
++            if facility_policy::naval_factory(&[candidate])==Some(offer.product){return Some(YardQuote{offer,site});}
++        }
++    }
++    None
++}
++pub(super) fn project(me:House,assets:&[Asset],auth:&Authority,rows:&[(i64,i64)],offers:&[Offer],
++    contacts:&[Contact],native_types:&[i64],lines:AuxiliaryLines,line:Line,cash:i64,now:u64,build_frame:bool)->Frame{
++    let mut f=Frame::default();
++    if !build_frame{return f;}
++    // Sea is first only when real contact evidence exists; air is sampled
++    // on the ordinary construction callbacks. Low budget means no quote.
++    if lines.naval==Line::Empty {f.sea=sea_frame(me,assets,auth,rows,contacts,native_types,now,cash);}
++    if line==Line::Empty&&cash>=6000
++        && assets.iter().filter(|a|a.role==Role::Building(Item::Refinery)&&a.ready).count()>=2
++        && assets.iter().filter(|a|a.role==Role::Truck).count()>=2{
++        f.shipyard=yard_quote(me,assets,auth,offers,contacts);
++    }
++    if client::budget_left()>=FIND_RESERVE.saturating_add(100_000){
++        f.air=air_frame(me,assets,auth,lines.aircraft,cash);
++    }
++    f
++}
+--- a/adapters/shared/host/defense.rs
++++ b/adapters/shared/host/defense.rs
+@@ -121,7 +121,7 @@
+ pub(super) fn project(me:House, assets:&[Asset], auth:&Authority, rows:&[(i64,i64)],
+     line:Line, building:Line, cash:i64, build_frame:bool, offers:&[Offer], approaching_air:usize, free:i64) -> Frame {
+     let mut f=Frame::default();
+-    if build_frame { f.grid=grid(me,building,line); }
++    f.grid=grid(me,building,line);
+     let Some(yard)=ready_yard(assets,auth) else { return f; };
+     if let Line::Ready(ty)=line {
+         if defense_line_type(TypeRef(ty)) && client::budget_left()>=FIND_RESERVE {
+--- a/adapters/shared/host/front.rs
++++ b/adapters/shared/host/front.rs
+@@ -13,7 +13,7 @@
+         .where_prop(Prop::Relation, Op::Eq, Relation::Enemy as i64)
+ }
+ 
+-pub(super) fn contacts(me: House) -> Option<(Vec<Contact>, bool, Vec<(u16,u16)>)> {
++pub(super) fn contacts(me: House) -> Option<(Vec<Contact>, bool, Vec<(u16,u16)>,Vec<skylyn::ra2::runtime::aux_production::Contact>)> {
+     let scan = pages::<24>(visible_enemies(me), if AUTONOMOUS { 2 } else { 4 });
+     if matches!(scan.incomplete, Some(Incomplete::InvalidPage)) {
+         return None;
+@@ -21,6 +21,7 @@
+     let mut complete = scan.incomplete.is_none();
+     let mut out = Vec::new();
+     let mut air = Vec::new();
++    let mut sea = Vec::new();
+     for target in scan.handles {
+         if client::budget_left() < if AUTONOMOUS { 155_000 } else { MIN_BUDGET } {
+             complete = false;
+@@ -38,6 +39,19 @@
+             .any(|&k| k as i64 == category)
+         {
+             continue;
++        }
++        if AUTONOMOUS && category==Category::Vehicle as i64 {
++            let Some(ty)=client::get(t,Prop::Type).ok() else{complete=false;continue;};
++            match aux_production::sea_type(ty){
++                Some(true)=>{
++                    if let Ok(now)=u64::try_from(client::frame()){
++                        if let Some(c)=aux_production::contact(t,ty,now){sea.push(c);}else{complete=false;}
++                    }
++                    continue; // Maritime observations are not land attack targets.
++                }
++                Some(false)=>{},
++                None=>{complete=false;continue;}
++            }
+         }
+         let c = Cell(client::get(t, Prop::Cell).ok()?);
+         if c.0 != NO_HANDLE {
+@@ -49,7 +63,7 @@
+             });
+         }
+     }
+-    Some((out, complete, air))
++    Some((out, complete, air, sea))
+ }
+ pub(super) fn ready(u: Techno) -> bool {
+     idle(u)
+@@ -73,7 +87,7 @@
+         .collect();
+     let (contacts, complete) = match sampled {
+         Some(frame) => frame,
+-        None => { let (ground, complete, _) = contacts(me)?; (ground,complete) },
++        None => { let (ground, complete, _, _) = contacts(me)?; (ground,complete) },
+     };
+     let mut units = vec![];
+     for &(id, ty, _) in &roster.mobile {
+--- a/adapters/shared/host/reinforce.rs
++++ b/adapters/shared/host/reinforce.rs
+@@ -86,12 +86,13 @@
+ /// vehicle scan used for reinforcement. The old separate scan remains for
+ /// Copilot and last-miner recovery, which can run without a roster.
+ pub(super) fn roster(me: House, objects: &[(ActorId, i64)], select: bool, cash: i64)
+-    -> Option<(Roster, Option<(i64, i64)>)> {
++    -> Option<(Roster, Option<(i64, i64)>,Vec<i64>)> {
+     let infantry = infantry(me)?;
+     let mut mobile = vec![];
+     let mut choices = vec![];
+     let mut reserve = None;
+     let mut truck = None;
++    let mut naval_types=Vec::new();
+     let mut cache = BTreeMap::new();
+     for &(id, ty) in objects {
+         if client::budget_left() < MIN_BUDGET {
+@@ -123,6 +124,10 @@
+                 if cost <= 0 {
+                     continue;
+                 }
++                if AUTONOMOUS && cat==Category::Vehicle && aux_production::sea_type(raw)==Some(true){
++                    naval_types.push(raw);
++                    continue;
++                }
+                 if classify(t) == Some(Role::Truck) {
+                     reserve = Some(reserve.map_or(cost, |r: i64| r.min(cost)));
+                     if cat == Category::Vehicle && cost <= cash && truck.is_none() {
+@@ -141,5 +146,5 @@
+             }
+         }
+     }
+-    Some((Roster { infantry, reserve, mobile, choices }, truck))
++    Some((Roster { infantry, reserve, mobile, choices }, truck,naval_types))
+ }
+--- a/adapters/vera20k-copilot/src/lib.rs
++++ b/adapters/vera20k-copilot/src/lib.rs
+@@ -496,6 +496,8 @@
+         let mut writer = Port {
+             observed_front: None,
+             defense_preflight: None,
++            shipyard_preflight:None,
++            auxiliary_quotes:Vec::new(),
+             committed: 0,
+             identities: None,
+             economy: false,
+--- a/src/ra2/l0/mod.rs
++++ b/src/ra2/l0/mod.rs
+@@ -192,3 +192,5 @@
+ pub mod maker_review;
+ 
+ pub mod siege_counter;
++
++pub mod naval_purchase;
+--- /dev/null
++++ b/src/ra2/l0/naval_purchase.rs
+@@ -0,0 +1,103 @@
++//! Source-projected subset of Legacy assist/naval.rs::purchase.
++//! The adapter must prove contact, compatibility and water reachability;
++//! this module does not look up hidden units or authorize attacks.
++use std::collections::BTreeSet;
++
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Target {
++    pub ty:i64,
++    pub district:(u16,u16),
++    pub hp:u64,
++    pub count:usize,
++    pub underwater:bool,
++    pub sensed:Option<bool>,
++    pub recent:bool,
++}
++#[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
++pub struct Capacity {
++    pub connected:bool,
++    pub output90_milli:u64,
++    pub detector:bool,
++}
++#[derive(Clone,Debug)]
++pub struct Hull {
++    pub health_permille:u16,
++    pub committed:Option<(i64,(u16,u16))>,
++    /// Aligned with the current target list; no inferred reachability.
++    pub answers:Vec<Capacity>,
++    pub distance:Vec<i32>,
++}
++#[derive(Clone,Debug)]
++pub struct Candidate {
++    pub ty:i64,
++    pub cost:i64,
++    pub owned:usize,
++    pub producer:i64,
++    pub answers:Vec<Capacity>,
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Choice {
++    pub ty:i64,
++    pub cost:i64,
++    pub producer:i64,
++}
++pub fn required(hp:u64)->u64 {hp.max(1).saturating_mul(1000).div_ceil(10)}
++
++/// Mirrors the positive direct-sea marginal-capacity branch: allocate each
++/// existing hull to at most one district, then score each purchase by its
++/// best single-district contribution, not the sum of unrelated fronts.
++/// Shore support, unknown damage, regional producer alternatives and
++/// previously tasked sensors are intentionally not invented by this path.
++pub fn choose(targets:&[Target],hulls:&[Hull],candidates:&[Candidate],free:i64)->Option<Choice>{
++    if free<=0 || targets.is_empty() || targets.iter().any(|t|t.hp==0 || t.count==0) {return None;}
++    let keys:BTreeSet<_>=targets.iter().map(|t|(t.ty,t.district)).collect();
++    if keys.len()!=targets.len() {return None;}
++    let mut output=vec![0u64;targets.len()];
++    let mut detected:Vec<_>=targets.iter().map(|t|t.sensed!=Some(false)).collect();
++    for h in hulls {
++        if h.answers.len()!=targets.len() || h.distance.len()!=targets.len() {return None;}
++        if let Some((_,_,_,i))=targets.iter().enumerate().filter_map(|(i,t)|{
++            let a=h.answers[i];
++            let sensor=t.underwater && a.detector && !detected[i];
++            if !a.connected || (a.output90_milli==0 && !sensor) {return None;}
++            Some((output[i]>=required(t.hp) && !sensor,
++                h.committed!=Some((t.ty,t.district)),h.distance[i],i))
++        }).min(){
++            let a=h.answers[i];
++            output[i]=output[i].saturating_add(a.output90_milli.saturating_mul(u64::from(h.health_permille.min(1000)))/1000);
++            detected[i]|=a.detector && targets[i].underwater;
++        }
++    }
++    let urgent=targets.iter().enumerate().any(|(i,t)|t.recent
++        && (output[i]<required(t.hp)||t.underwater&&!detected[i]));
++    candidates.iter().filter(|c|c.cost>0 && c.cost<=free && c.answers.len()==targets.len())
++        .filter_map(|c|{
++            let gain=targets.iter().enumerate().filter_map(|(i,t)|{
++                let a=c.answers[i];
++                if !a.connected {return None;}
++                let shot=a.output90_milli.min(required(t.hp).saturating_sub(output[i]));
++                let sensor=if t.underwater&&!detected[i]&&a.detector{
++                    25_000u64.saturating_mul(t.count as u64)
++                }else{0};
++                Some(shot.saturating_add(sensor))
++            }).max().unwrap_or(0);
++            if gain==0{return None;}
++            Some(((urgent,gain.saturating_mul(1000)/c.cost as u64,
++                std::cmp::Reverse(c.owned),std::cmp::Reverse(c.ty),std::cmp::Reverse(c.producer)),
++                Choice{ty:c.ty,cost:c.cost,producer:c.producer}))
++        }).max_by_key(|(score,_)|*score).map(|(_,c)|c)
++}
++
++/// Native selected naval weapon slot from Legacy combat_capability.rs.
++/// Unknown specialized rules do not grant a generic weapon.
++pub fn naval_slot(targeting:i32,underwater:bool,organic:bool,unnatural:bool,hover:bool)->Option<usize>{
++    match targeting {
++        0=>if underwater{None}else{Some(0)},
++        1=>Some(usize::from(underwater)),
++        2=>underwater.then_some(0),
++        3=>Some(usize::from(organic||unnatural)),
++        4=>Some(usize::from(!hover&&!organic)),
++        6=>None,
++        _=>Some(0),
++    }
++}
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -1,5 +1,6 @@
+ //! Runtime policy for the single visible house construction queue.
+ //! This session is exclusive with the manual movement controller.
++pub mod aux_production;
+ pub mod defense;
+ pub mod front;
+ pub mod reinforce;
+@@ -65,6 +66,7 @@
+     pub own_types: Vec<(ActorId, i64)>,
+     pub auxiliary: AuxiliaryLines,
+     pub defense: defense::Frame,
++    pub aux_production: aux_production::Frame,
+     pub own_pages: u16,
+     pub autonomous: bool,
+     pub power: Option<i64>,
+@@ -156,6 +158,7 @@
+     gateway: Gateway<Order>,
+     job: Option<Job>,
+     defense_job: Option<Job>,
++    aux_state: aux_production::State,
+     held_step: Option<usize>,
+     yard_hold: i64,
+     started: Tick,
+@@ -210,6 +213,7 @@
+             gateway: Gateway::new(1),
+             job: None,
+             defense_job: None,
++            aux_state: Default::default(),
+             held_step: None,
+             yard_hold: 0,
+             started: now,
+@@ -261,6 +265,8 @@
+         let unknown_defense = matches!(f.auxiliary.defense,Line::Busy(ty)
+             if self.defense_job.is_none_or(|j| j.command != Order::QueueDefense(ty)));
+         unknown_building || unknown_defense
++            || (f.autonomous && [(CommandScope::Naval,f.auxiliary.naval),(CommandScope::Aircraft,f.auxiliary.aircraft)]
++                .into_iter().any(|(scope,line)|matches!(line,Line::Busy(_))&&!self.service.has_lane(scope)))
+             || (self.job.is_none() && self.gateway.pending_attempt(CommandScope::Building)
+             .is_some_and(|a| matches!(a.action, Order::Queue(_))))
+             || (self.defense_job.is_none() && self.gateway.pending_attempt(CommandScope::Defense)
+@@ -309,8 +315,8 @@
+             if crate::core::migration_trace::enabled(f.now) {
+                 use crate::core::migration_trace::{emit, TraceSink};
+                 emit(self.session, f.now, "input", format_args!(
+-                    "cash={} line={:?} auxiliary={:?} defense={:?} assets={:?} offers={:?} epoch={} autonomous={} own_pages={} own_handles={:?}",
+-                    f.cash, f.line, f.auxiliary, f.defense, f.assets, f.offers, f.auth.epoch, f.autonomous,
++                    "cash={} line={:?} auxiliary={:?} defense={:?} aux_production={:?} assets={:?} offers={:?} epoch={} autonomous={} own_pages={} own_handles={:?}",
++                    f.cash, f.line, f.auxiliary, f.defense, f.aux_production, f.assets, f.offers, f.auth.epoch, f.autonomous,
+                     f.own_pages, f.own_handles
+                 ));
+                 let mut traced = TraceSink { inner: sink, stream: self.session, tick: f.now };
+@@ -397,6 +403,7 @@
+         {
+             self.service.observe_paid(f);
+             self.observe_defense_paid(f);
++            self.aux_state.observe(f);
+             if let Some(n)=f.defense.observed_air { self.last_air=Some((f.now,n)); }
+         }
+         let result = self.step(f, sink);
+@@ -820,12 +827,14 @@
+         let free = f.cash.saturating_sub(self.committed()).clamp(0, i32::MAX as i64) as i32;
+         let income = self.income.per_minute(f.now);
+         let fighters = f.district.as_ref().and_then(|d| d.roster.as_ref()).map_or(0, |r| r.mobile.len());
+-        let admitted = [Item::Power, Item::Barracks, Item::Refinery, Item::Weapons,
++        let mut admitted = vec![Item::Power, Item::Barracks, Item::Refinery, Item::Weapons,
+             Item::Aircraft, Item::Radar, Item::Tech, Item::Repair, Item::Purifier,
+             Item::IndustrialPlant, Item::RobotControl, Item::SpySatellite, Item::CloningVats];
++        if bays>=2 && trucks>=2 && f.aux_production.shipyard.is_some_and(|q|f.power.is_some_and(|p|p.saturating_add(q.offer.power.min(0))>=0)) && !self.sea_contacts(f.now).is_empty()
++            && self.strategy.permits_build(Item::Shipyard) && !self.strategy.recovery_spending() { admitted.push(Item::Shipyard); }
+         let owned = BuildPlanOwnedCounts {
+             power:n(Item::Power), refinery:bays, barracks:n(Item::Barracks),
+-            weapons:n(Item::Weapons), aircraft:n(Item::Aircraft),
++            weapons:n(Item::Weapons), aircraft:n(Item::Aircraft), shipyard:n(Item::Shipyard),
+             radar:f.assets.iter().filter(|a| a.radar || a.role == Role::Building(Item::Radar)).count(),
+             tech:n(Item::Tech), repair:n(Item::Repair), purifier:n(Item::Purifier),
+             industrial_plant:n(Item::IndustrialPlant), robot_control:n(Item::RobotControl),
+@@ -868,7 +877,8 @@
+                 weapons:owned.weapons.max(1), repair:owned.repair.max(1), aircraft:owned.aircraft.max(1)},
+             owned,
+         };
+-        let mut offers:Vec<_> = f.offers.iter().copied().filter(|o| o.cost>0).collect();
++        let mut offers:Vec<_> = f.offers.iter().copied().filter(|o| o.cost>0
++            && (o.item!=Item::Shipyard || f.aux_production.shipyard.is_some_and(|q|q.offer.product==o.product))).collect();
+         offers.sort_by_key(|o| (o.cost,std::cmp::Reverse(o.power),o.product));
+         let candidates:Vec<_> = offers.iter().map(|o| ResolvedPlanCandidate {item:o.item,type_id:o.product}).collect();
+         // Empty offers can be an incomplete host scan: retain the appointment.
+--- /dev/null
++++ b/src/ra2/runtime/aux_production.rs
+@@ -0,0 +1,171 @@
++//! Aircraft and naval purchasing share the existing service/Gateway path.
++//! Positive sea memories are procurement evidence only, never attack targets.
++use super::{Asset,HostSnapshot,Line,Runtime,Role,Offer};
++use super::reinforce::Product;
++use crate::core::Tick;
++use crate::ra2::{CellKey,l0::{naval_purchase as sea,plan_policy::BuildPlanItem as Item}};
++use std::collections::BTreeMap;
++
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Contact {
++    pub id:i64,
++    pub ty:i64,
++    pub cell:CellKey,
++    pub xy:(u16,u16),
++    pub hp:u64,
++    pub seen:Tick,
++    pub water_zone:Option<i64>,
++    pub waterbeach_zone:Option<i64>,
++}
++#[derive(Clone,Copy,Debug)]
++pub struct AirCandidate {
++    pub ty:i64,pub cost:i64,pub owned:usize,
++    pub airport_bound:bool,pub heavy:bool,pub signature:bool,
++}
++#[derive(Clone,Debug,Default)]
++pub struct AirFrame {
++    pub pads:usize,
++    pub stock:usize,
++    pub pool:usize,
++    pub signatures:usize,
++    pub heavy:usize,
++    pub tiers:[usize;3],
++    /// Native healthy loaded idle vs total observed fixed-wing work.
++    pub idle_by_type:BTreeMap<i64,(usize,usize)>,
++    pub candidates:Vec<AirCandidate>,
++}
++#[derive(Clone,Debug,Default)]
++pub struct SeaFrame {
++    pub targets:Vec<sea::Target>,
++    pub hulls:Vec<sea::Hull>,
++    pub candidates:Vec<sea::Candidate>,
++}
++#[derive(Clone,Copy,Debug)]
++pub struct YardQuote {pub offer:Offer,pub site:CellKey}
++#[derive(Clone,Debug,Default)]
++pub struct Frame {
++    pub contacts:Vec<Contact>,
++    pub air:Option<AirFrame>,
++    pub sea:Option<SeaFrame>,
++    pub shipyard:Option<YardQuote>,
++}
++#[derive(Default)]
++pub(super) struct State {
++    contacts:BTreeMap<i64,Contact>,
++    idle_since:Option<Tick>,
++    idle_types:BTreeMap<i64,Tick>,
++    last_air:Option<Tick>,
++    next_naval:Tick,
++}
++impl State {
++    pub(super) fn observe(&mut self,f:&HostSnapshot){
++        self.contacts.retain(|_,c|f.now>=c.seen && f.now-c.seen<=5400
++            && !f.own_handles.contains(&c.id));
++        for &c in &f.aux_production.contacts {
++            if c.seen==f.now && c.hp>0 && !f.own_handles.contains(&c.id) {
++                if !self.contacts.contains_key(&c.id){self.next_naval=f.now;}
++                self.contacts.insert(c.id,c);
++            }
++        }
++        if let Some(a)=&f.aux_production.air {
++            if self.last_air.is_some_and(|t|f.now.saturating_sub(t)>60){
++                self.idle_since=None;self.idle_types.clear();
++            }
++            self.last_air=Some(f.now);
++            let (stock,idle)=a.idle_by_type.values().fold((0usize,0usize),|(s,i),(x,y)|(s.saturating_add(*x),i.saturating_add(*y)));
++            if idle>0 && idle.saturating_mul(2)>=stock {self.idle_since.get_or_insert(f.now);}
++            else {self.idle_since=None;}
++            self.idle_types.retain(|ty,_|a.idle_by_type.get(ty)
++                .is_some_and(|(s,i)|*i>0&&i.saturating_mul(2)>=*s));
++            for (&ty,&(s,i)) in &a.idle_by_type {
++                if i>0&&i.saturating_mul(2)>=s {self.idle_types.entry(ty).or_insert(f.now);}
++            }
++        }
++    }
++    fn air_due(&self,now:Tick)->bool{
++        self.idle_since.is_none_or(|at|now.saturating_sub(at)<450)
++    }
++    fn type_due(&self,now:Tick,ty:i64)->bool{
++        self.idle_types.get(&ty).is_none_or(|at|now.saturating_sub(*at)<450)
++    }
++}
++impl Runtime {
++    /// Read-only memory, expiry enforced even when the host skips a scan.
++    pub fn sea_contacts(&self,now:Tick)->Vec<Contact>{
++        self.aux_state.contacts.values().filter(|c|now>=c.seen&&now-c.seen<=5400).copied().collect()
++    }
++    fn aux_budget(&self,f:&HostSnapshot)->Option<i64>{
++        let r=f.district.as_ref()?.roster.as_ref()?;
++        let miner=r.reserve?;
++        let free=f.cash.saturating_sub(self.committed()).saturating_sub(self.yard_hold).saturating_sub(miner);
++        Some(free)
++    }
++    pub(super) fn side_priority(&self,f:&HostSnapshot)->Option<Product>{
++        if !f.autonomous {return None;}
++        if !self.aux_state.contacts.is_empty() && f.aux_production.sea.is_some(){return Some(Product::Naval);}
++        let air=f.aux_production.air.as_ref()?;
++        let r=f.district.as_ref()?.roster.as_ref()?;
++        let vehicles=r.mobile.iter().filter(|x|x.2==Product::Armor).count();
++        let free=self.aux_budget(f)?;
++        let floor=r.choices.iter().filter(|c|c.kind==Product::Armor&&c.cost>0).map(|c|c.cost).min()?;
++        if air.pads>0&&air.stock<air.pads.div_ceil(2)&&vehicles>=4
++            &&self.aux_state.air_due(f.now)&&free>=2000&&free>=floor.saturating_mul(3)
++            &&!self.strategy.recovering_income(){
++            Some(Product::Aircraft)
++        }else{None}
++    }
++
++    pub(super) fn choose_aux(&mut self,f:&HostSnapshot,kind:Product)->Option<(Asset,i64,i64)>{
++        use crate::ra2::{composition::{airship_ratio_allows,signature_due},census::price_tier};
++        if !f.autonomous || self.spending_quarantined(f)
++            || self.gateway.pending(kind.scope()) || self.service.has_lane(kind.scope())
++            || !self.service.auxiliary_retry_due(kind.scope(),f.now)
++            || self.strategy.field_operation(){return None;}
++        let d=f.district.as_ref()?;
++        if d.line(f,kind)!=Line::Empty{return None;}
++        let source=kind.producer(f)?;
++        if self.l2.holder(&crate::core::Resource::Actor(source.id)).is_some(){return None;}
++        let ready=|role|f.assets.iter().filter(|a|a.role==role&&a.ready).count();
++        let refineries=ready(Role::Building(Item::Refinery));
++        let miners=f.assets.iter().filter(|a|a.role==Role::Truck).count();
++        if refineries==0||miners==0{return None;}
++        let mut free=self.aux_budget(f)?;
++        let r=d.roster.as_ref()?;
++        if kind==Product::Naval{
++            if f.now<self.aux_state.next_naval||self.sea_contacts(f.now).is_empty(){return None;}
++            let sea=f.aux_production.sea.as_ref()?;
++            self.aux_state.next_naval=f.now.saturating_add(30);
++            let c=sea::choose(&sea.targets,&sea.hulls,&sea.candidates,free)?;
++            return (c.producer==source.id.native).then_some((source,c.ty,c.cost));
++        }
++        if kind!=Product::Aircraft{return None;}
++        let a=f.aux_production.air.as_ref()?;
++        if self.strategy.recovering_income() || self.strategy.protecting_base(){return None;}
++        // Preserve the native discretionary ground-floor branch. Income is
++        // not available, so use the conservative funded-price alternative.
++        if d.vehicle==Line::Empty && !self.service.has_lane(Product::Armor.scope()){
++            let floor=r.choices.iter().filter(|c|c.kind==Product::Armor&&c.cost>0).map(|c|c.cost).min()?;
++            free=free.saturating_sub(i64::from(crate::ra2::l0::finance::discretionary_floor(
++                free.clamp(0,i32::MAX as i64) as i32,None,floor.clamp(0,i32::MAX as i64) as i32)));
++        }
++        if free<500{return None;}
++        let ground=r.mobile.iter().filter(|x|x.2==Product::Armor).count();
++        let possible=|x:&&AirCandidate| x.cost>0&&x.cost<=free
++            &&(!x.airport_bound || a.stock<a.pads&&self.aux_state.type_due(f.now,x.ty))
++            &&(!x.heavy || (refineries>=2&&miners>=2&&airship_ratio_allows(ground,a.heavy)));
++        let mut candidates=a.candidates.iter().filter(possible).collect::<Vec<_>>();
++        if free>=1500&&signature_due(true,a.pool,a.signatures){
++            if let Some(c)=candidates.iter().copied().filter(|x|x.signature)
++                .min_by_key(|x|(x.owned,std::cmp::Reverse(x.cost),x.ty)){
++                return Some((source,c.ty,c.cost));
++            }
++        }
++        // Exact Legacy fighter fallback: thinnest price band, least held,
++        // dearest tie. Role/counter and native suggestions remain separate.
++        candidates.sort_by_key(|c|{
++            let band=price_tier(c.cost.clamp(0,i32::MAX as i64) as i32);
++            (a.tiers[band],band,c.owned,std::cmp::Reverse(c.cost),c.ty)
++        });
++        candidates.first().map(|c|(source,c.ty,c.cost))
++    }
++}
+--- a/src/ra2/runtime/service.rs
++++ b/src/ra2/runtime/service.rs
+@@ -64,6 +64,7 @@
+     dispatched: BTreeMap<ActorId, (TaskId, Tick)>,
+     purchases: u8,
+     retry: Tick,
++    auxiliary_retry: BTreeMap<CommandScope,Tick>,
+ }
+ impl District {
+     pub(super) fn line(&self, f: &HostSnapshot, product: Product) -> Line {
+@@ -96,6 +97,10 @@
+                 if d.line(f, p.kind) == Line::Ready(p.ty) { p.paid = true; }
+             }
+         }
++    }
++
++    pub(super) fn auxiliary_retry_due(&self,scope:CommandScope,now:Tick)->bool {
++        self.auxiliary_retry.get(&scope).is_none_or(|&until|now>=until)
+     }
+ 
+     pub(super) fn has_lane(&self, scope: CommandScope) -> bool {
+@@ -331,6 +336,14 @@
+                 return self.issue_service(f, task, goal, sink);
+             }
+         }
++        // Mandatory miner recovery and live harvest dispatch precede
++        // auxiliary production. Fresh maritime demand or initial air cover
++        // may then outrank another ground purchase, using the same wallet.
++        if f.autonomous && let Some(kind)=self.side_priority(f)
++            && let Some((a,ty,cost))=self.choose_aux(f,kind)
++        {
++            return self.purchase(f,a,ty,cost,kind,sink);
++        }
+         if (f.autonomous || self.idle())
+             && f.now >= self.service.retry
+             && !self.spending_quarantined(f)
+@@ -345,6 +358,16 @@
+             && let Some((a, c)) = roster.next(f, d, &self.gateway, self.committed().saturating_add(self.yard_hold))
+         {
+             return self.purchase(f, a, c.ty, c.cost, c.kind, sink);
++        }
++        // If the regular land strips could not start a product, independently
++        // try the auxiliary strips. Service still sends at most one new
++        // mobile purchase per callback; paid deliveries remain higher priority.
++        if f.autonomous {
++            for kind in [Product::Naval,Product::Aircraft] {
++                if let Some((a,ty,cost))=self.choose_aux(f,kind){
++                    return self.purchase(f,a,ty,cost,kind,sink);
++                }
++            }
+         }
+         if settled {
+             Report::Observed
+@@ -377,7 +400,7 @@
+             no_progress_limit: 3600,
+         };
+         let Ok(task) = self.l2.assign(spec, &f.auth, f.now) else {
+-            return Report::Stopped("production lease unavailable");
++            return if f.autonomous { Report::Waiting } else { Report::Stopped("production lease unavailable") };
+         };
+         let scope = goal.scope(source.id).unwrap();
+         let before = f.own_types.iter().map(|(id, _)| *id).collect();
+@@ -428,7 +451,9 @@
+             }
+             _ if f.autonomous && matches!(action, Order::Train(..)) => {
+                 self.l2.cancel(task);
+-                self.service.retry = f.now.saturating_add(90);
++                if let Order::Train(_,kind @ (Product::Naval|Product::Aircraft))=action {
++                    self.service.auxiliary_retry.insert(kind.scope(),f.now.saturating_add(90));
++                } else {self.service.retry = f.now.saturating_add(90);}
+                 Report::Waiting
+             }
+             _ => Report::Stopped("service refused"),
+--- a/tests/runtime_production_lanes.rs
++++ b/tests/runtime_production_lanes.rs
+@@ -53,6 +53,7 @@
+         own_types: assets.iter().map(|a| (a.id, a.ty)).collect(),
+         auxiliary: AuxiliaryLines::default(),
+         defense: Default::default(),
++        aux_production: Default::default(),
+         autonomous: true,
+         power: Some(100),
+         now: 1,
+@@ -681,3 +682,148 @@
+     r.advance(&f,&mut o);
+     assert_eq!(o.0,[Order::Queue(81)]);
+ }
++
++fn air_census(cash:i64)->HostSnapshot{
++    use skylyn::ra2::runtime::aux_production::{AirFrame,AirCandidate};
++    let mut f=census(cash);
++    add_asset(&mut f,40,Role::Building(Item::Aircraft));
++    f.auxiliary.aircraft=Line::Empty;
++    let d=f.district.as_mut().unwrap();d.vehicle=Line::Contested;
++    d.roster.as_mut().unwrap().infantry=Line::Contested;
++    f.aux_production.air=Some(AirFrame{
++        pads:4,candidates:vec![AirCandidate{ty:90,cost:1200,owned:0,airport_bound:true,heavy:false,signature:false}],
++        ..Default::default()
++    });
++    f
++}
++fn mature_aux(f:&mut HostSnapshot,r:&mut Runtime,o:&mut Orders){
++    let aux=std::mem::take(&mut f.aux_production);
++    r.advance(f,o);
++    advance_tick(f,300);
++    f.aux_production=aux;
++}
++#[test]
++fn aircraft_active_queue_and_native_ready_delivery(){
++    let mut f=air_census(6000);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    mature_aux(&mut f,&mut r,&mut o);
++    r.advance(&f,&mut o);
++    assert_eq!(o.0,[Order::Train(90,Product::Aircraft)]);
++    assert_eq!(r.committed(),1200);
++    advance_tick(&mut f,15);f.auxiliary.aircraft=Line::Busy(90);
++    r.advance(&f,&mut o);assert_eq!(r.committed(),1200);
++    advance_tick(&mut f,15);f.auxiliary.aircraft=Line::Ready(90);
++    assert_eq!(r.committed_for(&f),0);
++    r.advance(&f,&mut o);
++    assert_eq!(o.0,[Order::Train(90,Product::Aircraft),Order::Collect(90,Product::Aircraft)]);
++    assert_eq!(r.committed(),0);
++}
++#[test]
++fn aircraft_stock_inhibits_purchase_and_national_signature_is_ranked(){
++    use skylyn::ra2::runtime::aux_production::AirCandidate;
++    let mut f=air_census(6000);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    mature_aux(&mut f,&mut r,&mut o);
++    f.aux_production.air.as_mut().unwrap().stock=4;
++    r.advance(&f,&mut o);assert!(o.0.is_empty());
++    advance_tick(&mut f,15);
++    let a=f.aux_production.air.as_mut().unwrap();a.stock=0;
++    a.candidates.push(AirCandidate{ty:91,cost:1500,owned:0,airport_bound:true,heavy:false,signature:true});
++    r.advance(&f,&mut o);assert_eq!(o.0,[Order::Train(91,Product::Aircraft)]);
++}
++#[test]
++fn loaded_idle_fixed_wing_types_stop_buying_after_native_term(){
++    let mut f=air_census(6000);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    mature_aux(&mut f,&mut r,&mut o);
++    f.auxiliary.aircraft=Line::Contested;
++    f.aux_production.air.as_mut().unwrap().idle_by_type.insert(90,(2,2));
++    for _ in 0..11 {r.advance(&f,&mut o);advance_tick(&mut f,45);}
++    f.auxiliary.aircraft=Line::Empty;
++    r.advance(&f,&mut o);
++    assert!(o.0.is_empty());
++}
++#[test]
++fn aircraft_cannot_spend_the_new_building_commitment(){
++    let mut f=air_census(3000);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    mature_aux(&mut f,&mut r,&mut o);
++    f.offers.push(skylyn::ra2::runtime::Offer{item:Item::Radar,product:80,cost:2000,power:-50});
++    r.advance(&f,&mut o);
++    assert_eq!(o.0,[Order::Queue(80)]);
++    assert_eq!(r.committed(),2000);
++}
++fn sea_contact(now:Tick)->skylyn::ra2::runtime::aux_production::Contact{
++    skylyn::ra2::runtime::aux_production::Contact{id:999,ty:200,cell:CellKey(9),xy:(30,30),hp:600,seen:now,
++      water_zone:Some(1),waterbeach_zone:Some(1)}
++}
++fn sea_census(cash:i64)->HostSnapshot{
++    use skylyn::ra2::{l0::naval_purchase as sea,runtime::aux_production::SeaFrame};
++    let mut f=census(cash);let yard=add_asset(&mut f,41,Role::Building(Item::Shipyard));
++    f.auxiliary.naval=Line::Empty;
++    let d=f.district.as_mut().unwrap();d.vehicle=Line::Contested;d.roster.as_mut().unwrap().infantry=Line::Contested;
++    f.aux_production.contacts.push(sea_contact(f.now));
++    f.aux_production.sea=Some(SeaFrame{
++        targets:vec![sea::Target{ty:200,district:(1,1),hp:600,count:1,underwater:false,sensed:None,recent:true}],
++        hulls:vec![],
++        candidates:vec![sea::Candidate{ty:92,cost:1200,owned:0,producer:yard.native,
++             answers:vec![sea::Capacity{connected:true,output90_milli:50_000,detector:false}]}]
++    });
++    f
++}
++#[test]
++fn positive_sea_deficit_can_start_ship_not_ground_vehicle(){
++    let mut f=sea_census(5000);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    r.advance(&f,&mut o);
++    assert_eq!(o.0,[Order::Train(92,Product::Naval)]);
++    assert_eq!(r.committed(),1200);
++    advance_tick(&mut f,15);f.auxiliary.naval=Line::Ready(92);
++    r.advance(&f,&mut o);
++    assert_eq!(o.0,[Order::Train(92,Product::Naval),Order::Collect(92,Product::Naval)]);
++}
++#[test]
++fn disconnected_or_fully_covered_sea_needs_do_not_buy(){
++    use skylyn::ra2::l0::naval_purchase::{Hull,Capacity};
++    for covered in [false,true]{
++        let mut f=sea_census(5000);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++        let s=f.aux_production.sea.as_mut().unwrap();
++        if covered{s.hulls.push(Hull{health_permille:1000,committed:None,distance:vec![2],
++            answers:vec![Capacity{connected:true,output90_milli:60_000,detector:false}]});}
++        else{s.candidates[0].answers[0].connected=false;}
++        r.advance(&f,&mut o);assert!(o.0.is_empty());
++    }
++}
++#[test]
++fn shipyard_requires_positive_contact_and_native_site_quote(){
++    use skylyn::ra2::runtime::{Offer,aux_production::YardQuote};
++    for has_contact in [false,true]{
++        let mut f=census(10000);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++        f.district=None;f.power=Some(900);
++        add_asset(&mut f,22,Role::Building(Item::Refinery));add_asset(&mut f,25,Role::Truck);
++        r.advance(&f,&mut o);advance_tick(&mut f,300);
++        let offer=Offer{item:Item::Shipyard,product:93,cost:1000,power:-50};
++        f.offers.push(offer);f.aux_production.shipyard=Some(YardQuote{offer,site:CellKey(99)});
++        if has_contact{f.aux_production.contacts.push(sea_contact(f.now));}
++        r.advance(&f,&mut o);
++        assert_eq!(o.0,if has_contact{vec![Order::Queue(93)]}else{vec![]});
++    }
++}
++#[test]
++fn naval_hull_allocated_once_and_unknown_sensor_evidence_not_purchase(){
++    use skylyn::ra2::l0::naval_purchase as sea;
++    let a=sea::Target{ty:11,district:(0,0),hp:600,count:1,underwater:false,sensed:None,recent:true};
++    let b=sea::Target{district:(1,0),..a};
++    let cap=sea::Capacity{connected:true,output90_milli:60_000,detector:false};
++    let hull=sea::Hull{health_permille:1000,committed:None,answers:vec![cap,cap],distance:vec![1,2]};
++    let candidate=sea::Candidate{ty:92,cost:1200,owned:0,producer:41,answers:vec![cap,cap]};
++    assert_eq!(sea::choose(&[a,b],&[hull],&[candidate],1500).unwrap().ty,92);
++    let submerged=sea::Target{underwater:true,..a};
++    let sensor=sea::Candidate{ty:93,cost:800,owned:0,producer:41,
++        answers:vec![sea::Capacity{connected:true,output90_milli:0,detector:true}]};
++    assert!(sea::choose(&[submerged],&[],&[sensor],1000).is_none());
++    assert_eq!(sea::naval_slot(1,true,false,false,false),Some(1));
++    assert_eq!(sea::naval_slot(0,true,false,false,false),None);
++}
++#[test]
++fn unknown_unpaid_native_auxiliary_line_quarantines_new_purchases(){
++    let mut f=air_census(10000);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    f.auxiliary.naval=Line::Busy(95);
++    f.offers.push(skylyn::ra2::runtime::Offer{item:Item::Radar,product:80,cost:1000,power:-50});
++    mature_aux(&mut f,&mut r,&mut o);r.advance(&f,&mut o);assert!(o.0.is_empty());
++}
+--- /dev/null
++++ b/tools/verify_m03e_native_contract.py
+@@ -0,0 +1,55 @@
++"""Source-only witness checks for M03E; no live engine or SDK execution."""
++import argparse
++import json
++from pathlib import Path
++from zipfile import ZipFile
++from verify_m03d_native_contract import verify as previous
++from verify_m03c_native_contract import read
++
++def verify(engine: Path, sdk: Path) -> dict:
++    inherited = previous(engine, sdk)
++    with ZipFile(engine) as e, ZipFile(sdk) as s:
++        host = read(e, 'src/sim/ext_modules/mod.rs')
++        cells = read(e, 'src/sim/ext_modules/cells.rs')
++        props = read(e, 'src/sim/ext_modules/props.rs')
++        orders = read(e, 'src/sim/ext_modules/orders.rs')
++        sp = read(s, 'rust/vera20k-sdk/src/props.rs')
++        assert 'self.read_in(reference, prop, View::default())' in host
++        assert '"Revealed" => match self.viewpoint(view)' in cells
++        assert '"Water" => MovementZone::Water' in cells
++        assert '"Float" => SpeedType::Float' in cells
++        for witness in ['"Armor" => object.armor_id().index() as i64',
++                        '"Strength" => i64::from(object.strength)',
++                        '"Damage" => i64::from(weapon.damage)',
++                        '"ROF" => i64::from(weapon.rof)',
++                        '"Burst" => i64::from(weapon.burst)',
++                        '"Naval" => ProductionCategory::Ship',
++                        '"Aircraft" => ProductionCategory::Aircraft']:
++            assert witness in props, witness
++        assert '4 => ProductionCategory::Ship' in orders
++        assert '5 => ProductionCategory::Aircraft' in orders
++        obj = host.split('fn find_objects(', 1)[1].split('fn find_modifiers(', 1)[0]
++        for witness in ['EntityCategory::Aircraft', 'store.owned_ids(owner, category)',
++                        'self.passes(reference, query)?']:
++            assert witness in obj, witness
++        names = ['Revealed', 'Passable_Float', 'BridgeDeck', 'Zone_Water',
++                 'Zone_WaterBeach', 'Health', 'HealthPercent', 'Armor', 'Strength',
++                 'Burst', 'ROF', 'Damage', 'Range', 'MinimumRange', 'Target',
++                 'Ammo', 'Mission', 'Passengers', 'Buildable', 'Placeable']
++        for p in names:
++            assert f'pub const {p}: Prop' in sp, p
++    return dict(evidence_level='S0 source-only',
++                engine_sha256=inherited['engine_sha256'], sdk_sha256=inherited['sdk_sha256'],
++                matched_properties=inherited['checked_abi_properties'],
++                auxiliary_properties=names, ship_take_product_index=4, aircraft_take_product_index=5,
++                direct_revealed_has_explicit_viewpoint=False,
++                find_objects_owned_aircraft_index=True,
++                limbo_stock_live_verified=False, historical_revision_verified=False,
++                native_execution_verified=False)
++
++if __name__ == '__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument('engine',type=Path)
++    p.add_argument('sdk',type=Path)
++    a=p.parse_args()
++    print(json.dumps(verify(a.engine,a.sdk), indent=2))

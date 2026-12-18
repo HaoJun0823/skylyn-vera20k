@@ -1,0 +1,9 @@
+﻿constructor,declared_in_uploaded_sdk,latest_adapter_lexical_uses
+attack,True,adapters/shared/host.rs:521
+attack_move,True,adapters/shared/host.rs:532; adapters/shared/host.rs:539
+deploy_mcv,True,adapters/shared/host.rs:548
+harvest,True,adapters/shared/host.rs:555
+move_to,True,adapters/shared/host.rs:512; adapters/vera20k-copilot/src/lib.rs:241
+place_ready_building,True,adapters/shared/host.rs:598
+queue_production,True,adapters/shared/host.rs:586
+take_product,True,adapters/shared/host.rs:560

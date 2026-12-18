@@ -1,0 +1,130 @@
+{
+  "total": 120,
+  "outcomes": {
+    "lost": 89,
+    "launch_error": 29,
+    "bot_stopped": 1,
+    "timeout": 1
+  },
+  "valid_games": 89,
+  "bot_win_rate_of_decided": 0.0,
+  "bot_stopped_games": [
+    20342
+  ],
+  "won_seeds": [],
+  "launch_error_seeds": [
+    20069,
+    20096,
+    20121,
+    20222,
+    20493,
+    20501,
+    20507,
+    20521,
+    20544,
+    20551,
+    20553,
+    20556,
+    20561,
+    20566,
+    20568,
+    20571,
+    20578,
+    20966,
+    20969,
+    20973,
+    20988,
+    20997,
+    20999,
+    21000,
+    21004,
+    21007,
+    21012,
+    21015,
+    21020
+  ],
+  "timeout_seeds": [
+    20607
+  ],
+  "c1_built_total": 4603,
+  "c1_units_lost_total": 6157,
+  "by_map": {
+    "Arena.mmx": {
+      "lost": 13
+    },
+    "Barrel.mmx": {
+      "launch_error": 13
+    },
+    "BayOPigs.mmx": {
+      "lost": 13,
+      "timeout": 1
+    },
+    "Bermuda.mmx": {
+      "lost": 12
+    },
+    "Break.mmx": {
+      "lost": 13
+    },
+    "Carville.mmx": {
+      "lost": 12
+    },
+    "Deadman.mmx": {
+      "launch_error": 13
+    },
+    "Death.mmx": {
+      "lost": 13
+    },
+    "Dustbowl.mmx": {
+      "launch_error": 1
+    },
+    "EB3.mmx": {
+      "launch_error": 1
+    },
+    "EB5.mmx": {
+      "lost": 1
+    },
+    "GoldSt.mmx": {
+      "lost": 2
+    },
+    "Kaliforn.mmx": {
+      "lost": 1
+    },
+    "Lostlake.mmx": {
+      "lost": 1
+    },
+    "NewHghts.mmx": {
+      "launch_error": 1
+    },
+    "Pacific.mmx": {
+      "lost": 1
+    },
+    "Potomac.mmx": {
+      "lost": 1
+    },
+    "Roulette.mmx": {
+      "lost": 1
+    },
+    "SeaofIso.mmx": {
+      "lost": 1
+    },
+    "Shrapnel.mmx": {
+      "lost": 1
+    },
+    "Tsunami.mmx": {
+      "bot_stopped": 1,
+      "lost": 1
+    },
+    "YuriPlot.mmx": {
+      "lost": 1
+    },
+    "amazon.mmx": {
+      "lost": 1
+    }
+  },
+  "v41_baseline_outcomes": {
+    "lost": 60,
+    "won": 30,
+    "wallclock": 27,
+    "timeout": 3
+  }
+}

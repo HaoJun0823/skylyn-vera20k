@@ -4,7 +4,7 @@ use skylyn::ra2::{
         plan_policy::BuildPlanItem as Item,
         special_buildings::{Buildability, HarvesterCandidate, harvester},
     },
-    runtime::service::{District, Field},
+    runtime::service::{District, Field, OreEvidence},
 };
 pub(super) fn vehicle(me: House) -> Option<Line> {
     read_line(
@@ -15,19 +15,24 @@ pub(super) fn vehicle(me: House) -> Option<Line> {
     )
 }
 pub(super) fn read_line(me: House, product: Prop, queued: Prop, ready: Prop) -> Option<Line> {
-    let ty = client::get(me, product).ok()?;
-    Some(
-        match (
-            client::get(me, queued).ok()?,
-            client::get(me, ready).ok()?,
-            ty,
-        ) {
-            (0, 0, 0) => Line::Empty,
-            (1, 0, t) if t != 0 => Line::Busy(t),
-            (1, 1, t) if t != 0 => Line::Ready(t),
-            _ => Line::Contested,
-        },
-    )
+    Some(Line::from_native(client::get(me, product).ok()?,
+        client::get(me, queued).ok()?, client::get(me, ready).ok()?))
+}
+pub(super) fn naval(me: House) -> Option<Line> {
+    read_line(me, Prop::Factory_Naval_Type, Prop::Factory_Naval_Queued, Prop::Factory_Naval_Ready)
+}
+pub(super) fn aircraft(me: House) -> Option<Line> {
+    read_line(me, Prop::Factory_Aircraft_Type, Prop::Factory_Aircraft_Queued, Prop::Factory_Aircraft_Ready)
+}
+pub(super) fn defense(me:House)->Option<Line> {
+    read_line(me,Prop::Factory_Defense_Type,Prop::Factory_Defense_Queued,Prop::Factory_Defense_Ready)
+}
+pub(super) fn auxiliary(me: House) -> AuxiliaryLines {
+    AuxiliaryLines {
+        defense: defense(me).unwrap_or(Line::Contested),
+        naval: naval(me).unwrap_or(Line::Contested),
+        aircraft: aircraft(me).unwrap_or(Line::Contested),
+    }
 }
 fn xy(c: Cell) -> (u16, u16) {
     (c.x(), c.y())
@@ -35,7 +40,7 @@ fn xy(c: Cell) -> (u16, u16) {
 pub(super) fn empty(u: Techno) -> bool {
     idle(u) && client::get(u, Prop::Storage) == Ok(0) && client::get(u, Prop::Deployed) == Ok(0)
 }
-fn zone(ty: TypeRef) -> Option<Prop> {
+pub(super) fn zone(ty: TypeRef) -> Option<Prop> {
     let mut buf = [0; 128];
     let name = client::name_of(NameKind::TechnoType, ty.id(), &mut buf).ok()?;
     match rule(name, "MovementZone")?.to_ascii_lowercase().as_str() {
@@ -46,6 +51,7 @@ fn zone(ty: TypeRef) -> Option<Prop> {
     }
 }
 pub(super) fn reachable(from: Cell, to: Cell, zone: Prop) -> bool {
+    if !native_mineral_view_available() { return false; }
     client::get(to, Prop::Ore).is_ok_and(|x| x > 0)
         && client::get(to, Prop::Obstructed) == Ok(0)
         && client::get(from, Prop::BridgeDeck) == Ok(0)
@@ -58,12 +64,72 @@ pub(super) fn legal(u: Techno, t: TypeRef, c: Cell) -> bool {
             client::get(u, Prop::Cell).is_ok_and(|from| reachable(Cell(from), c, z))
         })
 }
+/// One bounded visible ore query per requested survey. Use a known miner's
+/// movement zone and the nearest live bay. Currency Ore > 0 proves a mineral
+/// tile but not its growth stage, so count each distinct tile as one stage.
+/// This is a lower-bound proxy, not the historical whole-map survey.
+pub(super) fn ore_evidence(me: House, assets: &[Asset], now: u64) -> Option<OreEvidence> {
+    if !native_mineral_view_available() { return None; }
+    let mut bays: Vec<_> = assets.iter().filter(|a| a.ready && a.role == Role::Building(Item::Refinery)).collect();
+    bays.sort_unstable_by_key(|a| a.id);
+    let miner = assets.iter().filter(|a| a.role == Role::Truck).min_by_key(|a| a.id)?;
+    let from = Cell(miner.cell.0);
+    let z = zone(TypeRef(miner.ty))?;
+    let zone_id = client::get(from, z).ok()?;
+    if zone_id <= 0 || client::get(from, Prop::BridgeDeck) != Ok(0) { return None; }
+    let distance = |a: Cell, b: Cell| skylyn::ra2::l0::site_risk::cell_distance(xy(a), xy(b));
+    let bay = bays.iter().min_by_key(|a| (distance(from, Cell(a.cell.0)), a.id))?;
+    let raw = pages::<256>(Find::cells().near(Cell(bay.cell.0), 24*256)
+        .seen_by(me).where_prop(Prop::Ore, Op::Gt, 0), 1);
+    if raw.incomplete.is_some_and(|r| r != Incomplete::PageLimit) { return None; }
+    let mut complete = raw.incomplete.is_none() && bays.len() == 1;
+    let mut lower_stock = 0u32;
+    let mut haul = 0u32;
+    for h in raw.handles {
+        if client::budget_left() < 220_000 { complete = false; break; }
+        let c = Cell(h);
+        let (Ok(value), Ok(blocked), Ok(deck), Ok(zone)) = (client::get(c, Prop::Ore),
+            client::get(c, Prop::Obstructed), client::get(c, Prop::BridgeDeck), client::get(c, z))
+        else { complete = false; continue; };
+        if value <= 0 || blocked != 0 || deck != 0 || zone != zone_id { continue; }
+        let d = bays.iter().map(|a| distance(c, Cell(a.cell.0))).min()?;
+        if d <= 24 {
+            lower_stock = lower_stock.saturating_add(1);
+            haul = haul.saturating_add(d as u32);
+        }
+    }
+    Some(OreEvidence { at: now, bays: bays.iter().map(|a| a.id).collect(), lower_stock,
+        mean_distance: haul.checked_div(lower_stock).unwrap_or(0), complete })
+}
+fn bay_waiting(assets: &[Asset]) -> Option<usize> {
+    let mut returning = BTreeMap::<i64, usize>::new();
+    for miner in assets.iter().filter(|a| a.role == Role::Truck) {
+        if client::budget_left() < MIN_BUDGET * 2 { return None; }
+        let unit = Techno(miner.id.native);
+        let cargo = client::get(unit, Prop::Storage).ok()?;
+        if cargo < 0 { return None; }
+        if cargo == 0 { continue; }
+        let dest = client::get(unit, Prop::Destination).ok()?;
+        if let Some(bay) = assets.iter().find(|a| a.ready
+            && a.role == Role::Building(Item::Refinery) && a.id.native == dest)
+        {
+            if skylyn::ra2::l0::site_risk::cell_distance(
+                xy(Cell(bay.cell.0)), xy(Cell(miner.cell.0))) <= 7
+            {
+                *returning.entry(dest).or_default() += 1;
+            }
+        }
+    }
+    Some(returning.values().map(|n| n.saturating_sub(1)).sum())
+}
 pub(super) fn district(
     me: House,
     assets: &[Asset],
     auth: &Authority,
     cash: i64,
     plan_economy: bool,
+    shared_truck_quote: bool,
+    stalled:&[ActorId],
 ) -> Option<District> {
     let vehicle = vehicle(me)?;
     let mut d = District {
@@ -72,6 +138,8 @@ pub(super) fn district(
         roster: None,
         fields: BTreeMap::new(),
         working: vec![],
+        ore: None,
+        bay_waiting: None,
     };
     let bays: Vec<_> = assets
         .iter()
@@ -82,8 +150,8 @@ pub(super) fn district(
         return Some(d);
     }
     let trucks: Vec<_> = assets.iter().filter(|a| a.role == Role::Truck).collect();
-    if plan_economy
-        && (trucks.is_empty() || AUTONOMOUS && trucks.len() < bays.len() * 2 && cash >= 2500)
+    if plan_economy && !shared_truck_quote
+        && (trucks.is_empty() || AUTONOMOUS && trucks.len() < bays.len().saturating_mul(3) && cash >= 2500)
         && vehicle == Line::Empty
         && assets.iter().any(|a| {
             a.role == Role::Building(Item::Weapons)
@@ -123,6 +191,13 @@ pub(super) fn district(
                 .map(|cost| (ty, cost))
         });
     }
+    // Legacy miner_queue counts excess *loaded* miners with the same own
+    // resource destination within seven cells. Destination is a tagged
+    // native reference: only exact own live refinery handles qualify.
+    // A cell reference or a different object is not a bay.
+    if AUTONOMOUS {
+        d.bay_waiting = bay_waiting(assets);
+    }
     let mut traffic = BTreeMap::new();
     for m in &trucks {
         let u = Techno(m.id.native);
@@ -133,11 +208,13 @@ pub(super) fn district(
             }
         }
     }
-    if !plan_economy {
+    // Keep native mining missions, production, cargo and bay accounting.
+    // Only the optional explicit mineral-target chooser is quarantined.
+    if !plan_economy || !native_mineral_view_available() {
         return Some(d);
     }
     for m in trucks {
-        if !m.ready || !auth.permits(m.id, Domain::Forces) {
+        if (!m.ready&&!stalled.contains(&m.id)) || !auth.permits(m.id, Domain::Forces) {
             continue;
         }
         if client::budget_left() < MIN_BUDGET * 2 {

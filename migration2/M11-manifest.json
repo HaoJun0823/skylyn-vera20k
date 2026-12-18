@@ -1,0 +1,233 @@
+{
+  "round": "M11",
+  "base_file": "skylyn-migration-II-M10-source.zip",
+  "base_sha256": "626a20f52ebd865d090e3a713660bebc89192a2d051bb597031e93cb376abb8f",
+  "base_files": 3630,
+  "delivery_files_including_manifest": 3666,
+  "added_including_manifest": 36,
+  "modified": 0,
+  "deleted": 0,
+  "runtime_source_changes": 0,
+  "audit_rows": 103,
+  "default_rows": 92,
+  "default_classification": {
+    "P": 53,
+    "I": 10,
+    "M": 28,
+    "U": 1
+  },
+  "validation": "S0 PASS; S1 BLOCKED; S2/S3 NOT_RUN; audit citations resolved",
+  "changes": [
+    {
+      "path": "migration2/M11-audit-source.tsv",
+      "status": "added",
+      "after_sha256": "42104215894249a4674f7bd617890d08556e1479c81dfedb82b96989bc8b5d3a",
+      "after_size": 37068
+    },
+    {
+      "path": "migration2/M11-scenarios.csv",
+      "status": "added",
+      "after_sha256": "376cb0419f0ffcfe51897e602de436f55bf49419e485eade89e48154dd4c724f",
+      "after_size": 3493
+    },
+    {
+      "path": "migration2/M11.md",
+      "status": "added",
+      "after_sha256": "21f0134e5647f5f3e53ace6239534d149977300e9761101a5e6cea3945030805",
+      "after_size": 17365
+    },
+    {
+      "path": "migration2/evidence/M11-assist-module-index.csv",
+      "status": "added",
+      "after_sha256": "9c7d293e9cf6301d7ae7f40e16378447c525836543f12fcef89d2898059e2105",
+      "after_size": 10318
+    },
+    {
+      "path": "migration2/evidence/M11-audit-matrix.csv",
+      "status": "added",
+      "after_sha256": "07cd4db93a3c0681c82d51c2df0d855b4aab24665340dff5138522b3acfe80f8",
+      "after_size": 59345
+    },
+    {
+      "path": "migration2/evidence/M11-audit-matrix.json",
+      "status": "added",
+      "after_sha256": "6aea8f53d05be10e8305d0b8aa109b0a83c22c24f313ed01d029e61540a66a68",
+      "after_size": 255280
+    },
+    {
+      "path": "migration2/evidence/M11-gates/archive_boundary.log",
+      "status": "added",
+      "after_sha256": "2e4a308815f632e8109d38007ffcdc16054bbd148319372da0863e4d5e4b2228",
+      "after_size": 206
+    },
+    {
+      "path": "migration2/evidence/M11-gates/autoplay_v4_parity.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M11-gates/bot_build.log",
+      "status": "added",
+      "after_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29",
+      "after_size": 45
+    },
+    {
+      "path": "migration2/evidence/M11-gates/bot_wasm_names.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M11-gates/cargo_version.log",
+      "status": "added",
+      "after_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29",
+      "after_size": 45
+    },
+    {
+      "path": "migration2/evidence/M11-gates/copilot_build.log",
+      "status": "added",
+      "after_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29",
+      "after_size": 45
+    },
+    {
+      "path": "migration2/evidence/M11-gates/copilot_wasm_names.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M11-gates/core_check.log",
+      "status": "added",
+      "after_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29",
+      "after_size": 45
+    },
+    {
+      "path": "migration2/evidence/M11-gates/core_tests.log",
+      "status": "added",
+      "after_sha256": "ce94bad512fa1c40b79779ec4fc4f3f6c52c728ae8c8179e5c6a27374d19ab29",
+      "after_size": 45
+    },
+    {
+      "path": "migration2/evidence/M11-gates/installed_targets.log",
+      "status": "added",
+      "after_sha256": "3991948e04f96c383f6e834e2ce389acc3180b1b3bb01a1b630ff58e0e0ba6a6",
+      "after_size": 46
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m03c.log",
+      "status": "added",
+      "after_sha256": "3263786b277aa2d7f5b54a42cf8577471febc0e747e9939856d7707cc4ed2ae2",
+      "after_size": 1280
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m03d.log",
+      "status": "added",
+      "after_sha256": "33bf28bde08cd6979f2d4331cd3bb9a868c93cda15a643244a709b3e1d61449f",
+      "after_size": 697
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m03e.log",
+      "status": "added",
+      "after_sha256": "493a9ad95ddc57ebe70dfce20e73fc62ddb4a80bd64a5934033953321d473e49",
+      "after_size": 879
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m03f.log",
+      "status": "added",
+      "after_sha256": "a88ff38c6aa2298578c207d71b4e6f977dcbaa444ecc4fab3337004c8b60ed63",
+      "after_size": 435
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m03g.log",
+      "status": "added",
+      "after_sha256": "6d17f5e51e303050fef93d3ca6c55171c6df57a24bfb49d2b9c989a8e8971fd0",
+      "after_size": 634
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m04.log",
+      "status": "added",
+      "after_sha256": "6f4f541d01e155b6c6b91918684de7eaa75e324184157dce1eb1a53866273413",
+      "after_size": 793
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m05.log",
+      "status": "added",
+      "after_sha256": "c50bd7181fa3174f13ee640d67e6178ebe71fcf52a60cb3abc9f9db138e1ce55",
+      "after_size": 712
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m06.log",
+      "status": "added",
+      "after_sha256": "074f102096966deff542b580e919d5d5685ceee29de48d02038651689e086e56",
+      "after_size": 862
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m07.log",
+      "status": "added",
+      "after_sha256": "ff45f9bccdc1fd4aa4e06005af32eee1a65acdf639f64edeb1585cb37b0785f8",
+      "after_size": 3592
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m08.log",
+      "status": "added",
+      "after_sha256": "72b9586c6e95000abc47ff3619c8dce73f5edde2ffb4161908b2a2a26220385c",
+      "after_size": 3258
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m09.log",
+      "status": "added",
+      "after_sha256": "42316219e02802f3f1be88296b0d2b262ee54cdd59cf9b91c78dcb803e6ae2d6",
+      "after_size": 5831
+    },
+    {
+      "path": "migration2/evidence/M11-gates/m10.log",
+      "status": "added",
+      "after_sha256": "04477674037abfa64f9cad8f5a1f0e78aedf454753d0df0d39bbf65bf19fc7ea",
+      "after_size": 5033
+    },
+    {
+      "path": "migration2/evidence/M11-gates/native_gameplay.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M11-gates/python_regressions.log",
+      "status": "added",
+      "after_sha256": "0e97712e7e7de9d3bda652b4069ceab57d4eb1b26faeedfc1e61b24e96bfc47f",
+      "after_size": 2689
+    },
+    {
+      "path": "migration2/evidence/M11-gates/results.json",
+      "status": "added",
+      "after_sha256": "c52b5f563af571b676bdb66489aef489d626420982fb2b02f5b2dd588df4592e",
+      "after_size": 10630
+    },
+    {
+      "path": "migration2/evidence/M11-gates/rustc_version.log",
+      "status": "added",
+      "after_sha256": "a3d2e7c49d5ed60c1e07a13290b046ece14bb496c7a51537310a6c6cf54fa278",
+      "after_size": 45
+    },
+    {
+      "path": "migration2/evidence/M11-provenance.json",
+      "status": "added",
+      "after_sha256": "074d39ecbf252b8dcd3c05ed8362628059f6c89cf600dd491d8325da7f67fca2",
+      "after_size": 1511
+    },
+    {
+      "path": "migration2/evidence/M11-think-callsites.csv",
+      "status": "added",
+      "after_sha256": "7406c4d1d1aa938d0cb4450694c4cd4ce4f5aa873962d982c535a8d88a69ec79",
+      "after_size": 28609
+    },
+    {
+      "path": "tools/verify_m11_audit.py",
+      "status": "added",
+      "after_sha256": "f6cafc302d7b3521227f6f8b28d2af56e4f48c3fc6e077e4d56f9f8e3f087249",
+      "after_size": 5969
+    }
+  ],
+  "manifest_excludes_its_own_hash": true
+}

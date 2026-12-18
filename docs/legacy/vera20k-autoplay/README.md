@@ -12,7 +12,9 @@
 | `optimization/` | 性能与效率优化记录（optimization-v49/51/52、regression-recovery-v53、tactical-efficiency-v55） | 5 |
 | `v1-implementation/` | SkyLyn V1 逐阶段实现记录与迁移清单（V1_IMPLEMENTATION_01–87、MIGRATION_INVENTORY_58–87） | 111 |
 | `data/` | 对局基线数据索引与全历史文档导出清单（MANIFEST/SUMMARY + 归档说明） | 索引 |
-| [`baseline-120.md`](baseline-120.md) | **120 场对局基线测试**的脚本与规则说明：资产落点、`dev` 120 种子口径、固定参数、运行/判定/对照方法 | 1 |
+| [`baseline-120.md`](baseline-120.md) | **120 场对局基线测试**的脚本与规则说明：资产落点、`dev` 120 种子口径、固定参数、运行/判定/对照方法、Bot WASM 跑法 | 1 |
+| [`wasm120-diagnostic-run.md`](wasm120-diagnostic-run.md) | Bot WASM 首次跑 V41 dev 120 场的**诊断结果**：分类统计、地图容量错误、WASM 操作预算超限 | 1 |
+| [`country-challenge-r12.md`](country-challenge-r12.md) | R12 集成源码合并、编译验证、WASM 兼容性修复，及固定地图/种子「美国对十国」对局结果 | 1 |
 
 ## 来源与出处
 

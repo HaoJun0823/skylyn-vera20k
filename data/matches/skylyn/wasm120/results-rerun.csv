@@ -1,0 +1,13 @@
+seed,map,local,opponent,v41_baseline,outcome,exit_code,wall_s,decided_tick,sim_ticks,stopped,stop_reason,c1_built,c1_units_lost,c1_buildings_lost,c1_spent,c1_credits,c2_built,c2_role,sha256,error
+20155,GoldSt.mmx,libya,greatbritain,wallclock,lost,0,176.4,,200000,no,-,71,86,6,31090,25160,122,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20195,Kaliforn.mmx,libya,greatbritain,lost,lost,0,154.8,,200000,no,-,148,179,31,109022,43249,188,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20364,YuriPlot.mmx,america,greatbritain,lost,lost,0,167.3,,200000,no,-,57,74,6,29792,1558,83,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20430,Arena.mmx,germany,america,lost,lost,0,155.2,,200000,no,-,66,82,7,33748,1127,120,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20452,Arena.mmx,libya,cuba,wallclock,lost,0,154.2,,200000,no,-,24,46,5,19190,3510,108,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20591,BayOPigs.mmx,korea,germany,won,lost,0,222.2,,200000,no,-,40,56,6,23242,2953,64,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20603,BayOPigs.mmx,france,iraq,lost,lost,0,218.5,,200000,no,-,31,43,8,21559,11575,86,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20607,BayOPigs.mmx,germany,korea,won,unresolved,timeout,900.1,,,,,,,,,,,,,wall timeout 900s
+20617,BayOPigs.mmx,america,france,wallclock,lost,0,246.7,,200000,no,-,48,65,7,28688,4246,136,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20638,BayOPigs.mmx,iraq,libya,won,lost,0,219.0,,200000,no,-,80,98,7,36493,2506,85,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20656,BayOPigs.mmx,cuba,libya,lost,lost,0,231.1,,200000,no,-,83,105,6,35730,2020,130,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,
+20662,BayOPigs.mmx,yuri,france,lost,lost,0,204.5,,200000,no,-,5,16,6,7315,9912,44,"computer, Original AI",30865e848a9af8fbf7334a7ccfb1e879761ff0d3f49f87321b110023ed630a92,

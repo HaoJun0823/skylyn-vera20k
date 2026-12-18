@@ -1,0 +1,112 @@
+--- a/src/sim/control/brain.rs
++++ b/src/sim/control/brain.rs
+@@ -613,3 +613,20 @@
+     out.allow_disengagement(8,Goal::Attack{target:20});
+     assert!(!out.disengagements.contains_key(&8));
+ }
++
++// M02: opt-in native reference diagnostics, no policy writes.
++pub(crate) fn migration_trace_enabled(tick: u64) -> bool {
++    if std::env::var("SKYLYN_M02_TRACE").ok().as_deref() != Some("1") {
++        return false;
++    }
++    let bound = |key: &str, default: u64| {
++        std::env::var(key).ok().and_then(|s| s.parse().ok()).unwrap_or(default)
++    };
++    tick >= bound("SKYLYN_M02_FROM", 0) && tick <= bound("SKYLYN_M02_TO", u64::MAX)
++}
++
++pub(crate) fn migration_trace(
++    stream: impl std::fmt::Debug, tick: u64, stage: &str, payload: std::fmt::Arguments<'_>
++) {
++    eprintln!("SKYLYN_M02\t1\tv4\t{stream:?}\t{tick}\t{stage}\t{:?}", payload.to_string());
++}
+--- a/src/sim/control/board.rs
++++ b/src/sim/control/board.rs
+@@ -618,7 +618,21 @@
+                 .with_manual_scope(self.player_authority.active())
+                 .with_work_scope(effective.production, effective.forces, effective.abilities)
+                 .with_decision_context(&self.recent_intents);
++            if crate::sim::control::brain::migration_trace_enabled(obs.tick()) {
++                crate::sim::control::brain::migration_trace(owner, obs.tick(), "input", format_args!(
++                    "credits={} earned={} spent={} production={} forces={} abilities={}",
++                    obs.credits(), obs.earned(), obs.spent_credits(),
++                    effective.production, effective.forces, effective.abilities
++                ));
++            }
+             self.brain.think(rules, &obs, &mut out);
++            if crate::sim::control::brain::migration_trace_enabled(obs.tick()) {
++                crate::sim::control::brain::migration_trace(owner, obs.tick(), "proposal", format_args!(
++                    "orders={:?} intents={:?} commands={:?} attachments={:?} blocked={:?} primary={:?} cohorts={:?} backup={:?} disengagements={:?}",
++                    out.orders, out.intents, out.commands, out.attachments, out.blocked,
++                    out.primary_for_queue, out.attack_cohorts, out.backup_attacks, out.disengagements
++                ));
++            }
+         }
+         if crate::sim::production::trace::enabled() {
+             for intent in &out.intents {
+@@ -628,6 +642,11 @@
+         let (mut suppressed, deferred, waiting) = filter_manual_scope(&mut out,
+             self.player_authority.active(), self.domains, effective);
+         suppressed.extend(filter_group_scope(&mut out, self.domains, &self.player_groups));
++        if crate::sim::control::brain::migration_trace_enabled(sim.session().tick()) {
++            crate::sim::control::brain::migration_trace(owner, sim.session().tick(), "scope", format_args!(
++                "suppressed={suppressed:?} deferred={deferred:?} waiting={waiting:?}"
++            ));
++        }
+         if !deferred.is_empty() { self.brain.orders_deferred(&deferred); }
+         if !waiting.is_empty() {
+             if crate::sim::production::trace::enabled() {
+@@ -679,6 +698,11 @@
+                 // mission can independently prove Standing.
+                 OrderAdmission::Standing => asked.push(intent),
+             }
++        }
++        if crate::sim::control::brain::migration_trace_enabled(tick) {
++            crate::sim::control::brain::migration_trace(owner, tick, "intent_receipts", format_args!(
++                "asked={asked:?} waiting={waiting_intents:?} refused={refused_intents:?}"
++            ));
+         }
+         if !waiting_intents.is_empty(){self.brain.intents_waiting(&waiting_intents);}
+         if !refused_intents.is_empty(){self.brain.intents_refused(&refused_intents);}
+@@ -860,6 +884,11 @@
+             .retain(|(_, _, at)| tick.saturating_sub(*at) < ORDER_ISSUE_COOLDOWN);
+         if !refused.is_empty(){self.brain.orders_refused(&refused);}
+         if !deferred.is_empty(){self.brain.orders_deferred(&deferred);}
++        if crate::sim::control::brain::migration_trace_enabled(tick) {
++            crate::sim::control::brain::migration_trace(owner, tick, "actor_receipts", format_args!(
++                "queued={queued:?} standing={standing:?} deferred={deferred:?} refused={refused:?}"
++            ));
++        }
+         if !queued.is_empty()||!standing.is_empty(){
+             self.brain.orders_admitted(&queued,&standing);
+         }
+@@ -935,6 +964,11 @@
+                 self.native_capacity_waits,
+                 self.budget_waits
+             );
++        }
++        if crate::sim::control::brain::migration_trace_enabled(execute_tick) {
++            crate::sim::control::brain::migration_trace(owner, execute_tick, "queued", format_args!(
++                "commands={issued:?} rejected_total={} not_ready_total={}", self.rejected, self.not_ready
++            ));
+         }
+         issued
+     }
+--- a/src/sim/strategy/assist/mod.rs
++++ b/src/sim/strategy/assist/mod.rs
+@@ -1675,6 +1675,14 @@
+         // side effects later discarded by L2. Keep the original pass order:
+         // that order has been tuned against winning fixed-seed replays.
+         // The fifth key only changes actor eligibility, never these switches.
++        if crate::sim::control::brain::migration_trace_enabled(obs.tick()) {
++            crate::sim::control::brain::migration_trace(obs.house(), obs.tick(), "state", format_args!(
++                "honest={} yard_reserve={} quality_reserve={} site_jobs={} outpost_builds={} escorts={} repairing={} miners={} bays={} free={} committed={}",
++                self.honest, self.yard_reserve, self.quality_reserve, self.site_jobs.len(),
++                self.outpost_builds.len(), self.escorts.len(), self.repairing.len(),
++                self.census.harvesters, self.census.refineries, budget.free, budget.committed
++            ));
++        }
+         performance.stamp(1);
+         let mut remaining=budget;
+         if obs.production_enabled() || obs.forces_enabled() {

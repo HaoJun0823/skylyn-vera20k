@@ -1,0 +1,26 @@
+﻿id,behavior,reference,layer,state,native_dependency,r12_target,status,acceptance
+B01,完整己方 census 与合法敌情,legacy/vera20k/src/sim/strategy/assist/mod.rs:1293,L0/L2,"census, perception, income","Observation, visible_enemy_entities",host.rs survey,部分接入,同帧对象/身份/可见性逐字段比较
+B02,建筑预检、就绪产品选址与清障,legacy/vera20k/src/sim/strategy/assist/build.rs:234,L1/L2/L4,"site_jobs, site_preflight_after, site_exit_page","QueueProduction, PlaceBuilding, native placement",runtime.rs construction,部分接入,第二矿场完成；拒绝/无空间/迟到反馈不重复付费
+B03,多生产线与资金承诺,legacy/vera20k/src/sim/strategy/assist/composition.rs:182,L1/L2/L4,"remaining budget, line commitments","QueueProduction, TakeProduct, category",runtime/service.rs,部分接入,同帧各线支出、保留资金、领取及交付对照
+B04,矿量与运输距离驱动经济,legacy/vera20k/src/sim/strategy/assist/ore.rs:75,L0/L1,"ore patches, stock, targets","known ore, income, refinery capacity",l0/ore.rs; runtime.rs,部分接入,枯竭/远矿/多矿车对照
+B05,矿车采集、遇袭与恢复,legacy/vera20k/src/sim/strategy/assist/orders/mining.rs:237,L2/L3/L4,"journey, raid, standby","Harvest, destination, native mission",runtime/service.rs,部分接入,采矿进展、避险、恢复采集
+B06,扩张与基地车部署,legacy/vera20k/src/sim/strategy/assist/expand.rs:148,L1/L2/L3/L4,"yard_commit, maker attempts, plot","Deploy, placement, move",runtime.rs,部分接入,第二基地、远矿、部署失败重试
+B07,投资资金预约,legacy/vera20k/src/sim/strategy/assist/economy.rs:199,L1/L2,income/research/quality banks,"earned, spent, native queue",runtime.rs; l0/finance.rs,待核对,预约期限、紧急打断、付费队列保留
+B08,战斗微操主动目标,legacy/vera20k/src/sim/strategy/assist/micro.rs:77,L3/L4,"target, firing, native mission","Engage, Attack, Move",runtime/front.rs,部分接入,不同目标可攻击性、实际攻击及连续射击
+B09,风筝与规避,legacy/vera20k/src/sim/strategy/assist/kite.rs:208,L3/L4,"reload, exposure, escape","Move, weapon range, readiness",runtime/front/rotation.rs,部分接入,射击后移动、不打断可用射击
+B10,任务恢复与原生进展,legacy/vera20k/src/sim/strategy/assist/mission.rs:415,L2/L3/L4,"tracked primary, temporary intent","native destination, mission, receipt",core/coordination.rs; runtime/front.rs,部分接入,临时避险后恢复原目标；停滞可重试
+B11,战役与战略板,legacy/vera20k/src/sim/strategy/assist/campaign.rs:152,L1/L2,"phase, route, wanted, preparation","visible contacts, readiness",runtime/front/strategic.rs,部分接入,同输入阶段切换、战役准备及紧急中断
+B12,编队、集火、火力支援,legacy/vera20k/src/sim/strategy/assist/advance/fire_support.rs:185,L2/L3/L4,"screen, support post, target","Attack, Move, reach",runtime/front/force.rs,部分接入,前排与支援保持距离、联合效果
+B13,工程师占领与护送,legacy/vera20k/src/sim/strategy/assist/orders.rs:175,L1/L2/L3/L4,"capture reservations, escort, receipts","Capture, ownership, route",runtime/specialists.rs,执行未接通,占领完成以所有权变化确认
+B14,海军与跨水域,legacy/vera20k/src/sim/strategy/assist/orders.rs:5951,L1/L2/L3/L4,"naval demand, landing, water connectivity","Naval queue, Attack, transport",runtime/specialists.rs,执行未接通,舰队生产、海域连通、登陆
+B15,空军与防空,legacy/vera20k/src/sim/strategy/assist/siege_counter.rs:820,L1/L2/L3/L4,"air work, ammo, AA corridor","Aircraft queue, Attack, rearm",host/counter.rs; runtime/specialists.rs,部分识别/执行未接通,出击、补弹、避开防空
+B16,超级武器与组合,legacy/vera20k/src/sim/strategy/assist/orders.rs:6417,L1/L2/L3/L4,"chrono_trip, muster, hazard","LaunchSuperWeapon, charge, target",runtime/specialists.rs,执行未接通,充能、合法目标、多阶段效果、撤权
+B17,运输与乘员,legacy/vera20k/src/sim/strategy/assist/orders.rs:5915,L2/L3/L4,"passenger leases, carrier, destination","Enter, Unload, capacity",runtime/specialists.rs,执行未接通,装载/卸载/失败释放
+B18,奴隶矿场部署与迁移,legacy/vera20k/src/sim/strategy/assist/orders.rs:3577,L1/L2/L3/L4,"ore, deployment, relocation","Deploy, Undeploy, Move",runtime.rs; l0/opening.rs,部分识别/执行未接通,枯竭迁移后恢复收入
+B19,建筑修理与单位维修,legacy/vera20k/src/sim/strategy/assist/orders.rs:4362,L2/L3/L4,"repairing, repaired, budget","repair toggle, Enter, HP",runtime/specialists.rs,执行未接通,不重复切换；观察HP恢复
+B20,同帧仲裁及安全过滤,legacy/vera20k/src/sim/strategy/assist/mod.rs:842,L2/L3/L4,"Outbox rank, proposal ownership, fallback","admission receipt, native effect",core/gateway.rs; runtime.rs,部分接入,同一actor竞争、被否决提案不污染状态
+B21,工厂交付与主工厂切换,legacy/vera20k/src/sim/strategy/assist/regional_production.rs:207,L2/L4,"delivery tether, primary selection","factory product, primary, native mission",runtime/service.rs,待核对,交付未脱离工厂不接管；仅新队列切换
+B22,侦察与记忆,legacy/vera20k/src/sim/strategy/assist/recon.rs:489,L1/L2/L3,"sightings, sectors, progress","visible cells, coordinate memory",runtime/front/strategic.rs,部分接入,失去可见性后仅保留坐标，不攻击隐藏句柄
+B23,防御建筑与墙,legacy/vera20k/src/sim/strategy/assist/walls.rs:570,L1/L2/L4,"ring, wall job, site","Defense queue, placement",runtime/specialists.rs,执行未接通,独立类别生产与合法选址
+B24,资产回收与出售,legacy/vera20k/src/sim/strategy/assist/mod.rs:1849,L1/L2/L4,"asset recovery, sale gate","SellBuilding, CanSell",runtime/specialists.rs,待核对,保护公共科技、合法出售、资金效果
+B25,原生托管微操,legacy/vera20k/src/sim/strategy/assist/orders.rs:4658,L2/L3/L4,"attachments, native routine","AttachRoutine, DetachRoutine",host.rs,待核对,托管互斥、撤权、原生状态反馈

@@ -43,9 +43,16 @@ pub fn classify(
     if flag(name, "ConstructionYard")? {
         return Some(Role::Yard);
     }
-    if flag(name, "IsBaseDefense")? || read(name, "BuildCat")?.eq_ignore_ascii_case("combat") {
+    if read(name, "BuildCat")?.eq_ignore_ascii_case("combat") {
+        return Some(Role::Building(Item::Defense));
+    }
+    if flag(name, "IsBaseDefense")? {
         return Some(Role::Other);
     }
+    // An airfield can also provide radar (e.g. the American airfield).
+    // Preserve the producing role; the host projects radar independently.
+    let factory_name = read(name, "Factory")?.to_ascii_lowercase();
+    if factory_name == "aircrafttype" { return Some(Role::Building(Item::Aircraft)); }
     if flag(name, "Radar")?
         || read("AI", "BuildRadar")?
             .split(',')
@@ -59,7 +66,19 @@ pub fn classify(
     {
         return Some(Role::Building(Item::Tech));
     }
-    let factory = match read(name, "Factory")?.to_ascii_lowercase().as_str() {
+    if flag(name, "Naval")? && factory_name == "unittype" {
+        return Some(Role::Building(Item::Shipyard));
+    }
+    for (key,item) in [("UnitRepair",Item::Repair),("OrePurifier",Item::Purifier),
+        ("CloningFacility",Item::CloningVats),("SpySat",Item::SpySatellite)] {
+        if flag(name,key)? { return Some(Role::Building(item)); }
+    }
+    if flag(name,"FactoryPlant")? { return Some(Role::Building(Item::IndustrialPlant)); }
+    let powered=read(name,"PowersUnit")?;
+    if !powered.is_empty()&&flag(&powered,"PoweredUnit")? {
+        return Some(Role::Building(Item::RobotControl));
+    }
+    let factory = match factory_name.as_str() {
         "infantrytype" => FactoryKind::Infantry,
         "unittype" => FactoryKind::Vehicle,
         "" => FactoryKind::None,

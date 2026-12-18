@@ -1,0 +1,1072 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -17,6 +17,8 @@
+ 
+ #[path = "host/aux_production.rs"]
+ mod aux_production;
++#[path = "host/composition.rs"]
++mod composition;
+ #[path = "host/defense.rs"]
+ mod defense;
+ #[path = "host/front.rs"]
+@@ -104,6 +106,7 @@
+ pub(super) fn invalidate() {
+     defense::invalidate();
+     aux_production::invalidate();
++    composition::invalidate();
+     ROLES.with(|c| c.borrow_mut().clear());
+     ARMY.with(|c| c.borrow_mut().clear());
+     AIR_RADAR.with(|c| c.borrow_mut().clear());
+@@ -412,6 +415,7 @@
+     });
+     let sea_sample=front_contacts.as_ref().map_or_else(Vec::new,|(_,_,_,s)|s.clone());
+     let mut naval_types=Vec::new();
++    let mut composition_review=false;
+     let cash = client::get(me, Prop::Money).ok()?;
+     let district = if session.economy {
+         let shared_truck_quote = AUTONOMOUS && session.reinforce
+@@ -432,6 +436,7 @@
+                     && (d.vehicle == Line::Empty || AUTONOMOUS)
+                     && assets.iter().any(|a| a.role == Role::Truck),
+                 cash,
++                d.vehicle,
+             )?;
+             naval_types=types;
+             if shared_truck_quote && d.vehicle == Line::Empty { d.truck = truck; }
+@@ -442,6 +447,17 @@
+             && client::budget_left() >= FIND_RESERVE.saturating_add(250_000)
+         {
+             d.ore = service::ore_evidence(me, &assets, now);
++        }
++        // One bounded production-review phase every 120 ticks. Preserve
++        // the ore and already-paid Defense paths; don't spend the same
++        // optional host-call budget on auxiliary and ordinary reviews.
++        if AUTONOMOUS && !tactical && (30..45).contains(&(now % 120)) && target.is_none()
++            && !matches!(auxiliary.defense,Line::Ready(_))
++            && client::budget_left() >= FIND_RESERVE.saturating_add(250_000)
++            && let Some(roster)=d.roster.as_mut().filter(|r|!r.choices.is_empty())
++        {
++            composition_review=true;
++            roster.matchup=composition::survey(me,now,&assets,roster,d.vehicle);
+         }
+         Some(d)
+     } else {
+@@ -463,7 +479,7 @@
+     };
+     // Alternate expensive optional construction reviews. Ready collection
+     // is independent of this phase; the Defense grid remains cheap evidence.
+-    let aux_phase=!tactical && (now/30)%2==0 && target.is_none()
++    let aux_phase=!tactical && !composition_review && (now/30)%2==0 && target.is_none()
+         && !matches!(auxiliary.defense,Line::Ready(_));
+     let mut aux_production = if AUTONOMOUS && session.reinforce {
+         let contacts=session.runtime.sea_contacts(now);
+@@ -472,7 +488,7 @@
+     aux_production.contacts=sea_sample;
+     let mut defense = if AUTONOMOUS {
+         defense::project(me,&assets,&auth,&rows,auxiliary.defense,line,cash,
+-            !tactical && !aux_phase,&offers,session.runtime.approaching_air(now),cash.saturating_sub(session.runtime.committed()))
++            !tactical && !aux_phase && !composition_review,&offers,session.runtime.approaching_air(now),cash.saturating_sub(session.runtime.committed()))
+     } else { Default::default() };
+     defense.observed_air=air_sample;
+     if u64::try_from(client::frame()).ok()? != stamp.tick {
+--- a/adapters/shared/host/aux_production.rs
++++ b/adapters/shared/host/aux_production.rs
+@@ -17,16 +17,16 @@
+     static AIR_TYPES:std::cell::RefCell<Option<(i64,u64,Vec<(ActorId,i64)>,Vec<i64>)>>=Default::default();
+ }
+ pub(super) fn invalidate(){SEA_FLAGS.with(|c|c.borrow_mut().clear());AIR_TYPES.with(|c|*c.borrow_mut()=None);}
+-fn name(t:i64)->Option<String>{
++pub(super) fn name(t:i64)->Option<String>{
+     let mut b=[0;128];
+     Some(client::name_of(NameKind::TechnoType,TypeRef(t).id(),&mut b).ok()?.to_owned())
+ }
+-fn flag(s:&str,k:&str,default:bool)->Option<bool>{
++pub(super) fn flag(s:&str,k:&str,default:bool)->Option<bool>{
+     match rule(s,k)?.to_ascii_lowercase().as_str(){
+         ""=>Some(default),"yes"|"true"|"1"=>Some(true),"no"|"false"|"0"=>Some(false),_=>None
+     }
+ }
+-fn integer(s:&str,k:&str,default:i32)->Option<i32>{
++pub(super) fn integer(s:&str,k:&str,default:i32)->Option<i32>{
+     let v=rule(s,k)?; if v.is_empty(){Some(default)}else{v.parse().ok()}
+ }
+ fn tokens(s:&str)->Vec<String>{s.split(',').map(str::trim).filter(|s|!s.is_empty()).map(str::to_owned).collect()}
+@@ -62,12 +62,12 @@
+         flag(target,"Organic",false)?,flag(target,"Unnatural",false)?,
+         rule(target,"SpeedType")?.eq_ignore_ascii_case("Hover")))
+ }
+-fn weapon(name:&str)->Option<TypeRef>{
++pub(super) fn weapon(name:&str)->Option<TypeRef>{
+     Some(TypeRef::new(NameKind::Weapon,client::lookup(NameKind::Weapon,name).ok()?))
+ }
+-fn direct(n:&str,target:i64)->Option<u64>{
+-    if n.is_empty(){return Some(0);}
+-    if flag(n,"NeverUse",false)?{return Some(0);}
++pub(super) fn direct_match(n:&str,target:i64,airborne:bool)->Option<WeaponMatch>{
++    if n.is_empty(){return Some(WeaponMatch::Incompatible);}
++    if flag(n,"NeverUse",false)?{return Some(WeaponMatch::Incompatible);}
+     if flag(n,"Spawner",false)?||flag(n,"Suicide",false)?||flag(n,"AreaFire",false)?{return None;}
+     let w=weapon(n)?;
+     let wh=rule(n,"Warhead")?;
+@@ -96,8 +96,11 @@
+         ag:Some(flag(&projectile,"AG",true)?),damage:get(Prop::Damage),burst:get(Prop::Burst),
+         rof:get(Prop::ROF),range_leptons:get(Prop::Range),minimum_range_leptons:get(Prop::MinimumRange),
+         armor_multiplier:Some(ratio),armor_allows_fire:Some(ratio!=0.0),
+-    },TargetFacts{airborne:Some(false),immune:Some(flag(&target_name,"Immune",false)?)});
+-    match result{WeaponMatch::Direct(f)=>Some(f.output90_milli),WeaponMatch::Incompatible=>Some(0),_=>None}
++    },TargetFacts{airborne:Some(airborne),immune:Some(flag(&target_name,"Immune",false)?)});
++    Some(result)
++}
++fn direct(n:&str,target:i64)->Option<u64>{
++    match direct_match(n,target,false)?{WeaponMatch::Direct(f)=>Some(f.output90_milli),WeaponMatch::Incompatible=>Some(0),_=>None}
+ }
+ fn sea_fire(attacker:i64,target:i64)->Option<u64>{
+     let n=name(attacker)?;let t=name(target)?;
+--- /dev/null
++++ b/adapters/shared/host/composition.rs
+@@ -0,0 +1,190 @@
++//! Optional legal, current direct-fire survey for the active reinforcement
++//! policy. No hidden-unit reads, no command writer, and no simulated damage
++//! credit for unsupported weapons/modes. Keep expensive work budget-bounded.
++use super::*;
++use super::aux_production::{direct_match, flag, integer, name, weapon};
++use skylyn::ra2::{
++    composition::{MatchupFrame, MatchupKind, MatchupRow, matchup_quality},
++    l0::combat::WeaponMatch,
++    runtime::reinforce::Roster,
++};
++use vera20k_sdk::{Layer, Relation};
++
++const MAX_ROWS: usize = 8;
++const RESERVE: i32 = FIND_RESERVE + 100_000;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
++struct Target { kind: MatchupKind, ty: i64, air: bool, reach: i32 }
++
++thread_local! {
++    static QUALITY: std::cell::RefCell<BTreeMap<(i64,Target),(u64,u64)>> = Default::default();
++}
++pub(super) fn invalidate() { QUALITY.with(|c|c.borrow_mut().clear()); }
++
++fn cached_quality(now:u64,ty:i64,target:Target)->Option<u64> {
++    let key=(ty,target);
++    if let Some(q)=QUALITY.with(|c| c.borrow().get(&key).filter(|(at,_)|now>=*at && now-*at<360).map(|(_,q)|*q)) {
++        return Some(q);
++    }
++    let q=quality(ty,target)?;
++    QUALITY.with(|c| {let mut c=c.borrow_mut();if c.len()<4096||c.contains_key(&key){c.insert(key,(now,q));}});
++    Some(q)
++}
++
++/// Plain type armament only: active gunner/deploy/occupant modes and custom
++/// turret arrays require separate native facts. None never means unarmed.
++fn guns(n: &str) -> Option<Vec<String>> {
++    if flag(n,"Gunner",false)? || flag(n,"DeployFire",false)?
++        || flag(n,"DeployToFire",false)? || integer(n,"TurretCount",0)? > 0 {
++        return None;
++    }
++    Some([rule(n,"Primary")?,rule(n,"Secondary")?].into_iter()
++        .filter(|w| !w.is_empty()).collect())
++}
++
++fn threat(u: Techno, ty: i64, category: i64, air: bool) -> Option<Target> {
++    let n = name(ty)?;
++    if flag(&n,"Naval",false)? || flag(&n,"Underwater",false)?
++        || flag(&n,"Spawned",false)? || flag(&n,"Suicide",false)?
++        || flag(&n,"Harvester",false)? || flag(&n,"ResourceGatherer",false)?
++        || flag(&n,"Engineer",false)? || flag(&n,"Infiltrate",false)? { return None; }
++    if category == Category::Building as i64 && (client::get(u,Prop::Online) != Ok(1)
++        || client::get(u,Prop::UnderConstruction) != Ok(0)) { return None; }
++    let mut reach = 0i32;
++    let mut control = 0i32;
++    for gun in guns(&n)? {
++        if flag(&gun,"NeverUse",false)? { continue; }
++        let w = weapon(&gun)?;
++        let range = i32::try_from(client::get(w,Prop::Range).ok()?).ok()?.max(0).saturating_add(255)/256;
++        let warhead = rule(&gun,"Warhead")?;
++        if warhead.is_empty() { return None; }
++        if flag(&warhead,"MindControl",false)? { control = control.max(range); }
++        if client::get(w,Prop::Damage).ok()? > 0 || control > 0 { reach = reach.max(range); }
++    }
++    if reach <= 0 { return None; }
++    let kind = if control > 0 { MatchupKind::Controller }
++        else if air { MatchupKind::Air }
++        else if category == Category::Building as i64 { MatchupKind::Battery }
++        else if reach >= 7 { MatchupKind::Standoff }
++        else if category == Category::Vehicle as i64 { MatchupKind::Armour }
++        else if category == Category::Infantry as i64 { MatchupKind::Infantry }
++        else { return None; };
++    Some(Target { kind, ty, air, reach: if control > 0 { control } else { reach } })
++}
++
++/// Positive direct output across mutually exclusive slots. If an unmodeled
++/// slot is the only possible answer, keep coverage/quality unknown.
++fn quality(ty: i64, target: Target) -> Option<u64> {
++    let n = name(ty)?;
++    let immune = flag(&n,"ImmuneToPsionics",false)?;
++    let mut best = 0;
++    let mut unknown = false;
++    for gun in guns(&n)? {
++        match direct_match(&gun,target.ty,target.air) {
++            Some(WeaponMatch::Direct(f)) => best = best.max(matchup_quality(f,target.kind,target.reach,immune)),
++            Some(WeaponMatch::Incompatible) => {},
++            _ => unknown = true,
++        }
++    }
++    if best == 0 && unknown { None } else { Some(best) }
++}
++
++/// Complete visible subset only. An optional survey may be skipped under
++/// budget pressure, but that must not invalidate the mandatory own snapshot.
++pub(super) fn survey(me: House, now: u64, assets: &[Asset], roster: &Roster,
++    vehicle: Line) -> Option<MatchupFrame> {
++    if roster.choices.is_empty() || client::budget_left() < RESERVE { return None; }
++    let enemies = pages::<24>(Find::objects().seen_by(me)
++        .where_prop(Prop::OnMap,Op::Eq,1).where_prop(Prop::Visible,Op::Eq,1)
++        .where_prop(Prop::Relation,Op::Eq,Relation::Enemy as i64)
++        .where_prop(Prop::HealthPercent,Op::Gt,0),2).complete().ok()?;
++    if enemies.is_empty() {return Some(MatchupFrame{observed_at:now,rows:Vec::new()});}
++    let homes = assets.iter().filter(|a| a.role == Role::Yard && a.ready)
++        .map(|a| Cell(a.cell.0)).collect::<Vec<_>>();
++    // A live own chassis is one availability credit, not its whole
++    // theoretical arsenal. Preserve Unknown if an eligibility read fails.
++    let mut held = BTreeMap::<i64,usize>::new();
++    let mut coverage_known = true;
++    let mut positions=Vec::new();
++    for &(id,ty,_) in &roster.mobile {
++        if client::budget_left() < RESERVE { return None; }
++        let u = Techno(id.native);
++        let (Ok(hp),Ok(passengers),Ok(deploy),Ok(disabled))=(client::get(u,Prop::HealthPercent),
++            client::get(u,Prop::PassengerCount),client::get(u,Prop::Deployed),client::get(u,Prop::DisableWeapons))
++        else {coverage_known=false;continue;};
++        if hp<50 || passengers!=0 || deploy!=0 || disabled!=0 {continue;}
++        let mission=client::get(u,Prop::Mission).ok();
++        if mission.is_none(){coverage_known=false;continue;}
++        if mission==Some(Mission::Enter as i64){continue;}
++        *held.entry(ty).or_default() += 1;
++        if let Ok(raw)=client::get(u,Prop::Cell){if raw!=NO_HANDLE{positions.push(Cell(raw));}}
++    }
++    let mut groups = BTreeMap::<Target,(usize,usize)>::new();
++    for raw in enemies {
++        if client::budget_left() < RESERVE { return None; }
++        let u = Techno(raw);
++        let ty = client::get(u,Prop::Type).ok()?;
++        let category = client::get(u,Prop::Category).ok()?;
++        let c = Cell(client::get(u,Prop::Cell).ok()?);
++        if c.0 == NO_HANDLE { continue; }
++        // Read only the just-observed visible entity. Do not guess airborne
++        // from a nominal vehicle/aircraft category, or query hidden targets.
++        let air = match client::get(u,Prop::Layer) {
++            Ok(v) if v == Layer::Air as i64 => true,
++            Ok(v) if v == Layer::Ground as i64 || v == Layer::Surface as i64 => false,
++            // Unknown/underground/top layer cannot supply a positive row.
++            _ => continue,
++        };
++        let Some(target) = threat(u,ty,category,air) else { continue; };
++        let local = homes.iter().any(|h| {
++            let dx = i64::from(h.x().abs_diff(c.x())); let dy = i64::from(h.y().abs_diff(c.y()));
++            dx*dx+dy*dy <= 44*44
++        }) || positions.iter().any(|h| {
++            let dx=i64::from(h.x().abs_diff(c.x()));let dy=i64::from(h.y().abs_diff(c.y()));
++            dx*dx+dy*dy<=16*16
++        });
++        let (near,far) = groups.entry(target).or_default();
++        if local { *near = near.saturating_add(1).min(32); }
++        else { *far = far.saturating_add(1).min(32); }
++    }
++    let mut groups = groups.into_iter().collect::<Vec<_>>();
++    groups.sort_by_key(|(t,(n,f))| (*n == 0,t.kind,std::cmp::Reverse(*n),std::cmp::Reverse(*f),t.ty,t.air,t.reach));
++    let mut rows = Vec::new();
++    let mut classes = BTreeMap::<MatchupKind,usize>::new();
++    let pending = [vehicle,roster.infantry];
++    for (target,(near,far)) in groups {
++        if rows.len() >= MAX_ROWS { break; }
++        let n = classes.entry(target.kind).or_default();
++        if *n >= 2 { continue; }
++        *n += 1;
++        let mut answers = BTreeMap::<i64,Option<u64>>::new();
++        let mut ask = |ty: i64| -> Option<u64> {
++            if let Some(&q) = answers.get(&ty) { return q; }
++            if client::budget_left() < RESERVE { return None; }
++            let q = cached_quality(now,ty,target);
++            answers.insert(ty,q);
++            q
++        };
++        let mut offered = BTreeMap::new();
++        for c in &roster.choices { if let Some(q) = ask(c.ty) { offered.insert(c.ty,q); } }
++        let mut coverage = coverage_known.then_some(0usize);
++        for (&ty,&count) in &held {
++            coverage = coverage.zip(ask(ty)).map(|(v,q)| v.saturating_add(if q > 0 { count } else { 0 }));
++        }
++        for line in pending {
++            if let Line::Busy(ty) | Line::Ready(ty) = line {
++                // A paid or queued miner does not fill a combat gap. Only a
++                // recognized ground fighter can contribute one pending body.
++                if roster.choices.iter().any(|c| c.ty == ty) || roster.native_products.iter().any(|&(t,k)|
++                    t == ty && matches!(k,Product::Armor|Product::Infantry)) {
++                    coverage = coverage.zip(ask(ty)).map(|(v,q)| v.saturating_add(usize::from(q > 0)));
++                } else if !roster.native_products.contains(&(ty,Product::Miner)) {
++                    coverage=None;
++                }
++            } else if line==Line::Contested {coverage=None;}
++        }
++        if client::budget_left() < RESERVE { return None; }
++        rows.push(MatchupRow { kind:target.kind, ty:target.ty,near,far,covered:coverage,quality:offered });
++    }
++    Some(MatchupFrame { observed_at: now, rows })
++}
+--- a/adapters/shared/host/reinforce.rs
++++ b/adapters/shared/host/reinforce.rs
+@@ -85,7 +85,7 @@
+ /// Return the first affordable legal harvester quote from the *same* native
+ /// vehicle scan used for reinforcement. The old separate scan remains for
+ /// Copilot and last-miner recovery, which can run without a roster.
+-pub(super) fn roster(me: House, objects: &[(ActorId, i64)], select: bool, cash: i64)
++pub(super) fn roster(me: House, objects: &[(ActorId, i64)], select: bool, cash: i64, vehicle: Line)
+     -> Option<(Roster, Option<(i64, i64)>,Vec<i64>)> {
+     let infantry = infantry(me)?;
+     let mut mobile = vec![];
+@@ -108,14 +108,19 @@
+         && (AUTONOMOUS || mobile.len() < skylyn::ra2::l0::strategy_policy::ARMY_TO_ATTACK)
+     {
+         for cat in [Category::Vehicle, Category::Infantry] {
+-            for raw in collect(
++            let Some(types) = collect(
+                 Find::types(TypeRef::any(NameKind::TechnoType))
+                     .seen_by(me)
+                     .where_prop(Prop::Buildable, Op::Eq, 1)
+                     .where_prop(Prop::Category, Op::Eq, cat as i64),
+             )
+-            .unwrap_or_default()
+-            {
++            else {
++                // Buildability is an optional complete observation, not a
++                // partial offer list with a misleadingly cheap floor.
++                choices.clear(); reserve=None; truck=None; naval_types.clear();
++                break;
++            };
++            for raw in types {
+                 if client::budget_left() < MIN_BUDGET {
+                     return None;
+                 }
+@@ -146,5 +151,31 @@
+             }
+         }
+     }
+-    Some((Roster { infantry, reserve, mobile, choices }, truck,naval_types))
++    let mut native_products=Vec::new();
++    if AUTONOMOUS {
++        if let Line::Ready(ty)|Line::Busy(ty)=vehicle {
++            if classify(TypeRef(ty))==Some(Role::Truck) { native_products.push((ty,Product::Miner)); }
++            else if profile(TypeRef(ty)).is_some_and(|p|p.0==Product::Armor) { native_products.push((ty,Product::Armor)); }
++        }
++        if let Line::Ready(ty)|Line::Busy(ty)=infantry {
++            if profile(TypeRef(ty)).is_some_and(|p|p.0==Product::Infantry) { native_products.push((ty,Product::Infantry)); }
++        }
++    }
++    let held_tiers = if AUTONOMOUS && !choices.is_empty() {
++        (|| {
++            let mut bands=[[0usize;3];2];
++            let mut costs=BTreeMap::new();
++            for &(_,ty,kind) in &mobile {
++                if client::budget_left() < FIND_RESERVE {return None;}
++                let price=if let Some(&price)=costs.get(&ty){price}else{
++                    let price=i32::try_from(client::get(TypeRef(ty),Prop::Cost).ok()?).ok()?;
++                    if price<=0{return None;}
++                    costs.insert(ty,price);price
++                };
++                bands[usize::from(kind==Product::Armor)][skylyn::ra2::census::price_tier(price)]+=1;
++            }
++            Some(bands)
++        })()
++    } else {None};
++    Some((Roster { infantry, reserve, mobile, choices,matchup:None,held_tiers,native_products }, truck,naval_types))
+ }
+--- /dev/null
++++ b/migration2/M03F.md
+@@ -0,0 +1,68 @@
++# SkyLyn Migration II — M03F：动态地面编成与生产闭环收敛
++
++状态：S0 活动源码实现及静态检查；S1 Rust/WASM、S2 原生效果、S3 公平行为对照未验证。基线：用户重新提供的 M03E 完整累积包，SHA-256 `06d373f1d3c3eaa618e6b708169e8a26b538685a0acc7c4396a6a920c6dd7e82`。原版参考仍为累积包内固定 legacy 语料，并非独立校验的完整 `cd3087b954` checkout。本轮未启动引擎、未产生胜率。
++
++## 1. 实际源码修改与运行链
++
++| 路径 | 实际变化 |
++|---|---|
++| `src/ra2/composition.rs` | 接入原版 `MatchupKind`、direct matchup 的 8 HP/90 tick 最小输出与 range guards、按质量/价格计算动态步兵比例、步兵上限及保留车辆资金窗口；未知 coverage 不当作零。 |
++| `adapters/shared/host/composition.rs` | 新增当前合法可见敌军调查：`seen_by(me)` + `Visible` + `Relation::Enemy`，完整分页后才产生 survey；使用已知地面/空中 Layer、普通武器、实际类型护甲、Verses、武器槽及基地/己军位置，按威胁类别、类型、射程和近远分组，最多 8 行/同类 2 行。普通健康己军和已知 native pending 产品每行最多贡献一份库存；不可解释的覆盖为 Unknown。仅缓存有结论的类型级 direct 估计，360 tick TTL，host invalidate 清除。 |
++| `adapters/shared/host/aux_production.rs` | 将 M03E 的普通 direct weapon 解释提取为共同 `direct_match`，支持目标空地属性；原海战调用通过兼容包装保留原意。 |
++| `adapters/shared/host/reinforce.rs`、`host.rs` | 获得 Busy/Ready 地面产品的正分类、按真实 quote 统计己方价格带；不再把不完整类型页视为完整空报价。每 120 tick 的 Defense 常规可选窗口留出一轮编成 review；保留 Defense Ready、先运行 ore 调查、不牺牲原有海空可选相位。 |
++| `src/ra2/runtime/reinforce.rs` | 活动 Bot 的 `Roster` 新增 `plan`：原版矿车对应装甲底线、40/55 默认比例、动态比例、钱包保留、反制缺口及价格带排序；已存在的 `matchup_need`、`mix_band`、`dominant_due` 不再仅停留于离线 World 路径。自主模式去除原先 `3 * ARMY_TO_ATTACK`（30）硬上限；Copilot 保留显式、有界补员规则。 |
++| `src/ra2/runtime/service.rs`、`runtime.rs`、`runtime/aux_production.rs` | 真实调用 `Service -> Roster::plan -> purchase -> L2 -> Gateway -> Port`；动态 mix 的 120 tick 有效期、每次更新最多 5 个百分点的平滑、120 tick 反制采购节拍；保护额外矿车购买时的 yard hold；四移动线独立 90 tick 拒绝冷却；Busy 类型与未付款本地义务精确匹配，失配/丢 quote 触发全局付费隔离；不覆盖尚未解决的本地采购，已付款地面产品在独占 Bot 且已分类时可收取。原已有同回调 Port 资金累计仍保留。用当前自主 roster 数量纠正可选战术调查缺失时策略 fighter 数量；不把其解释为战斗积分。native-only trace 输入追加 matchup。 |
++| `tests/composition_contract.rs`、`tests/runtime_production_lanes.rs` | 新增 9 项 Rust fixture；3 项纯编成合同、6 项 Runtime 集成合同。未执行。 |
++| `tools/verify_m03f_source.py` | S0 源码连接及归档 SDK 声明校验入口。 |
++
++桥接路径：host 可见调查 + 原生报价/库存 → `MatchupFrame` / `Roster` → Runtime Service 共享资金与 L1 排序 → L2 来源/类别租约 → Gateway → Port 原生 `QueueProduction/TakeProduct`。本轮仅主动 Bot 采用新增编成策略和接管规则；仍无额外 native command writer，不扩大 Copilot 生产/行动授权。SDK 锁定版本及 Cargo 依赖不变。
++
++## 2. 原版对应关系、保留与未迁移部分
++
++原版文件均相对于 `legacy/vera20k/src/sim/strategy/assist/`。
++
++- `composition.rs::refresh_matchup / matchup_need / matchup_weapon_quality / matchup_purchase`：保留近/远部队需求上限、同类前两行/总八行、质量/造价、Controller 射程+免疫、Battery 超射程、Standoff 射程差等分支；当前仅 ground strips 的普通直接武器路径。远端购买使用更保守的 finite-wallet 三分之一规则，因为可靠 earned income 尚不可得。原版复杂 live mode、Gunner、部署、驻军、动态加成、特殊效果、舰空军覆盖和战略调拨尚不完整，不能把保守子集当作完整 census 或角色匹配。有效射程与射击输出使用规则估计，不是实机伤害/命中 oracle。敌方建筑 Online/Layer 等可见属性可能限制此投影；未知时跳过，不假设原生支持。可见敌军限定 2×24 页；大对局可能长期拿不到完整调查，这是待改的调度与增量索引缺口。
++- `composition.rs::fill_lines / infantry_targets / core_armour_floor / fighter`：活跃路径不再固定 1:1 和 30 单位上限；保留矿车对应装甲底线、基本比例、钱包条件下步兵上限、价格带与类型库存，但现存地面 `profile` 不等价原版完整角色表。武器槽和特殊候选限制尚不能证明所有主动购买正确。原版长期战斗反馈、AA/攻城储备、质量/科技银行、工程师/间谍、跨区资金、suggestion 与原始多线同帧优先级尚待接通。
++- `plan.rs::Budget` / `finance.rs`：Busy 类型相符方可认为本地 quote 对应债务；未知 Busy 不再仅隔离 Naval/Aircraft。原生完整队列深度和 Contested 来源仍欠证据；没有将 Contested 当成 Empty，但尚不能辨别所有多产品债务。钱包增量不是 earned/spent；无精确余款或退款凭证。已付款地面产品只在明确产品 kind 或原 Gateway 尝试匹配时收取，不能恢复任意未支持的特殊产品。不可确认交付的本地 Purchase 不因时间流逝而消失，故长期未知可能锁住一条产线，最终需要更强因果观察和可信销账条件。
++- 禁止提前宣布 M03 完整等价：本轮解决活跃地面编成与队列安全的重要断点，但复杂机制、资金/原生 effect 与质量反馈仍有缺口。M03C/D/E 的未关闭事项继续继承。
++
++## 3. 回归合同与实际验证
++
++本轮新增 Rust 合同（均 Not Run）：
++
++1. `direct_matchup_preserves_controller_battery_and_standoff_range_guards`：射程保护、控制免疫及最低直接输出。
++2. `active_mix_uses_quality_per_cost_and_requires_comparable_offers`：比例使用各线质量/造价，缺失对照时不造假。
++3. `infantry_ceiling_does_not_consume_the_tank_saving_window_or_stop_all_opening_foot`：保留买坦克的集资窗口，不禁止所有开局步兵。
++4. `autonomous_current_direct_gap_changes_real_train_order_but_stale_or_covered_does_not`：稳定经济后比较当前正缺口、旧样本、已覆盖和 Unknown 四种情形。
++5. `autonomous_ground_reinforcement_does_not_stop_at_the_old_thirty_body_cap`：34 个现存地面单位不自动停止续产。
++6. `untracked_unpaid_native_land_line_blocks_all_new_paid_orders`：未知 Busy 地面类型禁止新付费命令。
++7. `mismatched_busy_type_cannot_hide_an_unknown_native_debt`：类型失配不复用旧价款、不丢承诺。
++8. `positively_classified_paid_ground_product_can_be_adopted_without_new_debt`：只收取已付款正分类矿车、装甲、步兵。
++9. `a_refused_vehicle_quote_only_pauses_its_native_lane`：车辆拒绝不能阻断合法步兵产线。
++
++实际执行：
++
++- PASS `python3 -B -m unittest discover -s tools -p 'test_*.py'`：21 项既有 Python 工具测试。
++- PASS `python3 -B tools/verify_extraction.py`：588 项历史文件 SHA-256/长度与核心边界。
++- PASS `python3 -B tools/verify_m03f_source.py`：归档 SDK 243 个属性编号内部唯一；当前 shared adapter 76 种属性引用全部存在，`Layer` Surface/Ground/Air 枚举声明对应；源码连接/可见性/无新增写端检查。结果 `migration2/evidence/M03F-source-contract.json`。**不等于新一轮引擎 ABI 或实际属性可读性验证**；当前输入无独立引擎 ZIP。
++- BLOCKED `cargo check --locked --tests`：127 / cargo 不存在；新增共 9 项 Rust fixture（runtime_production_lanes 累计 43，composition_contract 累计 6）未执行，Rust 语法/类型/借用检查、rustfmt、两个 guest 的 WASM 构建、SDK pin 对应编译、宿主运行预算及原生 Task/receipt 效果均未验证。
++- NOT RUN：实机、固定种子原版 trace、120 局公平独立样本、胜率、behavior parity。没有声称表现提升。
++
++## 4. 重新估算计划（本轮源码审计后的工作量估算，不是工期保证）
++
++原版固定语料 `assist/` 含 66 个 Rust 文件，单 `composition.rs` 4,637 行；现有 62 个 L0 文件也不等于 62 个已运行策略。当前活跃 Runtime 子文件主要仍为前线/轮换、生产、Defense 与辅助线。主要剩余工作在事实解释、命令闭环、战术及联合行动实际接线，而不是文件数量。不能用模块数量推算迁移百分比。
++
++建议 **7 个集中开发包 + 0–2 个预留整合/原生能力补缺包（本轮之后仍需 7–9 轮开发）**。另留 2–3 轮统一编译/原生/公平基准及修复，按用户要求不要求中途实机测试。以下为新的收敛排程，非声称原有 M04–M10 名称与此完全相同：
++
++| 后续包 | 目标与退出条件 |
++|---|---|
++| 1（M03G，最后计划中的独立经济生产包） | 资金银行、优先级及投资保留、剩余产品恢复、维修/扩建；可观察事实接入真实 Runtime，缺少原生能力的项目登记为明确 blocker，不无限增加 M03 小版本。 |
++| 2（战斗基础与单实体） | 有效射程/目标适配、危险位置、开火与撤退、风筝、移动/攻击所有权，以真实 L3→L4 路径替换固定阵地策略。 |
++| 3（防守/侦察/陆军战术） | 基地、矿车、侦察、防守轮换、火力支援、掩护、失败恢复及安全次序。 |
++| 4（海空与跨区） | 海域航路、海上任务、飞行出击/重装、跨区投资、运输的合法观察与闭环。 |
++| 5（专家及资产） | 工程师/间谍、占领/回收、维修及乘员/运输组合，避免抢占已承诺 Actor。 |
++| 6（全局战略及特殊机制） | 战略/战役、联合行动、扩张、超武/特殊能力，分离 L1 目标与 L2 ownership，处理复杂 effect blockers。 |
++| 7（系统集成与封版） | 按原版 pass order 审计 Runtime 所有实际调用者、回执、预算、合法观察/缓存、任务恢复；补全离线合约、可复现构建/测试入口、统一测试交接。 |
++| 预留 0–2 包 | 仅用于确认的主链断点、重大 SDK 能力缺口或规模问题，不用于无止境的小型算法迭代。 |
++
++统一测试建议：第一轮锁定 Rust/WASM 构建、完整 regression、合法 native effect；第二轮原版/迁移版公平策略 trace 与 120 局独立基准；第三轮（如需要）集中修复复测。任何未取得的原生证据依然标 Not Run 或 Blocked。
+--- /dev/null
++++ b/migration2/evidence/M03F-source-contract.json
+@@ -0,0 +1,14 @@
++{
++  "scope": "S0 source sentinels / archived SDK declaration check only",
++  "sdk_property_count": 243,
++  "shared_adapter_distinct_property_references": 76,
++  "all_referenced_properties_declared": true,
++  "layer_values": {
++    "Surface": 1,
++    "Ground": 2,
++    "Air": 3
++  },
++  "visible_query_and_production_wiring": "pass",
++  "native_engine_semantics": "not revalidated; engine ZIP not in current input",
++  "rust_compile": "not run"
++}
+--- a/src/ra2/composition.rs
++++ b/src/ra2/composition.rs
+@@ -178,3 +178,81 @@
+         FundingAdvice::YieldNewGround
+     }
+ }
++
++// Active host-backed matchup projection. This deliberately models the
++// direct-fire subset of legacy refresh_matchup, not hypothetical gunner or
++// special-effect fire. A missing quality/coverage entry is Unknown.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
++pub enum MatchupKind { Controller, Air, Battery, Standoff, Armour, Infantry }
++
++#[derive(Clone, Debug)]
++pub struct MatchupRow {
++    pub kind: MatchupKind,
++    pub ty: i64,
++    pub near: usize,
++    pub far: usize,
++    pub covered: Option<usize>,
++    /// Best proven direct weapon quality per buildable type (zero means
++    /// modeled incompatible; missing means unresolved).
++    pub quality: std::collections::BTreeMap<i64, u64>,
++}
++
++#[derive(Clone, Debug)]
++pub struct MatchupFrame {
++    pub observed_at: Tick,
++    pub rows: Vec<MatchupRow>,
++}
++
++pub const MATCHUP_TERM: Tick = 120;
++
++/// Legacy direct counter threshold and firing-range guards. A modeled
++/// compatible slot is not a shot oracle or a claim of native damage parity.
++pub fn matchup_quality(fire: super::l0::combat::DirectFire, kind: MatchupKind,
++    enemy_reach: i32, control_immune: bool) -> u64 {
++    let reach = fire.range_cells();
++    let output = fire.output90();
++    if output < 8 || reach <= 0 || fire.minimum_range_leptons >= fire.range_leptons
++        || (kind == MatchupKind::Controller && !control_immune
++            && reach <= enemy_reach.saturating_add(1))
++        || (kind == MatchupKind::Battery && reach <= enemy_reach)
++        || (kind == MatchupKind::Standoff && reach.saturating_add(2) < enemy_reach) {
++        return 0;
++    }
++    output.saturating_add(reach.saturating_mul(4)) as u64
++}
++
++/// Weighted best quality per price for comparable, observed cohorts. Do not
++/// use raw enemy population as if it were the native effectiveness ratio.
++/// A cohort with no known offer on either strip cannot set the ratio.
++pub fn matchup_mix(frame: &MatchupFrame,
++    choices: &[super::runtime::reinforce::Candidate]) -> Option<(usize, usize)> {
++    use super::runtime::reinforce::Product;
++    let mut totals = [0u64; 2];
++    let mut comparable = false;
++    for row in frame.rows.iter().take(8) {
++        let quality = |kind| choices.iter().filter(|c| c.kind == kind && c.cost > 0)
++            .filter_map(|c| row.quality.get(&c.ty).map(|q|
++                q.saturating_mul(1000) / c.cost as u64)).max();
++        let (Some(i), Some(v)) = (quality(Product::Infantry), quality(Product::Armor)) else { continue; };
++        let weight = (row.near.min(6)*2 + row.far.min(2)).max(1) as u64;
++        totals[0] = totals[0].saturating_add(i.saturating_mul(weight));
++        totals[1] = totals[1].saturating_add(v.saturating_mul(weight));
++        comparable = true;
++    }
++    comparable.then(|| mix_band(totals[0], totals[1]))
++}
++
++/// Retain the native infantry ceiling's wallet-saving window without
++/// starving the barracks when the base cannot afford any vehicle at all.
++pub fn barracks_holds(foot: usize, armor: usize, refineries: usize, free: i64,
++    vehicle_floor: i64, ceiling: usize) -> bool {
++    if vehicle_floor <= 0 { return false; }
++    let share=(foot as u128)*100;
++    let limit=(foot.saturating_add(armor).max(1) as u128)*ceiling as u128;
++    let full = share > limit;
++    let rich = free >= vehicle_floor.saturating_mul(6);
++    let fragile = refineries <= 1 && foot >= 5 && free < vehicle_floor.saturating_mul(3);
++    let rich_needs_armor = rich && (foot >= 6 && full && armor.saturating_mul(2) < foot
++        || foot >= 8 && share >= limit);
++    fragile || rich_needs_armor || (full && !rich && free >= vehicle_floor.saturating_sub(500))
++}
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -265,8 +265,12 @@
+         let unknown_defense = matches!(f.auxiliary.defense,Line::Busy(ty)
+             if self.defense_job.is_none_or(|j| j.command != Order::QueueDefense(ty)));
+         unknown_building || unknown_defense
+-            || (f.autonomous && [(CommandScope::Naval,f.auxiliary.naval),(CommandScope::Aircraft,f.auxiliary.aircraft)]
+-                .into_iter().any(|(scope,line)|matches!(line,Line::Busy(_))&&!self.service.has_lane(scope)))
++            || (f.autonomous && [
++                (CommandScope::Naval,f.auxiliary.naval),
++                (CommandScope::Aircraft,f.auxiliary.aircraft),
++                (CommandScope::Vehicle,f.district.as_ref().map_or(Line::Contested,|d|d.vehicle)),
++                (CommandScope::Infantry,f.district.as_ref().and_then(|d|d.roster.as_ref()).map_or(Line::Contested,|r|r.infantry)),
++            ].into_iter().any(|(scope,line)|matches!(line,Line::Busy(ty) if !self.service.tracks_unpaid(scope,ty))))
+             || (self.job.is_none() && self.gateway.pending_attempt(CommandScope::Building)
+             .is_some_and(|a| matches!(a.action, Order::Queue(_))))
+             || (self.defense_job.is_none() && self.gateway.pending_attempt(CommandScope::Defense)
+@@ -315,9 +319,10 @@
+             if crate::core::migration_trace::enabled(f.now) {
+                 use crate::core::migration_trace::{emit, TraceSink};
+                 emit(self.session, f.now, "input", format_args!(
+-                    "cash={} line={:?} auxiliary={:?} defense={:?} aux_production={:?} assets={:?} offers={:?} epoch={} autonomous={} own_pages={} own_handles={:?}",
+-                    f.cash, f.line, f.auxiliary, f.defense, f.aux_production, f.assets, f.offers, f.auth.epoch, f.autonomous,
+-                    f.own_pages, f.own_handles
++                    "cash={} line={:?} auxiliary={:?} defense={:?} aux_production={:?} matchup={:?} assets={:?} offers={:?} epoch={} autonomous={} own_pages={} own_handles={:?}",
++                    f.cash, f.line, f.auxiliary, f.defense, f.aux_production,
++                    f.district.as_ref().and_then(|d|d.roster.as_ref()).and_then(|r|r.matchup.as_ref()),
++                    f.assets, f.offers, f.auth.epoch, f.autonomous, f.own_pages, f.own_handles
+                 ));
+                 let mut traced = TraceSink { inner: sink, stream: self.session, tick: f.now };
+                 let result = self.advance_inner(f, &mut traced);
+@@ -391,7 +396,9 @@
+                 raiders_visible: raids,
+                 core_at_risk: raids > 0,
+                 attack_members: army,
+-                fighters: army,
++                // The complete own roster is independent of the optional
++                // tactical scan. Do not report zero fighters on economy frames.
++                fighters: if f.autonomous {f.district.as_ref().and_then(|d|d.roster.as_ref()).map_or(army,|r|r.mobile.len())} else {army},
+                 fighting_points: army as i32,
+                 credits: f.cash.clamp(0, i32::MAX as i64) as i32,
+                 income_per_minute: self.income.per_minute(f.now),
+--- a/src/ra2/runtime/aux_production.rs
++++ b/src/ra2/runtime/aux_production.rs
+@@ -119,7 +119,7 @@
+         use crate::ra2::{composition::{airship_ratio_allows,signature_due},census::price_tier};
+         if !f.autonomous || self.spending_quarantined(f)
+             || self.gateway.pending(kind.scope()) || self.service.has_lane(kind.scope())
+-            || !self.service.auxiliary_retry_due(kind.scope(),f.now)
++            || !self.service.retry_due(kind.scope(),f.now)
+             || self.strategy.field_operation(){return None;}
+         let d=f.district.as_ref()?;
+         if d.line(f,kind)!=Line::Empty{return None;}
+--- a/src/ra2/runtime/reinforce.rs
++++ b/src/ra2/runtime/reinforce.rs
+@@ -75,6 +75,12 @@
+     pub reserve: Option<i64>,
+     pub mobile: Vec<(ActorId, i64, Product)>,
+     pub choices: Vec<Candidate>,
++    /// Optional current, visibility-limited direct matchup survey.
++    pub matchup: Option<crate::ra2::composition::MatchupFrame>,
++    /// Current price-band counts of own ground fighters; None is unknown.
++    pub held_tiers: Option<[[usize; 3]; 2]>,
++    /// Observed Busy/Ready ground products with positively classified delivery kind.
++    pub native_products: Vec<(i64, Product)>,
+ }
+ impl Roster {
+     pub fn next(
+@@ -84,10 +90,12 @@
+         gateway: &Gateway<Order>,
+         committed: i64,
+     ) -> Option<(Asset, Candidate)> {
+-        if !f.autonomous
+-            && (district.vehicle != Line::Empty
++        if f.autonomous {
++            return self.plan(f,district,gateway,committed,(40,55),false,|_|true).map(|(a,c,_)|(a,c));
++        }
++        if district.vehicle != Line::Empty
+                 || self.infantry != Line::Empty
+-                || f.line != Line::Empty)
++                || f.line != Line::Empty
+         {
+             return None;
+         }
+@@ -97,13 +105,7 @@
+             .checked_sub(self.reserve?)?;
+         let count = |kind| self.mobile.iter().filter(|x| x.2 == kind).count();
+         let (foot, armor) = (count(Product::Infantry), count(Product::Armor));
+-        if foot + armor
+-            >= if f.autonomous {
+-                3 * ARMY_TO_ATTACK
+-            } else {
+-                ARMY_TO_ATTACK
+-            }
+-        {
++        if foot + armor >= ARMY_TO_ATTACK {
+             return None;
+         }
+         let priority = if armor <= foot {
+@@ -133,3 +135,89 @@
+             })
+     }
+ }
++
++impl Roster {
++    /// Autonomous lane choice. The Copilot path retains its bounded explicit
++    /// reinforcement policy. This function only ranks quotes; Service still
++    /// owns the task, financial commitment and actual submission.
++    pub(super) fn plan(&self, f: &HostSnapshot, d: &District, gateway: &Gateway<Order>,
++        committed: i64, mix: (usize, usize), allow_counter: bool,
++        lane_available: impl Fn(Product) -> bool) -> Option<(Asset, Candidate, bool)> {
++        use crate::ra2::{composition::{armour_target, barracks_holds, dominant_due, matchup_need}, census::price_tier};
++        let free = f.cash.saturating_sub(committed).checked_sub(self.reserve?)?;
++        let count = |kind| self.mobile.iter().filter(|x| x.2 == kind).count();
++        let fighters = count(Product::Infantry).saturating_add(count(Product::Armor));
++        let foot_pending = match self.infantry {
++            Line::Busy(ty) | Line::Ready(ty) => self.choices.iter().any(|c| c.ty == ty && c.kind == Product::Infantry)
++                || self.native_products.contains(&(ty, Product::Infantry)),
++            _ => false,
++        };
++        let foot = count(Product::Infantry).saturating_add(usize::from(foot_pending));
++        // A native vehicle product is not necessarily a fighter (miner).
++        let armor_pending = match d.vehicle {
++            Line::Busy(ty) | Line::Ready(ty) => self.choices.iter().any(|c| c.ty == ty && c.kind == Product::Armor)
++                || self.native_products.contains(&(ty, Product::Armor)),
++            _ => false,
++        };
++        let armor = count(Product::Armor).saturating_add(usize::from(armor_pending));
++        let miners = f.assets.iter().filter(|a| a.role == Role::Truck).count();
++        let bays = f.assets.iter().filter(|a| a.role == Role::Building(Item::Refinery) && a.ready).count();
++        let vehicle_floor = Product::Armor.producer(f).and_then(|_| self.choices.iter()
++            .filter(|c| c.kind == Product::Armor && c.cost > 0).map(|c| c.cost).min());
++        let hold_foot = vehicle_floor.is_some_and(|floor| barracks_holds(foot, armor, bays, free, floor, mix.1));
++        let eligible = self.choices.iter().filter_map(|c| {
++            if c.cost <= 0 || c.cost > free || !matches!(c.kind, Product::Armor | Product::Infantry)
++                || !lane_available(c.kind) || d.line(f, c.kind) != Line::Empty
++                || (c.kind == Product::Infantry && hold_foot) { return None; }
++            let a = c.kind.producer(f)?;
++            (!gateway.pending(c.kind.scope())).then_some((a, *c))
++        }).collect::<Vec<_>>();
++        // Below the core armour floor do not substitute more cheap infantry
++        // for an affordable, legal chassis; another busy line doesn't block
++        // the independent barracks.
++        let core_due = armor < armour_target(miners);
++        let core_has_offer = core_due && eligible.iter().any(|(_, c)| c.kind == Product::Armor);
++        if allow_counter && !core_has_offer && fighters >= 4 {
++            if let Some(frame) = self.matchup.as_ref().filter(|s| s.observed_at == f.now) {
++                // Rows are ordered by local threat/class in the host. A row
++                // whose live/pending coverage is unknown grants no counter.
++                for row in frame.rows.iter().take(8) {
++                    if row.covered.is_none_or(|n| n >= matchup_need(row.near, row.far, fighters)) { continue; }
++                    let winner = eligible.iter().filter_map(|&(a, c)| {
++                        let q = *row.quality.get(&c.ty)?;
++                        if q == 0 { return None; }
++                        // Preserve first refusal of a legal, idle vehicle line.
++                        let spare = if c.kind == Product::Infantry && d.vehicle == Line::Empty {
++                            free.saturating_sub(vehicle_floor.unwrap_or(0))
++                        } else { free };
++                        // The host does not expose true earned income. Keep
++                        // the legacy finite-wallet remote preparation guard.
++                        if c.cost > spare || row.near == 0 && c.cost > spare/3 { return None; }
++                        Some((a, c, q))
++                    }).max_by_key(|(_, c, q)| (q.saturating_mul(1000) / c.cost as u64,
++                        *q, std::cmp::Reverse(c.cost), std::cmp::Reverse(c.ty)));
++                    if let Some((a, c, _)) = winner { return Some((a, c, true)); }
++                }
++            }
++        }
++        let below_floor = (foot as u128)*100 < (foot.saturating_add(armor).max(1) as u128)*mix.0 as u128;
++        let priority = if core_due || vehicle_floor.is_some_and(|floor| free < floor.saturating_mul(3)) {
++            Product::Armor
++        } else if below_floor { Product::Infantry } else { Product::Armor };
++        // Legacy ordinary fallback: affordable price band, least occupied
++        // band, least held type, dearest within the tie. An unknown price-band
++        // census uses the older deterministic ranking rather than fake zeros.
++        let ceiling = if free < 4000 { 1000 } else { i64::MAX };
++        let held = |ty| self.mobile.iter().filter(|x| x.1 == ty).count();
++        eligible.into_iter().filter(|(_, c)| c.cost <= ceiling || core_has_offer && c.kind == Product::Armor)
++            .min_by_key(|(_, c)| {
++                let pool = count(c.kind);
++                let band = price_tier(c.cost.min(i32::MAX as i64) as i32);
++                let occupancy = self.held_tiers.map(|v| v[usize::from(c.kind == Product::Armor)][band]);
++                (c.kind != priority, dominant_due(pool, held(c.ty)), occupancy.unwrap_or_default(),
++                    if occupancy.is_some() { band } else { 0 }, held(c.ty),
++                    if occupancy.is_some() { -c.cost } else { c.cost },
++                    std::cmp::Reverse(c.range), c.ty)
++            }).map(|(a,c)| (a,c,false))
++    }
++}
+--- a/src/ra2/runtime/service.rs
++++ b/src/ra2/runtime/service.rs
+@@ -63,8 +63,9 @@
+     purchases_by_lane: BTreeMap<CommandScope, Purchase>,
+     dispatched: BTreeMap<ActorId, (TaskId, Tick)>,
+     purchases: u8,
+-    retry: Tick,
+-    auxiliary_retry: BTreeMap<CommandScope,Tick>,
++    lane_retry: BTreeMap<CommandScope,Tick>,
++    mix: Option<(Tick, (usize, usize))>,
++    matchup_after: Tick,
+ }
+ impl District {
+     pub(super) fn line(&self, f: &HostSnapshot, product: Product) -> Line {
+@@ -99,8 +100,33 @@
+         }
+     }
+ 
+-    pub(super) fn auxiliary_retry_due(&self,scope:CommandScope,now:Tick)->bool {
+-        self.auxiliary_retry.get(&scope).is_none_or(|&until|now>=until)
++    pub(super) fn retry_due(&self,scope:CommandScope,now:Tick)->bool {
++        self.lane_retry.get(&scope).is_none_or(|&until|now>=until)
++    }
++
++    pub(super) fn tracks_unpaid(&self, scope: CommandScope, ty: i64) -> bool {
++        self.purchases_by_lane.get(&scope).is_some_and(|p| p.ty == ty && !p.paid && !p.taken)
++    }
++
++    fn observe_mix(&mut self, f: &HostSnapshot, roster: Option<&Roster>) {
++        let now=f.now;
++        use crate::ra2::composition::{MATCHUP_TERM, matchup_mix};
++        // A prior sample remains a smoothing anchor for the next timely
++        // review, but current_mix never uses stale advice for a purchase.
++        if self.mix.is_some_and(|(at,_)| now < at || now-at > MATCHUP_TERM*2) { self.mix=None; }
++        let Some(r)=roster else{return;};
++        let Some(frame)=r.matchup.as_ref().filter(|s|s.observed_at==now) else{return;};
++        let legal=r.choices.iter().copied().filter(|c|c.kind.producer(f).is_some()).collect::<Vec<_>>();
++        let Some(wanted)=matchup_mix(frame,&legal) else{return;};
++        if self.mix.is_some_and(|(at,_)|at==now){return;}
++        let old=self.mix.map_or(wanted.0,|(_,old)|old.0);
++        let floor=wanted.0.clamp(old.saturating_sub(5),old.saturating_add(5));
++        self.mix=Some((now,(floor,floor+15)));
++    }
++
++    fn current_mix(&self, now: Tick) -> (usize,usize) {
++        self.mix.filter(|(at,_)|now>=*at && now-*at<crate::ra2::composition::MATCHUP_TERM)
++            .map_or((40,55),|(_,m)|m)
+     }
+ 
+     pub(super) fn has_lane(&self, scope: CommandScope) -> bool {
+@@ -118,6 +144,7 @@
+         d: &District,
+         sink: &mut impl CommandSink<Order>,
+     ) -> Report {
++        if f.autonomous { self.service.observe_mix(f, d.roster.as_ref()); }
+         let active = |role| f.assets.iter().filter(move |a| a.ready && a.role == role);
+         let miners = || f.assets.iter().filter(|a| a.role == Role::Truck);
+         let mut settled = false;
+@@ -240,7 +267,8 @@
+                 let recovering = old.is_some_and(|(_, action, sent)|
+                     action == Order::Train(ty, kind) && f.now > sent);
+                 if old.is_some() && !recovering { continue; }
+-                if !recovering && !matches!(kind, Product::Naval | Product::Aircraft) { continue; }
++                let classified = d.roster.as_ref().is_some_and(|r| r.native_products.contains(&(ty,kind)));
++                if !recovering && !classified && !matches!(kind, Product::Naval | Product::Aircraft) { continue; }
+                 let Some(source) = kind.producer(f) else { continue; };
+                 let goal = Order::Collect(ty, kind);
+                 let Ok(task) = self.l2.assign(TaskSpec {
+@@ -287,7 +315,8 @@
+         });
+         if (miners().next().is_none()
+             || f.autonomous && miners().count() < target && f.cash >= 2500)
+-            && f.now >= self.service.retry
++            && self.service.retry_due(CommandScope::Vehicle, f.now)
++            && !self.service.has_lane(CommandScope::Vehicle)
+             && !self.spending_quarantined(f)
+             && (f.autonomous || !self.service.purchase_pending())
+             && (f.autonomous || self.service.purchases < 2)
+@@ -296,6 +325,7 @@
+             && (f.autonomous || f.line == Line::Empty && self.idle())
+             && let Some((ty, cost)) = d.truck
+             && cost <= f.cash.saturating_sub(self.committed())
++                .saturating_sub(if miners().next().is_none(){0}else{self.yard_hold})
+             && let Some(a) = Product::Miner.producer(f)
+         {
+             self.service.purchases = self.service.purchases.saturating_add(1);
+@@ -345,7 +375,6 @@
+             return self.purchase(f,a,ty,cost,kind,sink);
+         }
+         if (f.autonomous || self.idle())
+-            && f.now >= self.service.retry
+             && !self.spending_quarantined(f)
+             && (f.autonomous || !self.service.purchase_pending())
+             && miners().next().is_some()
+@@ -355,9 +384,23 @@
+                 .all(|s| active(Role::Building(s.item)).next().is_some()))
+             && active(Role::Yard).next().is_some()
+             && let Some(roster) = &d.roster
+-            && let Some((a, c)) = roster.next(f, d, &self.gateway, self.committed().saturating_add(self.yard_hold))
+         {
+-            return self.purchase(f, a, c.ty, c.cost, c.kind, sink);
++            let committed=self.committed().saturating_add(self.yard_hold);
++            let selected=if f.autonomous {
++                roster.plan(f,d,&self.gateway,committed,
++                    self.service.current_mix(f.now),
++                    f.now>=self.service.matchup_after && self.yard_hold==0
++                        && !self.strategy.recovering_income() && !self.strategy.field_operation(),
++                    |kind| !self.service.has_lane(kind.scope()) && self.service.retry_due(kind.scope(),f.now)
++                        && kind.producer(f).is_some_and(|a|self.l2.holder(&Resource::Actor(a.id)).is_none()))
++            } else {roster.next(f,d,&self.gateway,committed).map(|(a,c)|(a,c,false))};
++            if let Some((a,c,counter))=selected {
++                let result=self.purchase(f,a,c.ty,c.cost,c.kind,sink);
++                if counter && result==Report::Submitted {
++                    self.service.matchup_after=f.now.saturating_add(crate::ra2::composition::MATCHUP_TERM);
++                }
++                return result;
++            }
+         }
+         // If the regular land strips could not start a product, independently
+         // try the auxiliary strips. Service still sends at most one new
+@@ -390,6 +433,11 @@
+         kind: Product,
+         sink: &mut impl CommandSink<Order>,
+     ) -> Report {
++        // Never replace an unresolved local financial obligation, even if
++        // the native line and the Gateway cooldown appear empty.
++        if cost<=0 || self.service.has_lane(kind.scope()) || !self.service.retry_due(kind.scope(),f.now) {
++            return Report::Waiting;
++        }
+         let goal = Order::Train(ty, kind);
+         let spec = TaskSpec {
+             actor: source.id,
+@@ -451,9 +499,9 @@
+             }
+             _ if f.autonomous && matches!(action, Order::Train(..)) => {
+                 self.l2.cancel(task);
+-                if let Order::Train(_,kind @ (Product::Naval|Product::Aircraft))=action {
+-                    self.service.auxiliary_retry.insert(kind.scope(),f.now.saturating_add(90));
+-                } else {self.service.retry = f.now.saturating_add(90);}
++                if let Order::Train(_,kind)=action {
++                    self.service.lane_retry.insert(kind.scope(),f.now.saturating_add(90));
++                }
+                 Report::Waiting
+             }
+             _ => Report::Stopped("service refused"),
+--- a/tests/composition_contract.rs
++++ b/tests/composition_contract.rs
+@@ -28,3 +28,36 @@
+     assert_eq!(pending_role_discount(need,&weights),Some([2,3,2,0,0,9,9]));
+     assert_eq!(best_gap(&need,&[249,0,0,0,0,1000,1000]),None);
+ }
++
++#[test]
++fn direct_matchup_preserves_controller_battery_and_standoff_range_guards() {
++    use skylyn::ra2::l0::combat::DirectFire;
++    let fire=DirectFire{output90_milli:100_000,range_leptons:1536,minimum_range_leptons:0,..Default::default()};
++    assert_eq!(matchup_quality(fire,MatchupKind::Controller,5,false),0);
++    assert_eq!(matchup_quality(fire,MatchupKind::Controller,5,true),124);
++    assert_eq!(matchup_quality(fire,MatchupKind::Battery,6,false),0);
++    assert_eq!(matchup_quality(fire,MatchupKind::Standoff,9,false),0);
++    assert_eq!(matchup_quality(fire,MatchupKind::Air,10,false),124);
++    assert_eq!(matchup_quality(DirectFire{output90_milli:7000,..fire},MatchupKind::Armour,2,false),0);
++}
++
++#[test]
++fn active_mix_uses_quality_per_cost_and_requires_comparable_offers() {
++    use skylyn::ra2::runtime::reinforce::{Candidate,Product};
++    let choices=[Candidate{kind:Product::Infantry,ty:1,cost:200,range:512},
++        Candidate{kind:Product::Armor,ty:2,cost:900,range:1024}];
++    let mut sample=MatchupFrame{observed_at:10,rows:vec![MatchupRow{kind:MatchupKind::Armour,ty:44,
++        near:3,far:1,covered:Some(0),quality:[(1,400),(2,900)].into_iter().collect()}]};
++    assert_eq!(matchup_mix(&sample,&choices),Some((38,53)));
++    sample.rows[0].quality.remove(&2);
++    assert_eq!(matchup_mix(&sample,&choices),None);
++}
++
++#[test]
++fn infantry_ceiling_does_not_consume_the_tank_saving_window_or_stop_all_opening_foot() {
++    assert!(barracks_holds(7,3,2,700,900,55));
++    assert!(!barracks_holds(7,3,2,200,900,55));
++    assert!(!barracks_holds(0,0,1,600,900,55));
++    assert!(barracks_holds(5,1,1,2000,900,55));
++    assert!(!barracks_holds(7,3,2,700,0,55));
++}
+--- a/tests/runtime_production_lanes.rs
++++ b/tests/runtime_production_lanes.rs
+@@ -73,6 +73,9 @@
+             roster: Some(Roster {
+                 infantry: Line::Empty,
+                 mobile: vec![],
++                matchup: None,
++                held_tiers: None,
++                native_products: vec![],
+                 reserve: Some(500),
+                 choices: vec![
+                     Candidate {
+@@ -827,3 +830,90 @@
+     f.offers.push(skylyn::ra2::runtime::Offer{item:Item::Radar,product:80,cost:1000,power:-50});
+     mature_aux(&mut f,&mut r,&mut o);r.advance(&f,&mut o);assert!(o.0.is_empty());
+ }
++
++fn add_fighter(f:&mut HostSnapshot,n:i64,ty:i64,kind:Product) {
++    let id=ActorId{session:1,native:n,incarnation:n as u64};
++    f.own_handles.push(n);f.own_types.push((id,ty));
++    f.district.as_mut().unwrap().roster.as_mut().unwrap().mobile.push((id,ty,kind));
++}
++
++#[test]
++fn autonomous_current_direct_gap_changes_real_train_order_but_stale_or_covered_does_not() {
++    use skylyn::ra2::composition::{MatchupFrame,MatchupKind,MatchupRow};
++    for (fresh,covered,wanted) in [(true,Some(0),72),(false,Some(0),70),(true,Some(8),70),(true,None,70)] {
++        let mut f=census(0);
++        for (n,kind,ty) in [(100,Product::Armor,170),(101,Product::Armor,170),
++            (102,Product::Infantry,171),(103,Product::Infantry,171)] { add_fighter(&mut f,n,ty,kind); }
++        let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++        r.advance(&f,&mut o);advance_tick(&mut f,300);f.cash=6000;
++        let at=if fresh{f.now}else{f.now-1};
++        let roster=f.district.as_mut().unwrap().roster.as_mut().unwrap();
++        roster.choices.push(Candidate{kind:Product::Armor,ty:72,cost:1000,range:1200});
++        roster.matchup=Some(MatchupFrame{observed_at:at,rows:vec![MatchupRow{
++            kind:MatchupKind::Air,ty:99,near:2,far:0,covered,
++            quality:[(70,0),(71,0),(72,500)].into_iter().collect()}]});
++        r.advance(&f,&mut o);
++        assert_eq!(o.0,[Order::Train(wanted,Product::Armor)]);
++    }
++}
++
++#[test]
++fn autonomous_ground_reinforcement_does_not_stop_at_the_old_thirty_body_cap() {
++    let mut f=census(6000);
++    for n in 100..134 {let kind=if n%2==0{Product::Armor}else{Product::Infantry};add_fighter(&mut f,n,if n%2==0{70}else{71},kind);}
++    let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    r.advance(&f,&mut o);
++    assert_eq!(o.0,[Order::Train(70,Product::Armor)]);
++}
++
++#[test]
++fn untracked_unpaid_native_land_line_blocks_all_new_paid_orders() {
++    for kind in [Product::Armor,Product::Infantry] {
++        let mut f=census(6000);
++        f.offers.push(skylyn::ra2::runtime::Offer{item:Item::Radar,product:80,cost:500,power:-50});
++        let d=f.district.as_mut().unwrap();
++        if kind==Product::Armor{d.vehicle=Line::Busy(70);}else{d.roster.as_mut().unwrap().infantry=Line::Busy(71);}
++        let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++        r.advance(&f,&mut o);
++        assert!(o.0.is_empty());assert_eq!(r.committed(),0);
++    }
++}
++
++#[test]
++fn mismatched_busy_type_cannot_hide_an_unknown_native_debt() {
++    let mut f=census(6000);let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++    r.advance(&f,&mut o);
++    advance_tick(&mut f,15);f.district.as_mut().unwrap().vehicle=Line::Busy(77);
++    f.offers.push(skylyn::ra2::runtime::Offer{item:Item::Radar,product:80,cost:500,power:-50});
++    r.advance(&f,&mut o);
++    assert_eq!(o.0,[Order::Train(70,Product::Armor)]);assert_eq!(r.committed(),900);
++}
++
++#[test]
++fn positively_classified_paid_ground_product_can_be_adopted_without_new_debt() {
++    for (ty,kind) in [(70,Product::Armor),(71,Product::Infantry),(72,Product::Miner)] {
++        let mut f=census(0);let d=f.district.as_mut().unwrap();
++        if kind==Product::Infantry{d.roster.as_mut().unwrap().infantry=Line::Ready(ty);}else{d.vehicle=Line::Ready(ty);}
++        d.roster.as_mut().unwrap().native_products.push((ty,kind));
++        let mut r=Runtime::new(1,1,1);let mut o=Orders::default();
++        r.advance(&f,&mut o);
++        assert_eq!(o.0,[Order::Collect(ty,kind)]);assert_eq!(r.committed(),0);
++    }
++}
++
++#[derive(Default)]
++struct RejectArmor(Vec<Order>);
++impl CommandSink<Order> for RejectArmor {
++    fn submit(&mut self,_:ActorId,cmd:&Order)->bool {
++        self.0.push(*cmd);!matches!(cmd,Order::Train(_,Product::Armor))
++    }
++}
++
++#[test]
++fn a_refused_vehicle_quote_only_pauses_its_native_lane() {
++    let mut f=census(2700);let mut r=Runtime::new(1,1,1);let mut o=RejectArmor::default();
++    r.advance(&f,&mut o);assert_eq!(r.committed(),0);
++    advance_tick(&mut f,15);r.advance(&f,&mut o);
++    assert_eq!(o.0,[Order::Train(70,Product::Armor),Order::Train(71,Product::Infantry)]);
++    assert_eq!(r.committed(),200);
++}
+--- /dev/null
++++ b/tools/verify_m03f_source.py
+@@ -0,0 +1,37 @@
++"""Source-only checks against the cumulative archive's SDK reference.
++No native engine, Rust type checking, or gameplay claim is made.
++"""
++import json
++from pathlib import Path
++import re
++
++ROOT = Path(__file__).resolve().parents[1]
++
++def main():
++    props_file = ROOT / 'migration2/reference/sdk/src/props.rs'
++    props = {name: int(num) for name, num in re.findall(r'pub const (\w+): Prop = Prop\((\d+)\);', props_file.read_text())}
++    assert len(props) == 243 and len(set(props.values())) == 243
++    sources = list((ROOT/'adapters/shared').rglob('*.rs'))
++    used = set().union(*(set(re.findall(r'Prop::(\w+)', p.read_text())) for p in sources))
++    assert used <= set(props), sorted(used-set(props))
++    sdk = (ROOT/'migration2/reference/sdk/src/lib.rs').read_text()
++    layer = re.search(r'pub enum Layer\s*\{([^}]+)\}',sdk).group(1)
++    assert all(re.search(rf'\b{name}\s*=\s*{value}\b', layer) for name,value in [('Surface',1),('Ground',2),('Air',3)])
++    host = (ROOT/'adapters/shared/host.rs').read_text()
++    project = (ROOT/'adapters/shared/host/composition.rs').read_text()
++    service = (ROOT/'src/ra2/runtime/service.rs').read_text()
++    reinforcement = (ROOT/'src/ra2/runtime/reinforce.rs').read_text()
++    # Wiring assertions are source sentinels, not a call-graph proof.
++    assert 'composition::survey(me,now,&assets,roster,d.vehicle)' in host
++    assert '.seen_by(me)' in project and 'Prop::Visible,Op::Eq,1' in project and '.complete().ok()?' in project
++    assert 'roster.plan(f,d,&self.gateway' in service and 'self.purchase(f,a,c.ty,c.cost,c.kind,sink)' in service
++    assert 'matchup_need(row.near, row.far, fighters)' in reinforcement
++    assert 'send(' not in project and 'queue_production(' not in project
++    result = {'scope':'S0 source sentinels / archived SDK declaration check only', 'sdk_property_count':len(props),
++              'shared_adapter_distinct_property_references':len(used), 'all_referenced_properties_declared':True,
++              'layer_values':{'Surface':1,'Ground':2,'Air':3},'visible_query_and_production_wiring':'pass',
++              'native_engine_semantics':'not revalidated; engine ZIP not in current input', 'rust_compile':'not run'}
++    print(json.dumps(result,indent=2))
++
++if __name__ == '__main__':
++    main()

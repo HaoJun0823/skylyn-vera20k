@@ -1,0 +1,19 @@
+id,priority,contract,fixture,positive_expectation,negative_expectation,gate,owner
+P01,P0,VIEW,paired legal-world twins with hidden ore and obstacles,identical seat results and quotes until current reveal,hidden difference must not affect outputs including pagination,S2,engine+SkyLyn
+P02,P0,VIEW,shroud explored stale fog hostile gap sensors,seat cell state distinguished from current sight,unavailable dynamic cell fact not zero; direct raw Revealed status recorded,S2,engine+SkyLyn
+P03,P0,VIEW,enemy disguise and cloaked target with same visible worn identity,viewer projected owner/type/health matches actual player view,no true identity or hidden source leaks via relation or Find,S2,engine
+P04,P0,VIEW,foreign seat query and hidden event subjects,own/public events continue and visible enemy reads work,wrong seat and hidden events refused or redacted without side channel,S2,engine
+P05,P0,RECEIPT,multiple same actor and same command plus user action and refusal,distinct client token and applied/refused status; actual effect separate,no cross attribution even when native serial overlaps,S2,engine+SkyLyn
+P06,P0,LINEAGE,two simultaneous MCV dep/undeploy and unrelated birth,existing Birth.other + HouseTransferred/Deployed event field map,unrelated survivors or absent origin cannot remap task,S2,SkyLyn probe first
+P07,P0,COMBAT,IFV two passenger configs elite GI deployed AA and AG,record selected native slot/reload/range vs rule model,invalid hidden target stays Unknown not illegal oracle,S2,engine+SkyLyn
+P08,P0,PATH,known blocker and same legal input hidden blocker bridge amphibian,known path prefix deterministic bounded no mission mutation,hidden obstruction cannot change legal result,S2,engine
+P09,P0,PROD,shared lane two factory primary changes same type queue,actual physical producer and lane and queue/refund receipt,do not claim independent parallel lines if not native,S2,engine+SkyLyn
+P10,P0,SUPER,stock Chronosphere and Ares paid source/target pairs,one token source destination applied and one debit actual moved units,invalid source/cancel/expiry/insufficient/premature target no phantom effect,S2,engine+SkyLyn
+P11,P1,ECON,simultaneous refinery delivery oil spend repair refund,actual categorized gross counters reconcile with own wallet,net-zero wallet cannot imply zero income,S2,engine
+P12,P1,SERVICE,repair paid Enter aircraft RTB dock refinery queue,own bay assignment and actual repair/ammo/exit and charges,two units cannot both claim one slot; failed Enter not completion,S2,engine+SkyLyn
+P13,P1,MANIFEST,garrison and 2-3 ferry passengers mixed grants,existing count Transport and events establish exact own roster; legal unload/eject,protected passenger never displaced by our command; unsupported enum explicit,S2,SkyLyn probe first
+P14,P1,PROJECTILE+STATUS,visible shot with hidden shooter shield mind control and public warning,viewer-safe trajectory/status and own effect expiry,private source cannot be derived through query,S2,engine
+P15,P1,MAP,visible crate and bridge hut damaged bridge,overlay class and actual legal pickup/repair/collapse proof,hidden crate reward never available; repair unsupported explicit,S2,SkyLyn probe first
+P16,P1,GUARD,ordinary current actor guard cell command=5,coordinate area guard actual applied intent and resume,invalid/blocked goal stays refused or unknown,S2,SkyLyn local
+P17,P0,SNAPSHOT,200+ own objects limbo and forced small pages,complete same-frame census or typed partial with fuel bound,no absence-as-death or hidden metadata from count/cursor,S2,engine+SkyLyn
+P18,P0,BENCH,v4 archived honest mode vs SkyLyn same rules/map seed side command limits,matched experiment report with sample size confidence and traces,invalid visibility or unsupported features excluded from parity claim,S3,SkyLyn native agent

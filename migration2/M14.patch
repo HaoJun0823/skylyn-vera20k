@@ -1,0 +1,1256 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -7,6 +7,7 @@
+     pub(super) observed_expansion:Option<&'a skylyn::ra2::runtime::expansion::Quote>,
+     pub(super) initial_sites:&'a [skylyn::ra2::runtime::InitialSite],
+     pub(super) observed_maintenance:Option<&'a skylyn::ra2::runtime::maintenance::Frame>,
++    pub(super) observed_ground_ops:Option<&'a skylyn::ra2::runtime::ground_ops::Frame>,
+     pub(super) observed_economy:Option<&'a skylyn::ra2::runtime::economy_ops::Frame>,
+     pub(super) observed_hospital:Option<&'a skylyn::ra2::runtime::hospital::Frame>,
+     pub(super) observed_ability:Option<&'a skylyn::ra2::runtime::ability::Frame>,
+@@ -46,6 +47,8 @@
+ mod front;
+ #[path = "host/engagement.rs"]
+ mod engagement;
++#[path = "host/ground_ops.rs"]
++mod ground_ops;
+ #[path = "host/mobility.rs"]
+ mod mobility;
+ #[path = "host/specialist.rs"]
+@@ -611,6 +614,8 @@
+         Some(mobility::project(me,st.delegation,&assets,&own_types,&mut auth,frame,
+             &session.runtime.mobility_priority(),&session.runtime.mobility_ferry_goals(),session.runtime.specialist_transfer_manifest(),theater_frame.as_ref().and_then(|t|t.focus()).map(|f|(f.target.id,f.target.ty)),now))
+     }else{None};
++    let ground_scene_complete=front_contacts.as_ref().is_some_and(|(_,complete,air,sea)|*complete&&air.is_empty()&&sea.is_empty());
++    let ground_review=AUTONOMOUS&&tactical&&(now/30)%4==3;
+     let front = if st.run.as_ref()?.combat
+         && (!AUTONOMOUS || tactical && !mobility_phase && !specialist_phase && expansion_quote.is_none() && front_contacts.is_some() && client::budget_left() >= 230_000)
+     {
+@@ -624,11 +629,16 @@
+             &session.runtime.combat_priority(),
+             &session.runtime.combat_objectives(),
+             &session.runtime.combat_recon_goals(),
+-            now,
++            ground_review,now,
+         ))
+     } else {
+         None
+     };
++    let pose_interests=session.runtime.pose_interests();
++    let ground_frame=if AUTONOMOUS&&(front.is_some()||!pose_interests.is_empty())&&client::budget_left()>=MIN_BUDGET+40_000{
++        Some(ground_ops::project(me,st.delegation,&own_types,front.as_ref(),ground_scene_complete,&mut auth,
++            &pose_interests,&session.runtime.combat_priority(),now))
++    }else{None};
+     // Alternate expensive optional construction reviews. Ready collection
+     // is independent of this phase; the Defense grid remains cheap evidence.
+     let aux_phase=!tactical && expansion_recruit.is_none() && !composition_review && (now/30)%2==0 && target.is_none()
+@@ -639,6 +649,7 @@
+     }else{Default::default()};
+     aux_production.contacts=sea_sample;
+     aux_production.maintenance=maintenance_frame;
++    aux_production.ground_ops=ground_frame;
+     if AUTONOMOUS&&session.economy&&client::budget_left()>=145_000{
+         aux_production.economy=Some(economy_ops::project(&assets,&own_types,now));
+     }
+@@ -714,6 +725,7 @@
+             cmd,
+             Request::Expansion{..}
+                 | Request::Hospital{..} | Request::RepairVehicle{..}
++                | Request::InfantryPose{..} | Request::EvadeGround{..} | Request::GuardGround{..}
+                 | Request::HospitalApproach{..}
+                 | Request::RegionalSupport { .. }
+                 | Request::Specialist { .. }
+@@ -820,6 +832,18 @@
+                 &&expansion::admit(me,self.delegation,a,self.observed_expansion,self.observed_theater)=>{
+                 if let Some(p)=a.post{Order::move_to(&units,Cell(p.cell.0))}else{Order::deploy_mcv(&units)}
+             }
++            Request::InfantryPose{q} if AUTONOMOUS&&self.combat&&q.actor==id&&q.ty==t
++                &&ground_ops::admit_pose(me,grant,q,self.observed_ground_ops,self.observed_front)=>{
++                Order::new(Command::ToggleInfantryDeploy,0,0,&units)
++            }
++            Request::GuardGround{ty,at,before,target,destination} if AUTONOMOUS&&self.combat&&ty==t
++                &&ground_ops::admit_guard(me,grant,id,ty,at,before,target,destination,self.observed_ground_ops,self.observed_front)=>{
++                Order::guard(&units,Techno(NO_HANDLE))
++            }
++            Request::EvadeGround{ty,at,source,post} if AUTONOMOUS&&self.combat&&ty==t
++                &&ground_ops::admit_evade(me,grant,id,ty,at,source,post,self.observed_ground_ops,self.observed_front)=>{
++                Order::move_to(&units,Cell(post.cell.0))
++            }
+             Request::RepairVehicle{q} if AUTONOMOUS&&self.economy&&q.patient.id==id&&q.patient.ty==t
+                 &&!protected.contains(&q.depot.id.native)&&unselected(Techno(q.depot.id.native))
+                 &&!self.blocked_specialist.contains(&q.depot.id.native)
+@@ -1160,6 +1184,7 @@
+         observed_ability:f.aux_production.ability.as_ref(),
+         observed_economy:f.aux_production.economy.as_ref(),
+         observed_maintenance:f.aux_production.maintenance.as_ref(),
++        observed_ground_ops:f.aux_production.ground_ops.as_ref(),
+         observed_hospital:f.aux_production.hospital.as_ref(),
+         observed_theater:f.aux_production.theater.as_ref(),
+         specialist_quote: f.aux_production.specialist_recruit,
+--- a/adapters/shared/host/engagement.rs
++++ b/adapters/shared/host/engagement.rs
+@@ -36,7 +36,9 @@
+     let n = aux_production::name(attacker)?;
+     use aux_production::{flag, integer};
+     if !matches!(rank, 0..=2) || integer(&n,"TurretCount",0)? > 0 { return None; }
+-    for k in ["Gunner","DeployFire","DeployToFire","IsGattling","OpenTopped",
++    let deploy_fire=flag(&n,"DeployFire",false)?;
++    if deploy_fire&&(client::get(TypeRef(attacker),Prop::Category)!=Ok(Category::Infantry as i64)||!flag(&n,"Deployer",false)?||!matches!(integer(&n,"DeployFireWeapon",1)?,0|1)){return None;}
++    for k in ["Gunner","DeployToFire","IsGattling","OpenTopped",
+         "Suicide","Spawned","Naval","Underwater"] {
+         if flag(&n,k,false)? { return None; }
+     }
+@@ -53,11 +55,11 @@
+     // A missing/unknown rules projection is not an unarmed enemy.
+     let mut guns = 0;
+     let mut matches = Vec::new();
+-    for name in [primary, secondary] {
++    for (slot,name) in [primary, secondary].into_iter().enumerate() {
+         if name.is_empty() { continue; }
+         guns += 1;
+         match aux_production::direct_match(&name,target,false)? {
+-            WeaponMatch::Direct(f) => matches.push(f),
++            WeaponMatch::Direct(f) => matches.push((slot,f)),
+             WeaponMatch::Incompatible => {},
+             WeaponMatch::Unmodeled(_) => return None,
+         }
+@@ -66,21 +68,21 @@
+         volley:f.volley_milli,rate90:f.output90_milli};
+     let mut own:Option<Ring> = None;
+     let mut danger:Option<Ring> = None;
+-    for f in matches.into_iter().map(to_ring) {
++    for (slot,f) in matches.into_iter().map(|(slot,f)|(slot,to_ring(f))) {
+         // Alternative slots are not simultaneous. The own ring is the
+         // intersection; the danger radius is the upper envelope.
+-        own = Some(match own {
++        if !deploy_fire||slot==0 {own = Some(match own {
+             None=>f,
+             Some(p)=>Ring{minimum:p.minimum.max(f.minimum),maximum:p.maximum.min(f.maximum),
+                 volley:p.volley.min(f.volley),rate90:p.rate90.min(f.rate90)},
+-        });
++        });}
+         danger = Some(match danger {
+             None=>f,
+             Some(p)=>Ring{minimum:p.minimum.min(f.minimum),maximum:p.maximum.max(f.maximum),
+                 volley:p.volley.max(f.volley),rate90:p.rate90.max(f.rate90)},
+         });
+     }
+-    let p = RulePair{own:own.filter(|r|r.minimum<r.maximum),danger,single:guns==1};
++    let p = RulePair{own:own.filter(|r|r.minimum<r.maximum),danger,single:guns==1&&!deploy_fire};
+     PAIRS.with(|c|{let mut c=c.borrow_mut();if c.len()<2048 {c.insert(key,p);}});
+     Some(p)
+ }
+@@ -208,7 +210,7 @@
+ }
+ // The SDK supplies component/passability, not a per-actor route certificate.
+ // Witness a short clear straight segment, including diagonal corners.
+-fn route_facts(t:TypeRef, from:Cell)->Option<(Prop,Prop,i64)>{
++pub(super) fn route_facts(t:TypeRef, from:Cell)->Option<(Prop,Prop,i64)>{
+     let (zone,pass)=super::front::ground(t)?;
+     let id=client::get(from,zone).ok()?;
+     (id>0 && client::get(from,Prop::BridgeDeck)==Ok(0)).then_some((zone,pass,id))
+@@ -235,7 +237,7 @@
+     }
+     true
+ }
+-fn posts(unit:&Unit)->Vec<Post>{
++pub(super) fn posts(unit:&Unit)->Vec<Post>{
+     let mut out=vec![];
+     let mut memo=BTreeMap::new();
+     let from=Cell(unit.cell.0);
+@@ -300,7 +302,7 @@
+     Some(Slice{observed_at:now,origin:unit.cell,single_weapon:single,hazards_complete,pairs,extra_threats,posts})
+ }
+ pub(super) fn project(units:&mut[Unit], contacts:&[Contact], complete:bool, now:u64, active:&[ActorId],
+-    objectives:&[(ActorId,i64)],want_recon:bool){
++    objectives:&[(ActorId,i64)],want_recon:bool,ground_review:bool){
+     // Current managed/readiness actors first, then objective members,
+     // then unassigned actors; a slot remains for unassigned if possible.
+     // No scheduling class itself grants authority.
+@@ -323,13 +325,14 @@
+         if !indices.contains(&i){indices.push(i);}
+     }
+     let mut ground_memo=BTreeMap::new();
+-    for i in indices{
++    for i in indices.into_iter().take(if ground_review{2}else{MAX_ACTORS}){
+         if client::budget_left()<LOCAL_FLOOR{break;}
+         let Some(basic)=units[i].native else{continue;};
+         let n=enrich(Techno(units[i].id.native),basic);
+         units[i].native=Some(n);
+         units[i].target=(n.target_in_range==Some(true)&&contacts.iter().any(|c|c.target==n.target)).then_some(n.target);
+         units[i].firing=n.can_fire==Some(true)&&units[i].target.is_some();
++        if ground_review{continue;} // dedicated M14 pose/escape/Guard survey budget
+         let goal=objectives.iter().find(|(id,_)|*id==units[i].id).map(|(_,g)|*g);
+         let sample=slice(&units[i],contacts,complete,now,goal,want_recon,&mut ground_memo);
+         units[i].tactical=sample;
+--- a/adapters/shared/host/front.rs
++++ b/adapters/shared/host/front.rs
+@@ -102,7 +102,7 @@
+     priorities: &[ActorId],
+     objectives: &[(ActorId,i64)],
+     recon_goals: &[Post],
+-    now: u64,
++    ground_review:bool,now: u64,
+ ) -> Option<Front> {
+     let bases = assets
+         .iter()
+@@ -189,7 +189,7 @@
+             }
+         }
+         let want_recon=complete&&!other_hazards&&(points.iter().any(|p|!scout_seen.contains(&p.0))||!recon_goals.is_empty());
+-        engagement::project(&mut units,&contacts,complete&&!other_hazards,now,priorities,objectives,want_recon);
++        engagement::project(&mut units,&contacts,complete&&!other_hazards,now,priorities,objectives,want_recon,ground_review);
+     }
+     Some(Front {
+         points,
+--- a/adapters/vera20k-copilot/src/lib.rs
++++ b/adapters/vera20k-copilot/src/lib.rs
+@@ -534,6 +534,7 @@
+             observed_ability:None,
+             observed_economy:None,
+             observed_maintenance:None,
++            observed_ground_ops:None,
+             observed_hospital:None,
+             observed_theater:None,
+             observed_specialists: None,
+--- a/src/core/gateway.rs
++++ b/src/core/gateway.rs
+@@ -70,6 +70,7 @@
+     StrategicAbility,
+     HospitalService,
+     VehicleRepair,
++    InfantryPose(i64),
+ }
+ 
+ /// Observation without a caller token. Even a unique match is only a hint.
+@@ -282,7 +283,7 @@
+             || actor.native==p.actor.native && matches!(scope,
+                 CommandScope::Deployment(_)|CommandScope::SpecialistTransport|
+                 CommandScope::SpecialistCapture|CommandScope::SpecialistRepair|
+-                CommandScope::SpecialistSpy|CommandScope::HospitalService|CommandScope::VehicleRepair)) {
++                CommandScope::SpecialistSpy|CommandScope::HospitalService|CommandScope::VehicleRepair|CommandScope::InfantryPose(_))) {
+             return Submit::Deferred;
+         }
+         if let Some(last) = self.last.get(&p.actor) {
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -16,6 +16,7 @@
+ pub mod seat;
+ pub mod economy_ops;
+ pub mod maintenance;
++pub mod ground_ops;
+ use super::CellKey;
+ use super::l0::plan_policy::{BUILD_PLAN_STEPS, BuildPlanItem as Item};
+ use crate::core::*;
+@@ -104,6 +105,9 @@
+     Ability {q:ability::Quote},
+     Hospital {q:hospital::Quote},
+     RepairVehicle{q:maintenance::Quote},
++    InfantryPose{q:ground_ops::PoseQuote},
++    GuardGround{ty:i64,at:CellKey,before:ground_ops::Intent,target:i64,destination:i64},
++    EvadeGround{ty:i64,at:CellKey,source:front::Contact,post:front::rotation::Post},
+     HospitalApproach {a:hospital::Approach},
+     Expansion {a:expansion::Action},
+     Mobility { ty:i64,at:CellKey,action:mobility::Action },
+@@ -167,6 +171,7 @@
+             Self::Ability{..}=>Some(CommandScope::StrategicAbility),
+             Self::Hospital{..}=>Some(CommandScope::HospitalService),
+             Self::RepairVehicle{..}=>Some(CommandScope::VehicleRepair),
++            Self::InfantryPose{..}=>Some(CommandScope::InfantryPose(actor.native)),
+             Self::Expansion{a} if a.post.is_none()=>Some(CommandScope::Deployment(a.plot.actor.native)),
+             Self::Specialist { action,.. } => action.scope(),
+             Self::Deploy { .. } => Some(CommandScope::Deployment(actor.native)),
+@@ -217,6 +222,7 @@
+     director: front::Director,
+     service: service::Service,
+     economy_ops: economy_ops::State,
++    ground_ops: ground_ops::State,
+     l2: Coordinator<Order>,
+     gateway: Gateway<Order>,
+     job: Option<Job>,
+@@ -243,6 +249,9 @@
+                 Order::Expansion{a}=>a.post.map_or((6,actor.native,0,0,None),|p|(0,actor.native,0,p.cell.0,None)),
+                 Order::Hospital{q}=>(25,actor.native,q.facility.id.native,0,None),
+                 Order::RepairVehicle{q}=>(25,actor.native,q.depot.id.native,0,None),
++                Order::InfantryPose{..}=>(20,actor.native,0,0,None),
++                Order::GuardGround{..}=>(5,actor.native,0,0,None),
++                Order::EvadeGround{post,..}=>(0,actor.native,0,post.cell.0,None),
+                 Order::HospitalApproach{a}=>(0,actor.native,0,a.q.from.cell.0,None),
+                 Order::Ability{..}=>return false, // only a launch event and charge transition
+                 Order::RegionalSupport{s} => (0,actor.native,0,s.post.cell.0,None),
+@@ -298,6 +307,7 @@
+             director: Default::default(),
+             service: Default::default(),
+             economy_ops: Default::default(),
++            ground_ops: Default::default(),
+             l2: Coordinator::default(),
+             gateway: Gateway::new(1),
+             job: None,
+@@ -584,6 +594,7 @@
+         {
+             self.recovered.observe(f);
+             detached_observed=self.observe_repair(f);
++            detached_observed|=self.observe_poses(f);
+             detached_observed|=self.observe_detached_deliveries(f);
+             detached_observed|=self.observe_detached_placements(f);
+             self.observe_recruit(f);
+@@ -695,12 +706,13 @@
+         let result = if let Some(front) = &f.front
+             && !matches!(result, Report::Stopped(_) | Report::Complete)
+         {
++            let pose=if f.autonomous&&ground_available&&!mobility_attempted{
++                self.start_pose(f,sink)
++            }else{Report::Waiting};
+             let response = self.respond(
+-                f,
+-                front,
+-                ground_available && !mobility_attempted,
+-                sink,
++                f,front,ground_available && !mobility_attempted && pose!=Report::Submitted,sink,
+             );
++            let response=if pose==Report::Submitted{pose}else{response};
+             // The bounded, non-paying Bot combat pass has independent actor
+             // leases and may run alongside production. Preserve submission
+             // reporting if only the economic pass submitted a command.
+@@ -796,6 +808,7 @@
+                 Order::Expansion{..}
+                 | Order::Ability{..}
+                 | Order::Hospital{..} | Order::RepairVehicle{..}
++                | Order::InfantryPose{..} | Order::GuardGround{..} | Order::EvadeGround{..}
+                 | Order::HospitalApproach{..}
+                 | Order::RegionalSupport { .. }
+                 | Order::Specialist { .. }
+--- a/src/ra2/runtime/aux_production.rs
++++ b/src/ra2/runtime/aux_production.rs
+@@ -55,6 +55,7 @@
+     pub initial_sites:Vec<super::InitialSite>,
+     pub economy:Option<super::economy_ops::Frame>,
+     pub maintenance:Option<super::maintenance::Frame>,
++    pub ground_ops:Option<super::ground_ops::Frame>,
+     pub expansion_recruit:Option<super::expansion::Recruit>,
+     pub ability:Option<super::ability::Frame>,
+     pub hospital:Option<super::hospital::Frame>,
+--- a/src/ra2/runtime/front/engagement.rs
++++ b/src/ra2/runtime/front/engagement.rs
+@@ -36,7 +36,8 @@
+     fn native_matches(self, native: NativeIntent) -> bool {
+         match self.command {
+             Order::Engage { victim, .. } => native.mission == Mission::Attack && native.target == victim.contact.target,
+-            Order::CombatMove { post, .. } | Order::ReconMove { post, .. } => native.mission == Mission::Move && native.destination == post.cell.0,
++            Order::CombatMove { post, .. } | Order::ReconMove { post, .. } | Order::EvadeGround{post,..} => native.mission == Mission::Move && native.destination == post.cell.0,
++            Order::GuardGround{..}=>native.mission==Mission::Idle&&native.target==0&&native.destination==0,
+             Order::Scout { cell, .. } => native.mission == Mission::AttackMove && native.destination == cell.0,
+             _ => false,
+         }
+@@ -59,14 +60,14 @@
+     recovery:BTreeMap<ActorId,Recovery>,
+ }
+ impl State {
+-    fn remember_stall(&mut self,id:ActorId,lease:Lease,now:Tick){
++    fn remember_stall(&mut self,id:ActorId,lease:Lease,now:Tick,allow_guard:bool){
+         if !lease.confirmed{return;}
+         if let Some(post)=lease.post{
+             self.blocked_posts.insert((id,post.cell),now.saturating_add(900));
+-            if matches!(lease.command,Order::CombatMove{style:Maneuver::Close|Maneuver::Muster{..}|Maneuver::Support{..},..}
+-                |Order::ReconMove{..}){
+-                self.recovery.insert(id,Recovery{lease,until:now.saturating_add(240)});
+-            }
++        }
++        if matches!(lease.command,Order::CombatMove{style:Maneuver::Close|Maneuver::Muster{..}|Maneuver::Support{..},..}
++            |Order::ReconMove{..}|Order::EvadeGround{..})||allow_guard&&matches!(lease.command,Order::Engage{..}){
++            self.recovery.insert(id,Recovery{lease,until:now.saturating_add(240)});
+         }
+     }
+ }
+@@ -96,6 +97,7 @@
+         let now = f.now;
+         let session = self.session;
+         let focus=self.theater_focus(f.now);
++        let ground=f.aux_production.ground_ops.as_ref().filter(|g|g.at==now&&f.stamp.tick==now&&f.own_pages>0);
+         let state = &mut self.director.engagement;
+         let owned = |u: &Unit| u.id.session == session
+             && f.own_types.contains(&(u.id, u.ty)) && f.auth.permits(u.id, Domain::Forces);
+@@ -124,7 +126,7 @@
+                     &&t.state.active()&&now>=t.spec.deadline)
+                     &&self.l2.holder(&Resource::Actor(id))==Some(lease.task)
+                     &&u.native.is_some_and(|n|lease.native_matches(n)){
+-                    state.remember_stall(id,lease,now);
++                    state.remember_stall(id,lease,now,ground.and_then(|g|g.actor(id,lease.ty)).is_some());
+                 }
+                 self.l2.cancel(lease.task);
+                 state.cooldown.insert(id, now.saturating_add(RETRY_TERM));
+@@ -138,7 +140,12 @@
+             let needs_victim = matches!(lease.command, Order::Engage { .. }
+                 | Order::CombatMove { style: Maneuver::Close | Maneuver::Kite | Maneuver::Muster{..} | Maneuver::Support{..}, .. });
+             let matched = u.native.is_some_and(|n| lease.native_matches(n));
+-            let reached = lease.post.is_some_and(|p| {
++            let guard_reached=matches!(lease.command,Order::GuardGround{..})&&now>lease.sent
++                &&ground.and_then(|g|g.actor(id,lease.ty)).is_some_and(|a|
++                    a.mission==crate::ra2::runtime::ground_ops::Intent::Guard&&a.idle()
++                    &&matches!(lease.command,Order::GuardGround{at,..} if at==a.at.cell));
++            let reached = guard_reached||lease.post.is_some_and(|p| {
++                if matches!(lease.command,Order::EvadeGround{..})&&(f.stamp.tick!=now||f.own_pages==0){return false;}
+                 let near = if matches!(lease.command, Order::Scout { .. }) { dist(u.xy, p.xy) <= 4 }
+                     else { u.cell == p.cell };
+                 near && now > lease.sent && u.native.is_some_and(|n|
+@@ -155,7 +162,8 @@
+                 continue;
+             }
+             let mut evidence = Evidence::Unknown;
+-            if matched && (!needs_victim || victim_verified) && now > lease.sent {
++            if matched && (!needs_victim || victim_verified) && now > lease.sent
++                &&!matches!(lease.command,Order::GuardGround{..}) {
+                 let first = !lease.confirmed;
+                 if first {
+                     self.gateway.observe_reversible(id, lease.task, lease.revision, &lease.command, now);
+@@ -185,6 +193,9 @@
+                 if (lease.confirmed && u.native.is_some() && !matched)
+                     || now.saturating_sub(lease.sent) >= ATTEMPT_GRACE && (!matched || !victim_visible)
+                 {
++                    // Only our positively confirmed, still exact native intent
++                    // can receive a fresh reversible recovery/Guard hint.
++                    if matched&&lease.confirmed&&!victim_visible{state.remember_stall(id,lease,now,ground.and_then(|g|g.actor(id,lease.ty)).is_some());}
+                     // No command to override an externally changed mission;
+                     // no success/kill credit from a lost or refused attempt.
+                     self.l2.cancel(lease.task);
+@@ -198,7 +209,7 @@
+             } else {
+                 if matched&&(!needs_victim||victim_verified)
+                     &&self.l2.task(lease.task).is_some_and(|t|t.end==Some(EndReason::NoProgress)||t.end==Some(EndReason::Deadline)){
+-                    state.remember_stall(id,lease,now);
++                    state.remember_stall(id,lease,now,ground.and_then(|g|g.actor(id,lease.ty)).is_some());
+                 }
+                 self.l2.cancel(lease.task);
+                 state.cooldown.insert(id, now.saturating_add(RETRY_TERM));
+@@ -257,7 +268,6 @@
+         let mut proposals:Vec<((u8,u16,i32,ActorId),&Unit,Order,Option<Post>,Option<TaskId>)>=vec![];
+         for u in front.units.iter().filter(|u|owned(u)&&u.interruptible&&!state.cooldown.contains_key(&u.id)){
+             let Some(native)=u.native else{continue;};
+-            let Some(slice)=u.tactical.as_ref().filter(|s|s.current(now,u.cell))else{continue;};
+             let active=state.active.get(&u.id).copied();
+             let holder=self.l2.holder(&Resource::Actor(u.id));
+             let managed=active.filter(|l| l.confirmed && l.native_matches(native)
+@@ -273,6 +283,30 @@
+                     && self.l2.holder(&Resource::Shared(format!("combat.post:{}",p.cell.0)))
+                         .is_none_or(|old|managed.is_some_and(|l|l.task==old&&l.post!=Some(p)))
+             };
++            if managed.is_some_and(|l|matches!(l.command,Order::EvadeGround{..}|Order::GuardGround{..})){continue;}
++            if let Some((source,post))=ground.filter(|g|g.scene&&front.complete&&g.actor(u.id,u.ty).is_some_and(|a|a.controllable&&!a.deployed&&a.at.cell==u.cell))
++                .and_then(|g|g.danger.iter().find(|d|d.actor==u.id&&d.ty==u.ty&&d.origin.cell==u.cell))
++                .and_then(|d|d.choose(&post_allowed)).filter(|(c,_)|front.contacts.contains(c)){ 
++                proposals.push(((0,u.hp,0,u.id),u,Order::EvadeGround{ty:u.ty,at:u.cell,source,post},
++                    Some(post),managed.map(|l|l.task)));
++                continue;
++            }
++            // Last resort only for a genuinely stalled owned native intent,
++            // or a sleeping, threat-free home unit. A new Guard is a fresh
++            // task, not a claim of kill/arrival or continuation of old orders.
++            let guard=ground.filter(|g|g.scene&&front.complete).and_then(|g|g.actor(u.id,u.ty)).filter(|a|
++                a.at.cell==u.cell&&a.guardable()&&a.quiet&&(a.mission!=crate::ra2::runtime::ground_ops::Intent::Attack
++                    ||native.can_fire==Some(false))
++                &&(recovering||idle&&a.mission==crate::ra2::runtime::ground_ops::Intent::Sleep&&a.quiet
++                    &&front.bases.iter().any(|&b|dist(b,u.xy)<=6)));
++            if let Some(a)=guard{
++                // Lowest priority: a legal new attack/step below wins first.
++                proposals.push(((9,1000u16.saturating_sub(u.hp),0,u.id),u,
++                    Order::GuardGround{ty:u.ty,at:u.cell,before:a.mission,target:a.target,destination:a.destination},
++                    None,None));
++            }
++            if recovering&&native.mission==Mission::Attack{continue;}
++            let Some(slice)=u.tactical.as_ref().filter(|s|s.current(now,u.cell))else{continue;};
+             let threats=slice.threats();
+             let exposed=gun_exposure(u.xy,&threats).covered>0;
+             let drop=injury.get(&u.id).copied().unwrap_or(0);
+--- a/src/ra2/runtime/recovery.rs
++++ b/src/ra2/runtime/recovery.rs
+@@ -57,6 +57,7 @@
+     placements:BTreeMap<CommandScope,Placement>,
+     initial:Option<InitialDeployment>,
+     pub(super) repair:Option<super::maintenance::Pending>,
++    pub(super) poses:BTreeMap<i64,super::ground_ops::PendingPose>,
+     // A contradictory record is not a license to reuse either quote.
+     conflicting: bool,
+ }
+@@ -295,6 +296,7 @@
+         let specialist=self.specialist.suspend();
+         for p in self.recovered.placements.values_mut(){p.detached=true;}
+         if let Some(p)=self.recovered.repair.as_mut(){p.detached=true;}
++        for p in self.recovered.poses.values_mut(){p.detached=true;}
+         SuspendedProduction {
+             expansion,ability,hospital,specialist,
+             gateway: self.take_pending_orders(),
+--- a/src/ra2/runtime/specialist.rs
++++ b/src/ra2/runtime/specialist.rs
+@@ -270,6 +270,7 @@
+         if let Some(a)=self.gateway.pending_attempt(CommandScope::HospitalService)
+             &&let Order::Hospital{q}=a.action{out.insert(q.patient.id.native);out.insert(q.facility.id.native);}
+         if let Some(q)=self.repair_interest(){out.insert(q.patient.id.native);out.insert(q.depot.id.native);}
++        for q in self.pose_interests(){out.insert(q.actor.native);}
+         out.into_iter().collect()
+     }
+     /// Bounded active observation hints, not authority.
+--- /dev/null
++++ b/adapters/shared/host/ground_ops.rs
+@@ -0,0 +1,210 @@
++//! Current native ground observations. Only the existing visible Front can
++//! authorize a hostile reference; projectile enumeration is not implemented
++//! by this engine's Objects scan, so no ballistic prediction is claimed.
++use super::*;
++use skylyn::ra2::{l0::combat::WeaponMatch,runtime::{
++    front::{Contact,Front,Unit,rotation::Post,tactical::{Ring,Victim}},ground_ops as g}};
++use vera20k_sdk::Layer;
++const FLOOR:i32=145_000;
++
++fn name(ty:i64)->Option<String>{aux_production::name(ty)}
++fn flag(n:&str,k:&str)->Option<bool>{aux_production::flag(n,k,false)}
++fn integer(n:&str,k:&str,default:i32)->Option<i32>{aux_production::integer(n,k,default)}
++fn bool_prop(u:Techno,p:Prop)->Option<bool>{match client::get(u,p).ok()?{0=>Some(false),1=>Some(true),_=>None}}
++fn intent(v:i64)->g::Intent{
++    use g::Intent::*;
++    if v==Mission::Guard as i64||v==Mission::AreaGuard as i64{Guard}
++    else if v==Mission::Sleep as i64||v==255{Sleep}
++    else if v==Mission::Move as i64{Move}
++    else if v==Mission::AttackMove as i64{AttackMove}
++    else if v==Mission::Attack as i64{Attack}
++    else if v==Mission::Unload as i64{Transition}
++    else{Other}
++}
++fn live_row(me:House,grant:Delegation,id:ActorId,ty:i64)->Option<g::Actor>{
++    let u=Techno(id.native);
++    if client::get(u,Prop::Owner)!=Ok(me.0)||client::get(u,Prop::OnMap)!=Ok(1)
++        ||client::get(u,Prop::Type)!=Ok(ty){return None;}
++    let at=Cell(client::get(u,Prop::Cell).ok()?);if at.0==NO_HANDLE{return None;}
++    let hp=u16::try_from(client::get(u,Prop::HealthPercent).ok()?).ok()?.min(100)*10;
++    if hp==0{return None;}
++    let deployed=bool_prop(u,Prop::Deployed)?;
++    let controllable=grant.allows_entity(Domain::Forces,grouped(u))&&unselected(u)
++        &&client::get(u,Prop::IgnoreOrders)==Ok(0)&&client::get(u,Prop::PassengerCount)==Ok(0)
++        &&client::get(u,Prop::Transport)==Ok(NO_HANDLE)&&client::get(u,Prop::Parasite)==Ok(NO_HANDLE)
++        &&client::get(u,Prop::OnBridge)==Ok(0)
++        &&client::get(u,Prop::Layer).is_ok_and(|v|v==Layer::Ground as i64||v==Layer::Surface as i64);
++    let pose_capable=pose_weapon(ty,client::get(u,Prop::Rank).ok()?).is_some();
++    Some(g::Actor{id,ty,at:Post{cell:CellKey(at.0),xy:(at.x(),at.y())},hp,
++        mission:intent(client::get(u,Prop::Mission).ok()?),target:client::get(u,Prop::Target).ok()?,
++        destination:client::get(u,Prop::Destination).ok()?,moving:bool_prop(u,Prop::Moving)?,
++        deployed,controllable,pose_capable,deploy_target:None,quiet:false})
++}
++// Only ordinary infantry with a distinct direct deploy-fire slot. No
++// radiation, area fire, suicide, garrison, vehicle conversion or special gun.
++fn pose_weapon(ty:i64,rank:i64)->Option<String>{
++    if client::get(TypeRef(ty),Prop::Category)!=Ok(Category::Infantry as i64)||!matches!(rank,0..=2){return None;}
++    let n=name(ty)?;
++    if !flag(&n,"Deployer")?||!flag(&n,"DeployFire")?||flag(&n,"DeployToFire")?
++        ||flag(&n,"Suicide")?||flag(&n,"IsGattling")?||flag(&n,"Gunner")?||flag(&n,"C4")?
++        ||!rule(&n,"DeploysInto")?.is_empty()||!rule(&n,"Enslaves")?.is_empty()
++        ||!rule(&n,"Spawns")?.is_empty()||integer(&n,"TurretCount",0)?>0{return None;}
++    let slot=integer(&n,"DeployFireWeapon",1)?;
++    let (base,elite)=match slot{0=>("Primary","ElitePrimary"),1=>("Secondary","EliteSecondary"),_=>return None};
++    let mut w=rule(&n,base)?;
++    if rank==2{let q=rule(&n,elite)?;if !q.is_empty(){w=q;}}
++    if w.is_empty()||flag(&w,"AreaFire")?||flag(&w,"Suicide")?||flag(&w,"Spawner")?
++        ||integer(&w,"RadLevel",0)?>0{return None;}
++    let wh=rule(&w,"Warhead")?;if wh.is_empty(){return None;}
++    for k in ["MindControl","Temporal","IsLocomotor","Parasite","IvanBomb","BombDisarm"]{if flag(&wh,k)?{return None;}}
++    let spread=rule(&wh,"CellSpread")?;
++    if !spread.is_empty(){let v=spread.parse::<f64>().ok()?;if !v.is_finite()||!(0.0..=1.0).contains(&v){return None;}}
++    Some(w)
++}
++fn deployed_ring(row:g::Actor,c:Contact)->Option<Ring>{
++    let u=Techno(row.id.native);
++    if client::get(u,Prop::DisableWeapons)!=Ok(0)||!engagement::type_ground(c.ty,c.building)?{return None;}
++    let unit=name(row.ty)?;
++    let capacity=integer(&unit,"Ammo",-1)?;
++    if capacity>=0&&!client::get(u,Prop::Ammo).is_ok_and(|v|v>0){return None;}
++    let w=pose_weapon(row.ty,client::get(u,Prop::Rank).ok()?)?;
++    let WeaponMatch::Direct(q)=aux_production::direct_match(&w,c.ty,false)?else{return None;};
++    let ring=Ring{minimum:q.minimum_range_leptons,maximum:q.range_leptons,volley:q.volley_milli,rate90:q.output90_milli};
++    engagement::adjusted(ring,(client::get(u,Prop::WeaponRangeMultiplier).ok()?,client::get(u,Prop::WeaponRangeExtra).ok()?),false)
++}
++fn add_scene(row:&mut g::Actor,front:Option<&Front>,complete:bool){
++    let Some(f)=front else{return;};
++    row.quiet=complete&&f.complete&&f.contacts.iter().all(|c|distance(row.at.xy,c.xy)>12);
++    if !row.pose_capable||row.deployed||!row.idle()||!row.controllable||row.hp<=600{return;}
++    // A visible match may justify digging in even with incomplete distant
++    // contacts. No target handle from cache, no speculative deployed shot.
++    let origin=row.at.xy;
++    for c in f.contacts.iter().copied().filter(|c|distance(origin,c.xy)<=10).take(12){
++        if client::budget_left()<FLOOR{return;}
++        if deployed_ring(*row,c).is_some_and(|r|r.contains(row.at.xy,c.xy)){
++            row.deploy_target=Some(Victim{contact:c,ty:c.ty});return;
++        }
++    }
++}
++fn distance(a:(u16,u16),b:(u16,u16))->u16{a.0.abs_diff(b.0).max(a.1.abs_diff(b.1))}
++// Rule envelope, independent of hidden native rank/immunity/target. Union of
++// rookie and elite slots. Unsupported complex modes deny the whole review.
++fn envelope(c:Contact)->Option<Option<g::Hazard>>{
++    let n=name(c.ty)?;
++    if !engagement::type_ground(c.ty,c.building)?||integer(&n,"TurretCount",0)?>0
++        ||integer(&n,"Passengers",0)?>0||integer(&n,"MaxNumberOccupants",0)?>0
++        ||flag(&n,"CanBeOccupied")?||flag(&n,"OpenTopped")?||flag(&n,"Gunner")?
++        ||flag(&n,"IsGattling")?||!rule(&n,"Spawns")?.is_empty()||!rule(&n,"DeploysInto")?.is_empty()
++        ||!rule(&n,"SuperWeapon")?.is_empty()||!rule(&n,"SuperWeapon2")?.is_empty(){return None;}
++    let mut special=flag(&n,"Suicide")?||flag(&n,"C4")?;
++    let mut radius=if special{3}else{0};
++    for k in ["Primary","Secondary","ElitePrimary","EliteSecondary"]{
++        let w=rule(&n,k)?;if w.is_empty(){continue;}
++        if flag(&w,"Spawner")?{return None;}
++        let wh=rule(&w,"Warhead")?;if wh.is_empty(){return None;}
++        let mut unusual=flag(&w,"AreaFire")?||flag(&w,"Suicide")?||integer(&w,"RadLevel",0)?>0;
++        for key in ["MindControl","Temporal","IsLocomotor","Parasite","IvanBomb"]{unusual|=flag(&wh,key)?;}
++        let spread=rule(&wh,"CellSpread")?;
++        let spread=if spread.is_empty(){0.0}else{spread.parse::<f64>().ok()?};
++        if !spread.is_finite()||!(0.0..=16.0).contains(&spread){return None;}
++        let range=client::get(aux_production::weapon(&w)?,Prop::Range).ok()?;
++        if range<0||range>64*256{return None;}
++        radius=radius.max(u16::try_from((range+255)/256).ok()?.saturating_add(spread.ceil() as u16).saturating_add(2));
++        special|=unusual;
++    }
++    if radius==0{return Some(None);}
++    Some(Some(g::Hazard{contact:c,radius,special}))
++}
++fn enemy_same(c:Contact)->bool{
++    let u=Techno(c.target);
++    client::get(u,Prop::Type)==Ok(c.ty)&&client::get(u,Prop::Cell)==Ok(c.cell.0)
++        &&client::get(u,Prop::OnMap)==Ok(1)&&client::get(u,Prop::Health).is_ok_and(|hp|hp>0)
++}
++pub(super) fn project(me:House,grant:Delegation,own:&[(ActorId,i64)],front:Option<&Front>,complete:bool,
++    auth:&mut Authority,interests:&[g::PoseQuote],priority:&[ActorId],now:u64)->g::Frame{
++    let mut out=g::Frame{at:now,scene:front.is_some(),..Default::default()};
++    // Pending observations are first and do not acquire new authority.
++    for q in interests.iter().take(32){
++        if client::budget_left()<MIN_BUDGET+25_000{break;}
++        if let Some(&(id,ty))=own.iter().find(|(id,ty)|id.native==q.actor.native&&*ty==q.ty)
++            &&let Some(a)=live_row(me,grant,id,ty){out.actors.push(a);}
++    }
++    let Some(f)=front else{return out;};
++    if !grant.forces||client::budget_left()<FLOOR{return out;}
++    let mut units:Vec<&Unit>=f.units.iter().collect();
++    units.sort_by_key(|u|(!priority.contains(&u.id),u.interruptible,u.tactical.is_none(),u.id));
++    // Fixed reserve for priority plus rotating remainder, bounded to 12.
++    let split=units.iter().take_while(|u|priority.contains(&u.id)||!u.interruptible).count().min(6);
++    if units.len()>split{let len=units.len()-split;units[split..].rotate_left((now/30) as usize%len);}
++    for unit in units.iter().take(12){
++        if client::budget_left()<FLOOR{break;}
++        if let Some(row)=out.actors.iter_mut().find(|a|a.id==unit.id){add_scene(row,Some(f),complete);continue;}
++        if let Some(mut row)=live_row(me,grant,unit.id,unit.ty){
++            add_scene(&mut row,Some(f),complete);
++            if row.controllable{auth.allowed.insert((row.id,Domain::Forces));}
++            out.actors.push(row);
++        }
++    }
++    if !complete||!f.complete||f.contacts.len()>24||client::budget_left()<FLOOR+20_000{return out;}
++    let mut hazards=vec![];
++    for &c in &f.contacts{
++        if client::budget_left()<FLOOR{return out;}
++        let Some(h)=envelope(c)else{return out;};
++        if let Some(h)=h{hazards.push(h);}
++    }
++    if !hazards.iter().any(|h|h.special){return out;}
++    // At most two local evasions reviewed per callback; no route if
++    // unknown/missing contact, terrain or native actor state.
++    for u in units.into_iter().filter(|u|u.interruptible).take(8){
++        if out.danger.len()>=2||client::budget_left()<FLOOR{break;}
++        let Some(row)=out.actor(u.id,u.ty)else{continue;};
++        if !row.controllable||row.deployed||!hazards.iter().any(|h|h.special&&distance(row.at.xy,h.contact.xy)<=h.radius){continue;}
++        let posts=engagement::posts(u);
++        if posts.is_empty(){continue;}
++        out.danger.push(g::DangerReview{actor:u.id,ty:u.ty,origin:row.at,hazards:hazards.clone(),posts});
++    }
++    out
++}
++fn same_native(a:g::Actor,b:g::Actor)->bool{
++    a.id==b.id&&a.ty==b.ty&&a.at==b.at&&a.hp==b.hp&&a.mission==b.mission
++        &&a.target==b.target&&a.destination==b.destination&&a.moving==b.moving
++        &&a.deployed==b.deployed&&a.controllable==b.controllable&&a.pose_capable==b.pose_capable
++}
++pub(super) fn admit_pose(me:House,grant:Delegation,q:g::PoseQuote,frame:Option<&g::Frame>,front:Option<&Front>)->bool{
++    let (Some(g),Some(f))=(frame,front)else{return false;};
++    if g.at!=q.tick||u64::try_from(client::frame()).ok()!=Some(q.tick){return false;}
++    let Some(row)=g.actor(q.actor,q.ty)else{return false;};
++    let Some(mut fresh)=live_row(me,grant,q.actor,q.ty)else{return false;};
++    if !same_native(row,fresh){return false;}
++    // Quiet is a same-callback complete survey fact. Revalidate each
++    // currently seen contact; never reinterpret an omitted scan as quiet.
++    if q.desired(){
++        let Some(v)=q.target else{return false;};
++        if !f.contacts.contains(&v.contact)||!enemy_same(v.contact)
++            ||!deployed_ring(fresh,v.contact).is_some_and(|r|r.contains(fresh.at.xy,v.contact.xy)){return false;}
++        fresh.deploy_target=Some(v);
++    }else{
++        if !row.quiet||!f.complete||!f.contacts.iter().all(|c|enemy_same(*c)&&distance(fresh.at.xy,c.xy)>12){return false;}
++        fresh.quiet=true;
++    }
++    q.consistent(row)&&q.consistent(fresh)
++}
++pub(super) fn admit_guard(me:House,grant:Delegation,id:ActorId,ty:i64,at:CellKey,before:g::Intent,target:i64,destination:i64,frame:Option<&g::Frame>,front:Option<&Front>)->bool{
++    let (Some(f),Some(scene))=(frame,front)else{return false;};let Some(row)=f.actor(id,ty)else{return false;};
++    u64::try_from(client::frame()).ok()==Some(f.at)&&row.at.cell==at&&row.mission==before&&row.target==target&&row.destination==destination
++        &&f.scene&&scene.complete&&row.quiet&&scene.contacts.iter().all(|c|enemy_same(*c)&&distance(row.at.xy,c.xy)>12)
++        &&row.guardable()&&live_row(me,grant,id,ty).is_some_and(|a|same_native(row,a)&&a.guardable())
++        &&(row.mission!=g::Intent::Attack||client::get(Techno(id.native),Prop::CanFireAtTarget)==Ok(0))
++}
++pub(super) fn admit_evade(me:House,grant:Delegation,id:ActorId,ty:i64,at:CellKey,source:Contact,post:Post,
++    frame:Option<&g::Frame>,front:Option<&Front>)->bool{
++    let (Some(g),Some(f))=(frame,front)else{return false;};
++    if u64::try_from(client::frame()).ok()!=Some(g.at)||!f.complete{return false;}
++    let Some(row)=g.actor(id,ty)else{return false;};
++    if row.at.cell!=at||!row.controllable||row.deployed||!live_row(me,grant,id,ty).is_some_and(|a|same_native(row,a)){return false;}
++    let Some(review)=g.danger.iter().find(|d|d.actor==id&&d.ty==ty&&d.origin==row.at)else{return false;};
++    Cell::at(post.xy.0,post.xy.1).0==post.cell.0&&review.legal(source,post)&&f.contacts.contains(&source)&&f.contacts.iter().all(|c|enemy_same(*c))
++        &&!f.units.iter().any(|a|a.id!=id&&a.cell==post.cell)
++        &&engagement::route_facts(TypeRef(ty),Cell(at.0)).is_some_and(|facts|
++            engagement::clear_segment(facts,Cell(at.0),Cell(post.cell.0),&mut BTreeMap::new(),MIN_BUDGET+10_000))
++}
+--- /dev/null
++++ b/src/ra2/runtime/ground_ops.rs
+@@ -0,0 +1,167 @@
++//! M14: observational ground-control review, safe pose toggles, and bounded
++//! danger-directed displacement. Native projectile and mind-control ownership
++//! are not inferred from damage or from the presence of a special weapon.
++use super::{HostSnapshot,Order,Report,Runtime,front::{Contact,rotation::Post,tactical::Victim}};
++use crate::core::*;
++use std::collections::BTreeMap;
++
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub enum Intent { Guard, Sleep, Move, AttackMove, Attack, Transition, Other }
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Actor {
++    pub id:ActorId,pub ty:i64,pub at:Post,pub hp:u16,
++    pub mission:Intent,pub target:i64,pub destination:i64,
++    pub moving:bool,pub deployed:bool,pub controllable:bool,
++    /// Positive capability + current ordinary deployed weapon match.
++    pub pose_capable:bool,pub deploy_target:Option<Victim>,
++    /// Complete current land/air/sea scan, no visible enemy within dead band.
++    pub quiet:bool,
++}
++impl Actor {
++    pub fn stationary(self)->bool{!self.moving&&self.destination==0}
++    pub fn stable_pose(self)->bool{self.stationary()&&matches!(self.mission,Intent::Guard|Intent::Sleep|Intent::Attack)}
++    pub fn idle(self)->bool{self.stationary()&&self.target==0&&matches!(self.mission,Intent::Guard|Intent::Sleep)}
++    pub fn guardable(self)->bool{self.controllable&&!self.deployed&&!self.moving
++        &&matches!(self.mission,Intent::Sleep|Intent::Move|Intent::AttackMove|Intent::Attack)}
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct PoseQuote {
++    pub tick:Tick,pub actor:ActorId,pub ty:i64,pub at:Post,
++    pub before:bool,pub target:Option<Victim>,
++}
++impl PoseQuote {
++    pub fn desired(self)->bool{!self.before}
++    pub fn consistent(self,row:Actor)->bool{
++        row.id==self.actor&&row.ty==self.ty&&row.at==self.at&&row.deployed==self.before
++            &&row.controllable&&row.pose_capable&&row.idle()
++            &&if self.desired(){row.hp>600&&self.target.is_some()&&row.deploy_target==self.target}
++                else{self.target.is_none()&&row.quiet}
++    }
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Hazard {
++    pub contact:Contact,
++    /// Outer rule envelope in cells, not a native invulnerability or hit fact.
++    pub radius:u16,
++    pub special:bool,
++}
++#[derive(Clone,Debug,PartialEq,Eq)]
++pub struct DangerReview {
++    pub actor:ActorId,pub ty:i64,pub origin:Post,pub hazards:Vec<Hazard>,pub posts:Vec<Post>,
++}
++fn dist(a:(u16,u16),b:(u16,u16))->u16{a.0.abs_diff(b.0).max(a.1.abs_diff(b.1))}
++impl DangerReview{
++    pub fn urgent(&self)->Option<Contact>{
++        self.hazards.iter().filter(|h|h.special&&h.radius>0&&dist(self.origin.xy,h.contact.xy)<=h.radius)
++            .min_by_key(|h|(i32::from(dist(self.origin.xy,h.contact.xy))-i32::from(h.radius),h.contact.target))
++            .map(|h|h.contact)
++    }
++    /// Every intermediate cell and diagonal corner must not enter a new
++    /// modeled envelope or get closer to a currently covering threat.
++    pub fn legal(&self,source:Contact,post:Post)->bool{
++        if self.urgent()!=Some(source)||!self.posts.contains(&post)||post.cell.0==0{return false;}
++        let start=self.origin.xy;let (dx,dy)=(i32::from(post.xy.0)-i32::from(start.0),i32::from(post.xy.1)-i32::from(start.1));
++        let len=dx.abs().max(dy.abs());
++        if !(1..=4).contains(&len)||(dx!=0&&dy!=0&&dx.abs()!=dy.abs())
++            ||dist(post.xy,source.xy)<=dist(start,source.xy){return false;}
++        let ok=|x:i32,y:i32|{
++            let (Ok(x),Ok(y))=(u16::try_from(x),u16::try_from(y))else{return false;};
++            self.hazards.iter().all(|h|{
++                let d0=dist(start,h.contact.xy);let d=dist((x,y),h.contact.xy);
++                if d0<=h.radius{d>=d0}else{d>h.radius}
++            })
++        };
++        let (sx,sy)=(dx.signum(),dy.signum());
++        (1..=len).all(|i|{
++            let (x,y)=(i32::from(start.0)+i*sx,i32::from(start.1)+i*sy);
++            ok(x,y)&&(sx==0||sy==0||ok(x-sx,y)&&ok(x,y-sy))
++        })
++    }
++    pub fn choose(&self,mut allowed:impl FnMut(Post)->bool)->Option<(Contact,Post)>{
++        let source=self.urgent()?;
++        let p=self.posts.iter().copied().filter(|p|allowed(*p)&&self.legal(source,*p))
++            .min_by_key(|p|(self.hazards.iter().filter(|h|dist(p.xy,h.contact.xy)<=h.radius).count(),
++                std::cmp::Reverse(dist(p.xy,source.xy)),p.cell))?;
++        Some((source,p))
++    }
++}
++#[derive(Clone,Debug,Default)]
++pub struct Frame {pub at:Tick,pub scene:bool,pub actors:Vec<Actor>,pub danger:Vec<DangerReview>}
++impl Frame {
++    pub fn actor(&self,id:ActorId,ty:i64)->Option<Actor>{self.actors.iter().find(|a|a.id==id&&a.ty==ty).copied()}
++}
++#[derive(Clone,Copy)]
++pub(super) struct PendingPose {pub q:PoseQuote,task:TaskId,sent:Tick,pub detached:bool}
++#[derive(Default)]
++pub(super) struct State{quiet:BTreeMap<ActorId,(i64,Post,Tick,Tick)>,cooldown:BTreeMap<ActorId,Tick>}
++impl Runtime{
++    pub fn pose_interests(&self)->Vec<PoseQuote>{self.recovered.poses.values().map(|p|p.q).collect()}
++    pub(super) fn observe_poses(&mut self,f:&HostSnapshot)->bool{
++        let Some(frame)=f.aux_production.ground_ops.as_ref().filter(|g|g.at==f.now&&f.stamp.tick==f.now&&f.own_pages>0)else{
++            self.ground_ops.quiet.retain(|_,(_,_,_,last)|f.now>=*last&&f.now-*last<=150);return false;
++        };
++        let mut observed=false;
++        self.ground_ops.cooldown.retain(|_,until|f.now<*until);
++        if frame.scene{
++        let old=std::mem::take(&mut self.ground_ops.quiet);
++        for a in &frame.actors{
++            if !a.quiet||!a.pose_capable||!a.deployed||!a.idle()||!a.controllable
++                ||!f.auth.permits(a.id,Domain::Forces)||!f.own_types.contains(&(a.id,a.ty)){continue;}
++            let since=old.get(&a.id).filter(|(ty,at,_,last)|*ty==a.ty&&*at==a.at&&f.now>=*last&&f.now-*last<=150)
++                .map_or(f.now,|(_,_,since,_)|*since);
++            self.ground_ops.quiet.insert(a.id,(a.ty,a.at,since,f.now));
++        }
++        }else{self.ground_ops.quiet.retain(|_,(_,_,_,last)|f.now>=*last&&f.now-*last<=150);}
++        let mut done=vec![];
++        for (&raw,p) in &self.recovered.poses{
++            let scope=CommandScope::InfantryPose(raw);
++            let order=Order::InfantryPose{q:p.q};
++            if !f.complete_after(p.sent)||!self.gateway.pending_attempt(scope)
++                .is_some_and(|a|a.task==p.task&&a.action==order&&a.tick==p.sent){continue;}
++            // Native Unload is a transition; Deployed alone is not stable.
++            let witness=frame.actors.iter().find(|a|a.id.native==raw&&a.ty==p.q.ty
++                &&(p.detached||a.id==p.q.actor)&&a.at==p.q.at&&a.pose_capable
++                &&a.deployed==p.q.desired()&&a.stable_pose()
++                &&f.own_types.contains(&(a.id,a.ty))&&f.own_handles.contains(&raw));
++            if let Some(a)=witness&&self.gateway.effect(scope,p.task,&order,f.now){
++                if !p.detached&&p.q.actor.session==self.session{
++                    self.l2.observe(p.task,Evidence::Satisfied,f.now);self.l2.cancel(p.task);
++                }
++                self.ground_ops.cooldown.insert(a.id,f.now.saturating_add(180));
++                self.ground_ops.quiet.remove(&a.id);done.push(raw);observed=true;
++            }else if f.now.saturating_sub(p.sent)>=600{
++                self.gateway.time_out(scope);if !p.detached{self.l2.cancel(p.task);}
++                // No blind opposite toggle on timeout or missing animation.
++            }
++        }
++        for raw in done{self.recovered.poses.remove(&raw);}
++        observed
++    }
++    pub(super) fn start_pose(&mut self,f:&HostSnapshot,sink:&mut impl CommandSink<Order>)->Report{
++        if !f.autonomous||f.stamp.tick!=f.now||f.own_pages==0||self.recovered.poses.len()>=8{return Report::Waiting;}
++        let Some(frame)=f.aux_production.ground_ops.as_ref().filter(|g|g.at==f.now&&g.scene)else{return Report::Waiting;};
++        let Some(front)=f.front.as_ref()else{return Report::Waiting;};
++        // A positive immediately escapable special hazard precedes routine pose.
++        if frame.danger.iter().any(|d|d.choose(|_|true).is_some()){return Report::Waiting;}
++        for a in frame.actors.iter().copied(){
++            if !a.pose_capable||!a.idle()||!a.controllable||!f.auth.permits(a.id,Domain::Forces)
++                ||!f.own_types.contains(&(a.id,a.ty))||!f.own_handles.contains(&a.id.native)
++                ||self.ground_ops.cooldown.contains_key(&a.id)||self.gateway.pending(CommandScope::InfantryPose(a.id.native))
++                ||self.l2.holder(&Resource::Actor(a.id)).is_some()||self.specialist_blocked().contains(&a.id.native){continue;}
++            if a.deployed&&!self.ground_ops.quiet.get(&a.id).is_some_and(|(_,_,since,last)|*last==f.now&&f.now.saturating_sub(*since)>=180){continue;}
++            let q=PoseQuote{tick:f.now,actor:a.id,ty:a.ty,at:a.at,before:a.deployed,target:if a.deployed{None}else{a.deploy_target}};
++            if !q.consistent(a)||q.target.is_some_and(|v|!front.contacts.contains(&v.contact)||v.ty!=v.contact.ty)
++                ||!q.desired()&&(!front.complete||front.contacts.iter().any(|c|dist(a.at.xy,c.xy)<=12)){continue;}
++            let order=Order::InfantryPose{q};
++            let Ok(task)=self.l2.assign(TaskSpec{actor:a.id,domain:Domain::Forces,goal:order,claims:vec![],
++                deadline:f.now.saturating_add(600),no_progress_limit:600},&f.auth,f.now)else{continue;};
++            let revision=self.l2.task(task).map_or(0,|t|t.revision);
++            if self.submit_order(Proposal{task,revision,actor:a.id,domain:Domain::Forces,action:order},f,sink)==Submit::Submitted{
++                self.recovered.poses.insert(a.id.native,PendingPose{q,task,sent:f.now,detached:false});
++                return Report::Submitted;
++            }
++            self.l2.cancel(task);self.ground_ops.cooldown.insert(a.id,f.now.saturating_add(90));break;
++        }
++        Report::Waiting
++    }
++}
+--- /dev/null
++++ b/tests/runtime_m14.rs
+@@ -0,0 +1,170 @@
++//! M14 authored offline fixtures. Mock command acceptance is not native
++//! deployment, movement, guard acquisition or a hit/kill receipt.
++use skylyn::{core::*,ra2::{CellKey,l0::plan_policy::BuildPlanItem as Item,runtime::{
++    Asset,AuxiliaryLines,HostSnapshot,Line,Order,Report,Role,Runtime,
++    front::{Contact,Front,Unit,rotation::Post,tactical::{Incoming,Mission,NativeIntent,Pair,Ring,Slice,Victim}},
++    ground_ops::{self as g,Actor,DangerReview,Hazard,Intent},
++}}};
++fn id(n:i64)->ActorId{ActorId{session:1,native:n,incarnation:n as u64}}
++fn post(x:u16,y:u16)->Post{Post{cell:CellKey(1+i64::from(x)+512*i64::from(y)),xy:(x,y)}}
++fn victim()->Victim{Victim{ty:90,contact:Contact{target:90,ty:90,hp:200,cell:post(10,10).cell,xy:(10,10),building:false}}}
++fn idle()->NativeIntent{NativeIntent{mission:Mission::Idle,target:0,destination:0,
++    weapon_ready:Some(true),target_in_range:None,can_fire:None}}
++fn frame()->HostSnapshot{
++    let assets:Vec<_>=[Role::Yard,Role::Building(Item::Power),Role::Building(Item::Barracks),
++        Role::Building(Item::Refinery),Role::Building(Item::Weapons),Role::Truck]
++        .into_iter().enumerate().map(|(i,role)|Asset{id:id(i as i64+1),ty:i as i64+1,role,
++            cell:post(1,10).cell,ready:true,radar:false}).collect();
++    let u=Unit{id:id(20),ty:70,xy:(7,10),cell:post(7,10).cell,idle:true,firing:false,target:None,hp:1000,
++        interruptible:true,posts:vec![],native:Some(idle()),tactical:None};
++    let own_types:Vec<_>=assets.iter().map(|a|(a.id,a.ty)).chain([(u.id,u.ty)]).collect();
++    let auth=Authority{epoch:1,allowed:own_types.iter().flat_map(|(id,_)|[(*id,Domain::Production),(*id,Domain::Forces)]).collect()};
++    let actor=Actor{id:u.id,ty:u.ty,at:post(7,10),hp:1000,mission:Intent::Guard,target:0,destination:0,
++        moving:false,deployed:false,controllable:true,pose_capable:true,deploy_target:Some(victim()),quiet:false};
++    let mut f=HostSnapshot{stamp:snapshot::SnapshotStamp{tick:1,revision:1,host_generation:Fact::Unknown},
++        own_handles:own_types.iter().map(|(a,_)|a.native).collect(),own_types,own_pages:1,now:1,
++        auth,assets,auxiliary:AuxiliaryLines::default(),native_land:None,defense:Default::default(),
++        aux_production:Default::default(),autonomous:true,power:Some(100),offers:vec![],cash:0,
++        line:Line::Empty,site:None,district:None,front:Some(Front{units:vec![u],points:vec![],bases:vec![(1,10)],
++            contacts:vec![victim().contact],complete:true,scout_seen:vec![]})};
++    f.aux_production.ground_ops=Some(g::Frame{at:1,scene:true,actors:vec![actor],danger:vec![]});f
++}
++fn row(f:&mut HostSnapshot)->&mut Actor{&mut f.aux_production.ground_ops.as_mut().unwrap().actors[0]}
++fn unit(f:&mut HostSnapshot)->&mut Unit{&mut f.front.as_mut().unwrap().units[0]}
++fn tick(f:&mut HostSnapshot,n:u64){f.now+=n;f.stamp.tick=f.now;f.stamp.revision+=1;
++    f.aux_production.ground_ops.as_mut().unwrap().at=f.now;
++    let now=f.now;if let Some(s)=&mut unit(f).tactical{s.observed_at=now;}}
++fn resting(f:&mut HostSnapshot,deployed:bool){row(f).deployed=deployed;unit(f).interruptible=!deployed;unit(f).idle=!deployed;}
++#[derive(Default)]struct Sink(Vec<Order>);
++impl CommandSink<Order> for Sink{fn submit(&mut self,_:ActorId,a:&Order)->bool{self.0.push(*a);true}}
++
++#[test]
++fn m14_pose_requires_current_capable_idle_and_positive_own_authority(){
++    for mode in 0..6{
++        let mut f=frame();
++        match mode{
++            0=>row(&mut f).pose_capable=false,
++            1=>row(&mut f).moving=true,
++            2=>row(&mut f).deploy_target=None,
++            3=>{f.auth.allowed.remove(&(id(20),Domain::Forces));},
++            4=>f.own_pages=0,
++            _=>f.aux_production.ground_ops.as_mut().unwrap().at=0,
++        }
++        let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++        r.advance(&f,&mut s);assert!(s.0.is_empty(),"mode {mode}");
++    }
++}
++
++#[test]
++fn m14_toggle_requires_stable_later_state_and_same_cell(){
++    let mut f=frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    assert_eq!(r.advance(&f,&mut s),Report::Submitted);
++    assert!(matches!(s.0.as_slice(),[Order::InfantryPose{q}] if !q.before));
++    tick(&mut f,30);resting(&mut f,true);row(&mut f).mission=Intent::Transition;
++    assert_ne!(r.advance(&f,&mut s),Report::Observed);assert_eq!(r.pose_interests().len(),1);
++    tick(&mut f,30);row(&mut f).mission=Intent::Guard;row(&mut f).at=post(8,10);
++    assert_ne!(r.advance(&f,&mut s),Report::Observed);assert_eq!(r.pose_interests().len(),1);
++    tick(&mut f,30);row(&mut f).at=post(7,10);
++    assert_eq!(r.advance(&f,&mut s),Report::Observed);assert!(r.pose_interests().is_empty());
++    assert_eq!(s.0.len(),1);
++}
++
++#[test]
++fn m14_pose_survives_rearm_without_transferring_old_task(){
++    let mut f=frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);let saved=r.suspend_production();
++    tick(&mut f,700);let fresh=|a:ActorId|ActorId{session:2,incarnation:a.incarnation+1000,..a};
++    for a in &mut f.assets{a.id=fresh(a.id);}
++    for (id,_) in &mut f.own_types{*id=fresh(*id);}
++    f.auth=Authority{epoch:2,allowed:f.own_types.iter().flat_map(|(a,_)|[(*a,Domain::Forces),(*a,Domain::Production)]).collect()};
++    let a=row(&mut f).id;row(&mut f).id=fresh(a);let a=unit(&mut f).id;unit(&mut f).id=fresh(a);
++    let mut n=Runtime::new(f.now,2,2);n.restore_production(saved);
++    assert_ne!(n.advance(&f,&mut s),Report::Observed);
++    assert_eq!(n.pose_interests().len(),1);assert_eq!(s.0.len(),1);
++    tick(&mut f,30);resting(&mut f,true);row(&mut f).mission=Intent::Guard;
++    assert_eq!(n.advance(&f,&mut s),Report::Observed);assert!(n.pose_interests().is_empty());assert_eq!(s.0.len(),1);
++}
++
++#[test]
++fn m14_stand_up_requires_sustained_complete_quiet_and_no_gap(){
++    let mut f=frame();resting(&mut f,true);row(&mut f).deploy_target=None;
++    f.front.as_mut().unwrap().contacts.clear();row(&mut f).quiet=true;
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);tick(&mut f,90);r.advance(&f,&mut s);assert!(s.0.is_empty());
++    // Long observation gap discards previous duration.
++    tick(&mut f,160);r.advance(&f,&mut s);assert!(s.0.is_empty());
++    tick(&mut f,90);r.advance(&f,&mut s);assert!(s.0.is_empty());
++    tick(&mut f,90);assert_eq!(r.advance(&f,&mut s),Report::Submitted);
++    assert!(matches!(s.0.as_slice(),[Order::InfantryPose{q}] if q.before&&q.target.is_none()));
++}
++
++fn hazard(x:u16,y:u16,n:i64,radius:u16,special:bool)->Hazard{
++    Hazard{contact:Contact{target:n,ty:n,hp:100,cell:post(x,y).cell,xy:(x,y),building:false},radius,special}
++}
++fn review()->DangerReview{
++    DangerReview{actor:id(20),ty:70,origin:post(7,10),
++        hazards:vec![hazard(10,10,90,5,true)],posts:vec![post(5,10),post(9,10)]}
++}
++#[test]
++fn m14_evasion_reduces_special_exposure_and_never_enters_new_envelope(){
++    let mut d=review();let source=d.hazards[0].contact;
++    assert_eq!(d.choose(|_|true),Some((source,post(5,10))));
++    assert!(!d.legal(source,post(9,10)));
++    d.hazards.push(hazard(4,10,91,1,false));assert!(d.choose(|_|true).is_none());
++    // A diagonal corner passes closer than the start to another covering threat.
++    let mut d=review();d.posts=vec![post(5,12)];d.hazards.push(hazard(7,12,92,2,false));
++    assert!(!d.legal(d.hazards[0].contact,post(5,12)));
++}
++#[test]
++fn m14_danger_move_uses_current_review_without_direct_gun_slice(){
++    let mut f=frame();row(&mut f).pose_capable=false;row(&mut f).deploy_target=None;
++    let d=review();let source=d.hazards[0].contact;f.front.as_mut().unwrap().contacts=vec![source];
++    f.aux_production.ground_ops.as_mut().unwrap().danger.push(d);
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    assert_eq!(r.advance(&f,&mut s),Report::Submitted);
++    assert_eq!(s.0,[Order::EvadeGround{ty:70,at:post(7,10).cell,source,post:post(5,10)}]);
++    tick(&mut f,30);unit(&mut f).native=Some(NativeIntent{mission:Mission::Move,destination:post(5,10).cell.0,..idle()});unit(&mut f).idle=false;
++    r.advance(&f,&mut s);assert_eq!(r.combat_priority(),[id(20)]);
++    tick(&mut f,30);unit(&mut f).cell=post(5,10).cell;unit(&mut f).xy=(5,10);unit(&mut f).native=Some(idle());unit(&mut f).idle=true;
++    row(&mut f).at=post(5,10);f.aux_production.ground_ops.as_mut().unwrap().danger.clear();
++    assert_eq!(r.advance(&f,&mut s),Report::Observed);assert_eq!(s.0.len(),1);
++}
++#[test]
++fn m14_danger_does_not_redirect_foreign_move_or_partial_own_census(){
++    for mode in 0..2{
++        let mut f=frame();row(&mut f).pose_capable=false;
++        let d=review();f.front.as_mut().unwrap().contacts=vec![d.hazards[0].contact];f.aux_production.ground_ops.as_mut().unwrap().danger.push(d);
++        if mode==0{unit(&mut f).native=Some(NativeIntent{mission:Mission::Move,destination:post(6,6).cell.0,..idle()});unit(&mut f).idle=false;}
++        else{f.own_pages=0;}
++        let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);assert!(s.0.is_empty());
++    }
++}
++#[test]
++fn m14_guard_recovers_confirmed_lost_target_without_claiming_kill(){
++    let mut f=frame();row(&mut f).pose_capable=false;
++    let ring=Ring{minimum:0,maximum:6*256,volley:50000,rate90:50000};
++    unit(&mut f).tactical=Some(Slice{observed_at:1,origin:post(7,10).cell,single_weapon:true,hazards_complete:true,
++        pairs:vec![Pair{victim:victim(),hp:200,answer:Some(ring),incoming:Incoming::None,shooting_me:false}],
++        extra_threats:vec![],posts:vec![]});
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    assert_eq!(r.advance(&f,&mut s),Report::Submitted);assert!(matches!(s.0[0],Order::Engage{..}));
++    tick(&mut f,30);unit(&mut f).native=Some(NativeIntent{mission:Mission::Attack,target:90,destination:0,
++        weapon_ready:Some(false),target_in_range:Some(true),can_fire:Some(false)});unit(&mut f).idle=false;
++    row(&mut f).mission=Intent::Attack;row(&mut f).target=90;
++    assert_eq!(r.advance(&f,&mut s),Report::Observed);
++    tick(&mut f,100);f.front.as_mut().unwrap().contacts.clear();unit(&mut f).tactical.as_mut().unwrap().pairs.clear();
++    row(&mut f).quiet=true;assert_ne!(r.advance(&f,&mut s),Report::Observed);
++    tick(&mut f,60);assert_eq!(r.advance(&f,&mut s),Report::Submitted);
++    assert!(matches!(s.0[1],Order::GuardGround{before:Intent::Attack,target:90,..}));
++    tick(&mut f,30);unit(&mut f).native=Some(idle());unit(&mut f).idle=true;row(&mut f).mission=Intent::Sleep;row(&mut f).target=0;
++    assert_ne!(r.advance(&f,&mut s),Report::Observed);
++    tick(&mut f,30);row(&mut f).mission=Intent::Guard;assert_eq!(r.advance(&f,&mut s),Report::Observed);
++    assert_eq!(s.0.len(),2);
++}
++#[test]
++fn m14_guard_does_not_claim_foreign_attack_or_unconfirmed_native_sleep_as_completion(){
++    let mut f=frame();row(&mut f).pose_capable=false;row(&mut f).mission=Intent::Attack;row(&mut f).target=90;
++    row(&mut f).quiet=true;f.front.as_mut().unwrap().contacts.clear();
++    unit(&mut f).native=Some(NativeIntent{mission:Mission::Attack,target:90,can_fire:Some(false),..idle()});unit(&mut f).idle=false;
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);assert!(s.0.is_empty());
++}
+--- /dev/null
++++ b/tools/m14_acceptance.py
+@@ -0,0 +1,125 @@
++#!/usr/bin/env python3
++"""Cumulative M14 S0/S1 gates; S2 native effects and S3 parity never inferred."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import sys
++import time
++
++ROOT = Path(__file__).resolve().parents[1]
++SDK = ROOT / "migration2/reference/sdk/src/sys.rs"
++def sha(path):
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++from m12_wasm_abi import inspect_full
++
++class Gates:
++    def __init__(self, output):
++        output.mkdir(parents=True, exist_ok=False)
++        self.output = output
++        self.rows = {}
++    def record(self, name, status, command=None, code=None, detail="", log=""):
++        path = self.output / (name + ".log")
++        with path.open("x", encoding="utf-8") as f:
++            f.write(log)
++        self.rows[name] = {"status":status, "command":command, "exit_code":code,
++                           "detail":detail, "log":path.name, "log_sha256":sha(path)}
++    def run(self, name, cmd, *, cwd=ROOT, env=None):
++        cmd = list(map(str, cmd))
++        try:
++            p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
++                               stderr=subprocess.STDOUT, text=True, errors="replace",
++                               timeout=1800, check=False)
++            status = "PASS" if p.returncode == 0 else "FAIL"
++            self.record(name,status,cmd,p.returncode,log=p.stdout)
++        except FileNotFoundError as e:
++            self.record(name,"BLOCKED",cmd,detail=str(e),log=str(e)+"\n")
++        except subprocess.TimeoutExpired as e:
++            log=e.stdout or b""
++            if isinstance(log, bytes):
++                log=log.decode("utf-8",errors="replace")
++            self.record(name,"FAIL",cmd,detail="timeout (1800 s)",log=log)
++        except OSError as e:
++            self.record(name,"BLOCKED",cmd,detail=str(e),log=str(e)+"\n")
++        print(f"{name}: {self.rows[name]['status']}", flush=True)
++        return self.rows[name]["status"]
++    def wasm(self,name,path,world,exports):
++        try:
++            result=inspect_full(path.read_bytes(),world,exports)
++            result.update(path=str(path),sha256=sha(path),bytes=path.stat().st_size)
++            self.record(name,"PASS",detail="WASM32 import and exported callback signature/index checks; not native execution",
++                        log=json.dumps(result,indent=2)+"\n")
++        except (OSError,ValueError) as e:
++            self.record(name,"FAIL",detail=str(e),log=str(e)+"\n")
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--sdk",required=True,type=Path)
++    p.add_argument("--engine",required=True,type=Path)
++    p.add_argument("--output",required=True,type=Path,help="new directory; never overwrite evidence")
++    p.add_argument("--stage",choices=("s0","s1"),default="s0")
++    p.add_argument("--offline",action="store_true",help="add --offline to Cargo commands")
++    a=p.parse_args()
++    sdk,engine=a.sdk.resolve(),a.engine.resolve()
++    if not sdk.is_file() or not engine.is_file():
++        p.error("both exact reference ZIPs must exist")
++    g=Gates(a.output.resolve())
++    py=[sys.executable,"-B"]
++    g.run("archive_boundary",py+["tools/verify_extraction.py"])
++    g.run("python_regressions",py+["-m","unittest","discover","-s","tools","-p","test_*.py","-v"])
++    for tag in ("m03c","m03d","m03e"):
++        g.run(tag,py+[f"tools/verify_{tag}_native_contract.py",engine,sdk])
++    for tag in ("m03f","m03g","m04","m05","m06"):
++        g.run(tag,py+[f"tools/verify_{tag}_source.py"])
++    for tag in ("m07","m08","m09","m10","m12","m13","m14"):
++        g.run(tag,py+[f"tools/verify_{tag}_source.py","--sdk",sdk,"--engine",engine])
++    s0_names=list(g.rows)
++    env=os.environ.copy()
++    env["CARGO_TARGET_DIR"]=str(g.output/"cargo-target")
++    cargo_extra=["--offline"] if a.offline else []
++    s1_names=["cargo_version","rustc_version","installed_targets","core_check","core_tests",
++              "bot_build","bot_wasm_abi","copilot_build","copilot_wasm_abi"]
++    if a.stage=="s1":
++        g.run("cargo_version",["cargo","--version"],env=env)
++        g.run("rustc_version",["rustc","--version"],env=env)
++        # Informational: rustup may be absent on a valid system Rust install.
++        g.run("installed_targets",["rustup","target","list","--installed"],env=env)
++        g.run("core_check",["cargo","check","--locked","--tests"]+cargo_extra,env=env)
++        g.run("core_tests",["cargo","test","--locked","--no-fail-fast"]+cargo_extra,env=env)
++        guests=[
++            ("bot","vera20k-bot","skylyn_bot","vera:sim@1.0",["on_frame","on_events"]),
++            ("copilot","vera20k-copilot","skylyn_ra2_copilot","vera:client@1.0",
++             ["client_on_start","client_on_render","client_on_events"]),
++        ]
++        for name,folder,stem,world,exports in guests:
++            status=g.run(name+"_build",["cargo","build","--locked","--target","wasm32-unknown-unknown","--release"]+cargo_extra,
++                         cwd=ROOT/"adapters"/folder,env=env)
++            if status=="PASS":
++                g.wasm(name+"_wasm_abi",g.output/"cargo-target/wasm32-unknown-unknown/release"/(stem+".wasm"),world,exports)
++            else:
++                g.record(name+"_wasm_abi","NOT_RUN",detail="no successful current build")
++    else:
++        for name in s1_names:
++            g.record(name,"NOT_RUN",detail="S0 requested")
++    g.record("native_gameplay","NOT_RUN",detail="S2 requires actual engine/load/maps/receipts/effects")
++    g.record("autoplay_v4_parity","NOT_RUN",detail="M11 analysis and later S3 comparative scenario runs")
++    required_s1=[n for n in s1_names if n!="installed_targets"]
++    s0_ok=all(g.rows[n]["status"]=="PASS" for n in s0_names)
++    s1_ok=a.stage=="s1" and all(g.rows[n]["status"]=="PASS" for n in required_s1)
++    report={"format":"skylyn-m14-gate-v1","created_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
++            "sdk_sha256":sha(sdk),"engine_sha256":sha(engine),"requested":a.stage,
++            "s0":"PASS" if s0_ok else "FAIL",
++            "s1":"PASS" if s1_ok else ("NOT_RUN" if a.stage=="s0" else
++                 ("BLOCKED" if any(g.rows[n]["status"]=="BLOCKED" for n in required_s1) else "FAIL")),
++            "s2":"NOT_RUN","s3":"NOT_RUN","steps":g.rows}
++    with (g.output/"results.json").open("x",encoding="utf-8") as f:
++        json.dump(report,f,indent=2);f.write("\n")
++    print(json.dumps({k:report[k] for k in ["s0","s1","s2","s3"]}),flush=True)
++    return 0 if s0_ok and (a.stage=="s0" or s1_ok) else 1
++
++if __name__=="__main__":
++    raise SystemExit(main())
+--- /dev/null
++++ b/tools/verify_m14_source.py
+@@ -0,0 +1,78 @@
++"""S0 current integration and frozen SDK/native/legacy witnesses. No Rust or gameplay proof."""
++import argparse, hashlib, json, re, zipfile
++from pathlib import Path
++ROOT=Path(__file__).resolve().parents[1]
++def src(p):return (ROOT/p).read_text(encoding="utf-8")
++def sha(b):return hashlib.sha256(b).hexdigest()
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--sdk",type=Path,required=True);p.add_argument("--engine",type=Path,required=True);a=p.parse_args()
++    checks={
++        "src/ra2/runtime/ground_ops.rs":["fn observe_poses","f.complete_after(p.sent)","a.action==order&&a.tick==p.sent",
++            "a.deployed==p.q.desired()&&a.stable_pose()","p.detached||a.id==p.q.actor","a.at==p.q.at",
++            "self.gateway.time_out(scope)","self.recovered.poses.len()>=8","self.gateway.pending(CommandScope::InfantryPose(a.id.native))",
++            "f.now.saturating_sub(*since)>=180","f.now-*last<=150","q.target.is_some_and(|v|!front.contacts.contains(&v.contact)",
++            "fn legal(&self","if d0<=h.radius{d>=d0}else{d>h.radius}","ok(x-sx,y)&&ok(x,y-sy)"],
++        "src/ra2/runtime/front/engagement.rs":["Order::EvadeGround{post,..}","a.mission==crate::ra2::runtime::ground_ops::Intent::Guard&&a.idle()",
++            "matches!(lease.command,Order::GuardGround{at,..} if at==a.at.cell)","state.remember_stall(id,lease,now,ground",
++            "allow_guard&&matches!(lease.command,Order::Engage{..})","if recovering&&native.mission==Mission::Attack{continue;}",
++            "Order::GuardGround{ty:u.ty","Order::EvadeGround{ty:u.ty","g.scene&&front.complete","self.l2.assign_replacing",
++            "self.gateway.observe_reversible"],
++        "src/core/gateway.rs":["InfantryPose(i64)","actor.native==p.actor.native","CommandScope::InfantryPose(_)"],
++        "src/ra2/runtime/recovery.rs":["pub(super) poses:BTreeMap","for p in self.recovered.poses.values_mut(){p.detached=true;}"],
++        "src/ra2/runtime.rs":["Self::InfantryPose{..}=>Some(CommandScope::InfantryPose(actor.native))","self.observe_poses(f)",
++            "self.start_pose(f,sink)","ground_available && !mobility_attempted && pose!=Report::Submitted",
++            "Order::InfantryPose{..}=>(20","Order::GuardGround{..}=>(5","Order::EvadeGround{post,..}=>(0"],
++        "adapters/shared/host/ground_ops.rs":["flag(&n,\"Deployer\")","flag(&n,\"DeployFire\")","integer(&n,\"DeployFireWeapon\",1)",
++            'integer(&w,"RadLevel",0)?>0','flag(&w,"AreaFire")','Prop::Deployed','Prop::IgnoreOrders','Prop::Transport',
++            "f.contacts.contains(&v.contact)","deployed_ring(fresh,v.contact)",
++            "let Some(h)=envelope(c)else{return out;}","out.danger.len()>=2","f.contacts.len()>24",
++            "review.legal(source,post)","engagement::clear_segment","row.mission==before",
++            "row.quiet&&scene.contacts.iter().all","fn same_native"],
++        "adapters/shared/host/engagement.rs":["if !deploy_fire||slot==0","single:guns==1&&!deploy_fire","if ground_review{continue;}"],
++        "adapters/shared/host.rs":["ground_scene_complete","ground_ops::project","ground_ops::admit_pose","ground_ops::admit_guard",
++            "ground_ops::admit_evade","Order::new(Command::ToggleInfantryDeploy,0,0,&units)","Order::guard(&units,Techno(NO_HANDLE))",
++            "Order::move_to(&units,Cell(post.cell.0))"],
++    }
++    for path,keys in checks.items():
++        for key in keys:assert key in src(path),(path,key)
++    files=["Cargo.toml","src/lib.rs","src/props.rs","src/sys.rs","src/triggers.rs","src/client.rs"]
++    with zipfile.ZipFile(a.sdk) as z:
++        for path in files:assert z.read("wasm-sdk-main/rust/vera20k-sdk/"+path)==(ROOT/"migration2/reference/sdk"/path).read_bytes()
++    sdk=src("migration2/reference/sdk/src/lib.rs");assert "ToggleInfantryDeploy = 20" in sdk and "Guard = 5" in sdk
++    props=set(re.findall(r"pub const (\w+): Prop",src("migration2/reference/sdk/src/props.rs")))
++    host=src("adapters/shared/host/ground_ops.rs")
++    used=set(re.findall(r"Prop::(\w+)",host));assert used<=props,used-props
++    native={
++        "src/sim/ext_modules/orders.rs":["(20, ..) => C::ToggleInfantryDeploy","C::ToggleInfantryDeploy => each","(5, Target::None, _) => C::Guard(None)"],
++        "src/sim/world/world_commands.rs":["Command::ToggleInfantryDeploy { entity_id }","object.deployer","MissionType::Unload","MissionType::AreaGuard"],
++        "src/sim/ext_modules/props.rs":['"Deployed" => i64::from(entity.is_fully_deployed())'],
++        "src/sim/combat/combat_weapon.rs":["TechnoKind::Infantry if obj.deploy_fire","obj.deploy_fire_weapon","attacker.open_transport_weapon.unwrap_or(0)"],
++        "src/sim/ext_modules/events.rs":["events answer `Unsupported`","`ProjectileIncoming`"],
++        "src/sim/ext_modules/mod.rs":["fn find_objects(","store.iter_sorted_from(after)","gate.lists(id as i64)"],
++        "src/sim/ext_modules/client_reads.rs":["const SEEN_OBJECT","const SEEN_PROJECTILE"],
++    }
++    witnesses={}
++    with zipfile.ZipFile(a.engine) as z:
++        for path,keys in native.items():
++            b=z.read("vera20k-main/"+path);lines=b.decode().splitlines()
++            anchors={k:[i for i,line in enumerate(lines,1) if k in line] for k in keys}
++            assert all(anchors.values()),(path,anchors)
++            witnesses[path]={"sha256":sha(b),"line_anchors":anchors}
++        acl=z.read("vera20k-main/src/sim/ext_modules/client_reads.rs").decode()
++        seen=set(re.findall(r'"(\w+)"',re.search(r'const SEEN_OBJECT:.*?= &\[(.*?)\];',acl,re.S).group(1)))
++        enemy=host[host.index("fn enemy_same("):host.index("pub(super) fn project(")]
++        enemy_reads=set(re.findall(r"Prop::(\w+)",enemy))
++        assert enemy_reads=={"Type","Cell","OnMap","Health"} and enemy_reads<=seen
++        engine=z.read("vera20k-main/src/sim/ext_modules/mod.rs").decode()
++        find=engine[engine.index("fn find_objects("):engine.index("fn find_modifiers(")]
++        assert "store.iter_sorted_from(after)" in find and "self.projectiles" not in find
++    legacy=src("legacy/vera20k/src/sim/strategy/assist/orders.rs")
++    for key in ["fn pose_to_take","Command::ToggleInfantryDeploy","UNDEPLOY_RANGE_CELLS","DEPLOY_RANGE_CELLS"]:assert key in legacy
++    tests=re.findall(r"#\[test\]\s*fn\s+(m14_\w+)",src("tests/runtime_m14.rs"))
++    assert len(tests)==9,tests
++    print(json.dumps({"scope":"S0 source and exact native text only","sdk_sha256":sha(a.sdk.read_bytes()),
++        "engine_sha256":sha(a.engine.read_bytes()),"sdk_byte_equal":files,"native_witnesses":witnesses,
++        "direct_foreign_props":sorted(enemy_reads),"authored_rust_tests_not_executed":tests,
++        "limits":["No projectile enumeration or native incoming event","No foreign live immunity or controller attribution","No native effect claim"]},indent=2))
++if __name__=="__main__":main()

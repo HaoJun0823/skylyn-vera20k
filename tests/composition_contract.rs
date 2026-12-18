@@ -28,3 +28,36 @@ fn pending_credit_answers_only_one_combat_gap(){
     assert_eq!(pending_role_discount(need,&weights),Some([2,3,2,0,0,9,9]));
     assert_eq!(best_gap(&need,&[249,0,0,0,0,1000,1000]),None);
 }
+
+#[test]
+fn direct_matchup_preserves_controller_battery_and_standoff_range_guards() {
+    use skylyn::ra2::l0::combat::DirectFire;
+    let fire=DirectFire{output90_milli:100_000,range_leptons:1536,minimum_range_leptons:0,..Default::default()};
+    assert_eq!(matchup_quality(fire,MatchupKind::Controller,5,false),0);
+    assert_eq!(matchup_quality(fire,MatchupKind::Controller,5,true),124);
+    assert_eq!(matchup_quality(fire,MatchupKind::Battery,6,false),0);
+    assert_eq!(matchup_quality(fire,MatchupKind::Standoff,9,false),0);
+    assert_eq!(matchup_quality(fire,MatchupKind::Air,10,false),124);
+    assert_eq!(matchup_quality(DirectFire{output90_milli:7000,..fire},MatchupKind::Armour,2,false),0);
+}
+
+#[test]
+fn active_mix_uses_quality_per_cost_and_requires_comparable_offers() {
+    use skylyn::ra2::runtime::reinforce::{Candidate,Product};
+    let choices=[Candidate{kind:Product::Infantry,ty:1,cost:200,range:512},
+        Candidate{kind:Product::Armor,ty:2,cost:900,range:1024}];
+    let mut sample=MatchupFrame{observed_at:10,rows:vec![MatchupRow{kind:MatchupKind::Armour,ty:44,
+        near:3,far:1,covered:Some(0),quality:[(1,400),(2,900)].into_iter().collect()}]};
+    assert_eq!(matchup_mix(&sample,&choices),Some((38,53)));
+    sample.rows[0].quality.remove(&2);
+    assert_eq!(matchup_mix(&sample,&choices),None);
+}
+
+#[test]
+fn infantry_ceiling_does_not_consume_the_tank_saving_window_or_stop_all_opening_foot() {
+    assert!(barracks_holds(7,3,2,700,900,55));
+    assert!(!barracks_holds(7,3,2,200,900,55));
+    assert!(!barracks_holds(0,0,1,600,900,55));
+    assert!(barracks_holds(5,1,1,2000,900,55));
+    assert!(!barracks_holds(7,3,2,700,0,55));
+}

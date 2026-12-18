@@ -1,0 +1,7 @@
+﻿category,type_prop,progress_prop,ready_prop,queued_prop,take_product_index,M03 runtime status
+Building,189,190,191,192,0,existing runtime + M03 changes
+Defense,193,194,195,196,1,SDK declared; not wired
+Infantry,197,198,199,200,2,existing runtime + M03 changes
+Vehicle,201,202,203,204,3,existing runtime + M03 changes
+Naval,205,206,207,208,4,SDK declared; not wired
+Aircraft,209,210,211,212,5,SDK declared; not wired

@@ -1,0 +1,1594 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -602,12 +602,14 @@
+             &session.runtime.specialist_blocked(),session.runtime.transport_events_enabled(),session.runtime.spy_events_enabled(),
+             &session.runtime.group_plans(),&session.runtime.group_sites(),now))
+     }else{None};
+-    let mobility_phase=tactical&&!specialist_phase&&(now/30)%2==0&&client::budget_left()>=255_000
++    let mobility_phase=AUTONOMOUS&&tactical&&!specialist_phase&&(now/30)%2==0&&client::budget_left()>=255_000
+         &&(!session.runtime.mobility_priority().is_empty()||mobility::has_actor(&own_types));
+-    let operations=if mobility_phase&&client::budget_left()>=255_000{
++    let mobility_observation=AUTONOMOUS&&!session.runtime.mobility_priority().is_empty()
++        &&client::budget_left()>=205_000;
++    let operations=if mobility_phase||mobility_observation{
+         use skylyn::ra2::runtime::mobility::{Contact,Frame,TargetDomain};
+         let mut frame=Frame{observed_at:now,..Default::default()};
+-        if let Some((land,complete,air,sea))=&front_contacts{
++        if mobility_phase&&let Some((land,complete,air,sea))=&front_contacts{
+             frame.complete=*complete;
+             frame.contacts.extend(land.iter().map(|c|Contact{id:c.target,ty:c.ty,hp:c.hp,
+                 at:skylyn::ra2::runtime::front::rotation::Post{cell:c.cell,xy:c.xy},domain:TargetDomain::Land,building:c.building}));
+@@ -617,7 +619,13 @@
+                 at:skylyn::ra2::runtime::front::rotation::Post{cell:c.cell,xy:c.xy},domain:TargetDomain::Sea,building:false}));
+         }
+         Some(mobility::project(me,st.delegation,&assets,&own_types,&mut auth,frame,
+-            &session.runtime.mobility_priority(),&session.runtime.mobility_ferry_goals(),session.runtime.specialist_transfer_manifest(),theater_frame.as_ref().and_then(|t|t.focus()).map(|f|(f.target.id,f.target.ty)),now))
++            &session.runtime.mobility_priority(),&session.runtime.mobility_ferry_goals(),session.runtime.specialist_transfer_manifest(),
++            theater_frame.as_ref().and_then(|t|skylyn::ra2::runtime::mobility::joint::select(t,None,
++                &std::collections::BTreeSet::new(),true).map(|f|(f.target.id,f.target.ty))
++                .or_else(||t.focus().map(|f|(f.target.id,f.target.ty)))),
++            &session.runtime.mobility_watch_priority(now),&session.runtime.mobility_patrol_goals(now),
++            &session.runtime.mobility_patrol_recent(now),&session.runtime.sea_contacts(now),&session.runtime.group_plans(),
++            mobility_phase,now))
+     }else{None};
+     let ground_scene_complete=front_contacts.as_ref().is_some_and(|(_,complete,air,sea)|*complete&&air.is_empty()&&sea.is_empty());
+     let ground_review=AUTONOMOUS&&tactical&&(now/30)%4==3;
+@@ -766,6 +774,10 @@
+         if matches!(cmd,Request::Mobility{action:skylyn::ra2::runtime::mobility::Action::Ferry{..},..})
+             &&self.observed_mobility.is_none_or(|f|f.units.iter().find(|a|a.id==id)
+                 .is_none_or(|a|a.cargo.iter().any(|(raw,_)|protected.contains(raw)||!unselected(Techno(*raw))))){return false;}
++        if matches!(cmd,Request::Mobility{action:skylyn::ra2::runtime::mobility::Action::Escort{convoy,..},..}
++            if protected.contains(&convoy.id.native)
++                ||self.observed_mobility.is_none_or(|f|f.units.iter().find(|v|v.id==convoy.id)
++                    .is_none_or(|v|v.cargo.iter().any(|(raw,_)|protected.contains(raw))))){return false;}
+         if id.session != self.session
+             || protected.contains(&id.native)||!unselected(u)
+             || dual&&!grant.domain_enabled(Domain::Production)
+@@ -900,7 +912,9 @@
+                 use skylyn::ra2::runtime::mobility::Action;
+                 match action{
+                     Action::Fire{target}|Action::Launch{target,..}=>Order::attack(&units,Techno(target.id)),
+-                    Action::Sail{post,..}|Action::Ferry{post,..}=>Order::move_to(&units,Cell(post.cell.0)),
++                    Action::Sail{post,..}|Action::Ferry{post,..}|Action::Patrol{post,..}|Action::Escort{post,..}
++                        =>Order::move_to(&units,Cell(post.cell.0)),
++                    Action::Recover{pad}=>Order::new(Command::Enter,pad.id.native,0,&units),
+                 }
+             }
+             Request::FallBack { ty, post }
+--- a/adapters/shared/host/mobility.rs
++++ b/adapters/shared/host/mobility.rs
+@@ -3,7 +3,7 @@
+ //! ferry movement is admitted only when every aboard actor is positively own.
+ use super::*;
+ use skylyn::ra2::{l0::{combat::{DirectFire,WeaponMatch},plan_policy::BuildPlanItem as Item},
+-    runtime::{mobility::{self as m,Action,Choice,Contact,Frame,Intent,Kind,Native,Pad,TargetDomain,Unit},
++    runtime::{mobility::{self as m,Action,Choice,Contact,Convoy,Frame,Intent,Kind,Native,Pad,TargetDomain,Unit},
+         front::{rotation::Post,tactical::Ring}}};
+ use vera20k_sdk::Layer;
+ use aux_production::{name,flag,integer,direct_match};
+@@ -11,6 +11,9 @@
+ const FLOOR:i32=195_000;
+ const PAIRS:usize=6;
+ const ACTORS:usize=3;
++const ACTIVE_REVIEW:usize=6;
++use skylyn::ra2::runtime::specialist::group::{Mode as GroupMode,Plan};
++use skylyn::ra2::runtime::aux_production::Contact as SeaMemory;
+ 
+ pub(super) fn post(c:Cell)->Post{Post{cell:CellKey(c.0),xy:(c.x(),c.y())}}
+ fn ordinary(n:&str)->Option<bool>{
+@@ -28,13 +31,17 @@
+     let n=name(ty)?;
+     if !ordinary(&n)?{return None;}
+     if cat==Category::Aircraft as i64&&flag(&n,"AirportBound",false)?
+-        &&integer(&n,"Ammo",-1)?>0&&integer(&n,"Passengers",0)?==0{
++        &&integer(&n,"Ammo",-1)?>0&&integer(&n,"Passengers",0)?==0
++        &&!flag(&n,"Carryall",false)?&& !flag(&n,"AirTransport",false)?{
+         return Some(Kind::Sortie);
+     }
+-    if cat!=Category::Vehicle as i64||!flag(&n,"Naval",false)?||flag(&n,"Underwater",false)?{return None;}
++    if cat!=Category::Vehicle as i64||!flag(&n,"Naval",false)?{return None;}
++    let underwater=flag(&n,"Underwater",false)?;
+     let speed=rule(&n,"SpeedType")?.to_ascii_lowercase();
+     let zone=rule(&n,"MovementZone")?.to_ascii_lowercase();
+-    if speed=="float"&&zone=="water"&&integer(&n,"Passengers",0)?==0{return Some(Kind::Sea);}
++    if speed=="float"&&zone=="water"&&integer(&n,"Passengers",0)?==0
++        &&matches!(integer(&n,"NavalTargeting",0)?,0..=6){return Some(Kind::Sea);}
++    if underwater{return None;}
+     if ((speed=="floatbeach"&&zone=="waterbeach")||(speed=="amphibious"&&zone=="amphibious"))
+         &&integer(&n,"Passengers",0)?>0&&rule(&n,"Primary")?.is_empty()&&rule(&n,"Secondary")?.is_empty(){
+         return Some(Kind::Ferry);
+@@ -76,17 +83,40 @@
+ }
+ // Only rule-known real docks on own ready airfields. Distance is proximity,
+ // not free-pad reservation; native aircraft mission owns recovery/rearm.
+-fn dock(u:Post,ty:i64,assets:&[Asset])->Option<Pad>{
++fn compatible_dock(ty:i64,pad_ty:i64)->Option<bool>{
+     let n=name(ty)?;
+     let docks=rule(&n,"Dock")?;
+-    if docks.is_empty(){return None;}
+-    assets.iter().filter(|a|a.ready&&a.role==Role::Building(Item::Aircraft))
++    let building=name(pad_ty)?;
++    Some(!docks.is_empty()&&docks.split(',').any(|s|s.trim().eq_ignore_ascii_case(&building))
++        &&integer(&building,"NumberOfDocks",1)?>0)
++}
++fn airports(u:Post,ty:i64,assets:&[Asset],radius:u16,powered:bool)->Vec<Pad>{
++    let mut rows:Vec<_>=assets.iter().filter(|a|a.ready&&a.role==Role::Building(Item::Aircraft))
+         .filter_map(|a|{
+-            let n=name(a.ty)?;
+-            if !docks.split(',').any(|s|s.trim().eq_ignore_ascii_case(&n))||integer(&n,"NumberOfDocks",1)?<=0{return None;}
+             let at=post(Cell(a.cell.0));
+-            (m::distance(u,at)<=4).then_some(Pad{id:a.id,ty:a.ty,at})
+-        }).min_by_key(|p|(m::distance(u,p.at),p.id))
++            (m::distance(u,at)<=radius).then_some(Pad{id:a.id,ty:a.ty,at})
++        }).collect();
++    rows.sort_by_key(|p|(m::distance(u,p.at),p.id));
++    rows.into_iter().take(12).filter(|p|client::budget_left()>=FLOOR
++        &&compatible_dock(ty,p.ty)==Some(true)&&(!powered||client::get(Techno(p.id.native),Prop::Online)==Ok(1))).collect()
++}
++fn dock(u:Post,ty:i64,assets:&[Asset])->Option<Pad>{airports(u,ty,assets,4,false).into_iter().next()}
++/// Every raster sample on an air leg must be positively revealed and
++/// accessible to Winged movement. Ground obstruction is irrelevant to flight.
++fn air_leg_known(from:Post,to:Post,floor:i32)->bool{
++    if m::distance(from,to)>48{return false;}
++    let (mut x,mut y)=(i32::from(from.xy.0),i32::from(from.xy.1));
++    let (gx,gy)=(i32::from(to.xy.0),i32::from(to.xy.1));
++    let dx=(gx-x).abs();let dy=-(gy-y).abs();
++    let sx=(gx-x).signum();let sy=(gy-y).signum();let mut err=dx+dy;
++    loop{
++        if client::budget_left()<floor{return false;}
++        let (Ok(cx),Ok(cy))=(u16::try_from(x),u16::try_from(y))else{return false;};
++        let cell=Cell::at(cx,cy);
++        if client::get(cell,Prop::Revealed)!=Ok(1)||client::get(cell,Prop::Passable_Winged)!=Ok(1){return false;}
++        if x==gx&&y==gy{return true;}
++        let e=2*err;if e>=dy{err+=dy;x+=sx;}if e<=dx{err+=dx;y+=sy;}
++    }
+ }
+ pub(super) fn exact_cargo(me:House,grant:Delegation,u:Techno,count:i64)->Option<Vec<(i64,i64)>>{
+     if !(1..=8).contains(&count)||client::budget_left()<FIND_RESERVE{return None;}
+@@ -133,12 +163,19 @@
+ fn fire(u:Techno,ty:i64,kind:Kind,c:Contact)->Option<Ring>{
+     let n=name(ty)?;
+     let t=name(c.ty)?;
+-    if c.domain==TargetDomain::Air||flag(&t,"Underwater",false)?
+-        ||flag(&t,"JumpJet",false)?||flag(&t,"BalloonHover",false)?{return None;}
++    if c.domain==TargetDomain::Air||flag(&t,"JumpJet",false)?||flag(&t,"BalloonHover",false)?{return None;}
++    if flag(&t,"Underwater",false)?&&(kind!=Kind::Sea||c.domain!=TargetDomain::Sea
++        ||!matches!(integer(&n,"NavalTargeting",0)?,1|2)){return None;}
+     if c.domain==TargetDomain::Sea&&(!rule(&t,"SpeedType")?.eq_ignore_ascii_case("Float")
+         ||client::get(Techno(c.id),Prop::OnBridge)!=Ok(0)){return None;}
+     if c.domain==TargetDomain::Land&&(!engagement::type_ground(c.ty,c.building)?
+         ||client::get(Techno(c.id),Prop::OnBridge)!=Ok(0)){return None;}
++    if kind==Kind::Sea&&c.domain==TargetDomain::Sea{
++        let cell=Cell(client::get(u,Prop::Cell).ok()?);
++        let (zone,pass,id)=route(ty,cell)?;
++        let target_cell=Cell(c.at.cell.0);
++        if client::get(target_cell,zone)!=Ok(id)||client::get(target_cell,pass)!=Ok(1){return None;}
++    }
+     let rank=client::get(u,Prop::Rank).ok()?;
+     if !matches!(rank,0..=2){return None;}
+     let slot=if kind==Kind::Sea{
+@@ -227,10 +264,25 @@
+     }
+     out.sort_by_key(|p|(m::distance(from,p.at),p.id,p.at.cell.0));out
+ }
+-fn choices(u:Techno,unit:&Unit,frame:&Frame,assets:&[Asset],goal:Option<Pad>,focus:Option<(i64,i64)>)->Vec<Choice>{
++fn choices(u:Techno,unit:&Unit,frame:&Frame,assets:&[Asset],goal:Option<Pad>,focus:Option<(i64,i64)>,
++    patrol:Option<Post>,recent:&[Post],memories:&[SeaMemory],plans:&[Plan],now:u64)->Vec<Choice>{
+     let mut out=vec![];
+     let n=unit.native;
+-    if n.intent!=Intent::Idle||n.destination!=0||n.target!=0||!n.landed||n.hp<60{return out;}
++    if n.intent!=Intent::Idle||n.destination!=0||n.target!=0{return out;}
++    if unit.kind==Kind::Sortie&&(!n.landed||unit.pad.is_none()){
++        // A missing dock lookup is not proof of an orphan at a nearby base.
++        if n.landed&&assets.iter().any(|a|a.role==Role::Building(Item::Aircraft)
++            &&m::distance(unit.at,post(Cell(a.cell.0)))<=4){return out;}
++        if n.hp>=25&&n.capacity>0&&n.passengers==0&&let Some(h)=hazards(frame,unit.ty,unit.kind){
++            for pad in airports(unit.at,unit.ty,assets,48,true).into_iter().take(4){
++                if m::escape_clear(unit.at,pad.at,&h)&&air_leg_known(unit.at,pad.at,FLOOR){
++                    out.push(Choice{action:Action::Recover{pad},utility:1000-u64::from(m::distance(unit.at,pad.at))});break;
++                }
++            }
++        }
++        return out;
++    }
++    if !n.landed||n.hp<60{return out;}
+     if unit.kind==Kind::Ferry{
+         let h=hazards(frame,unit.ty,unit.kind);
+         if !unit.cargo_complete||n.passengers<=0{return out;}
+@@ -276,14 +328,73 @@
+             Kind::Sortie=>{
+                 if n.hp>=80&&n.ready&&n.capacity>0&&n.ammo==n.capacity&&d<=32
+                     &&let (Some(pad),Some(h))=(unit.pad,&h)
+-                    &&risk_clear(pad.at,target.at,h){
++                    &&client::get(Techno(pad.id.native),Prop::Online)==Ok(1)
++                    &&risk_clear(pad.at,target.at,h)&&risk_clear(unit.at,target.at,h)
++                    &&air_leg_known(unit.at,target.at,FLOOR)&&air_leg_known(target.at,pad.at,FLOOR){
+                     out.push(Choice{action:Action::Launch{target,pad},utility:5000+r.volley.min(100_000)/1000});
+                 }
+             }
+             Kind::Ferry=>{}
+         }
+     }
++    if out.is_empty()&&unit.kind==Kind::Sea&&n.hp>=80&&n.passengers==0&&let Some(h)=h{
++        for t in plans.iter().filter(|t|t.site.mode==GroupMode::Ferry&&t.travel){
++            let (Some(id),Some(anchor))=(t.site.own,t.anchor)else{continue;};
++            let Some(v)=frame.units.iter().find(|v|v.id==id&&v.ty==t.site.ty&&v.kind==Kind::Ferry
++                &&v.cargo_complete&&v.native.passengers>0&&v.cargo==t.manifest().rows())else{continue;};
++            if !(6..=24).contains(&m::distance(unit.at,v.at))
++                ||!route(unit.ty,Cell(unit.at.cell.0)).is_some_and(|(z,p,id)|
++                    client::get(Cell(v.at.cell.0),z)==Ok(id)&&client::get(Cell(v.at.cell.0),p)==Ok(1))
++                ||!assets.iter().any(|a|a.id==anchor.id&&a.ty==anchor.ty&&a.ready&&a.role==Role::Yard){continue;}
++            let convoy=Convoy{id,ty:v.ty,at:v.at,anchor};
++            if let Some(post)=best_step(unit.ty,unit.at,v.at,None,&h)
++                &&m::distance(post,v.at)>=3{
++                out.push(Choice{action:Action::Escort{convoy,post},utility:600});break;
++            }
++        }
++        if out.is_empty(){
++            let goals=patrol_candidates(unit,patrol,recent,memories,frame,now,&h);
++            for goal in goals.into_iter().take(3){
++                if let Some(post)=best_step(unit.ty,unit.at,goal,None,&h){
++                    out.push(Choice{action:Action::Patrol{goal,post},utility:80});break;
++                }
++            }
++        }
++    }
+     out
++}
++fn patrol_candidates(unit:&Unit,committed:Option<Post>,recent:&[Post],memories:&[SeaMemory],frame:&Frame,now:u64,h:&[(Post,i32)])->Vec<Post>{
++    let Some((z,p,id))=route(unit.ty,Cell(unit.at.cell.0))else{return vec![];};
++    let valid=|goal:Post|{
++        let cell=Cell(goal.cell.0);
++        (2..=24).contains(&m::distance(unit.at,goal))
++            &&!recent.iter().any(|&v|m::distance(v,goal)<=3)
++            &&client::get(cell,Prop::Revealed)==Ok(1)&&client::get(cell,p)==Ok(1)
++            &&client::get(cell,z)==Ok(id)&&client::get(cell,Prop::BridgeDeck)==Ok(0)
++            &&risk_clear(goal,goal,h)
++    };
++    if let Some(g)=committed{return if valid(g){vec![g]}else{vec![]};}
++    let mut candidates=vec![];
++    // Memories contribute coordinates only. No lookup of a remembered raw,
++    // and no attack target is ever synthesized from a past sighting.
++    for c in memories.iter().filter(|c|c.seen<now&&now-c.seen<=900
++        &&!frame.contacts.iter().any(|t|t.id==c.id&&t.ty==c.ty)).take(8){
++        if client::budget_left()<FLOOR{break;}
++        let g=Post{cell:c.cell,xy:c.xy};
++        if valid(g){candidates.push((0,m::distance(unit.at,g),g));}
++    }
++    for len in [8i32,12,16]{for (dx,dy) in [(0,-1),(-1,0),(1,0),(0,1),(-1,-1),(1,-1),(-1,1),(1,1)]{
++        if client::budget_left()<FLOOR{break;}
++        let (Ok(x),Ok(y))=(u16::try_from(i32::from(unit.at.xy.0)+len*dx),
++            u16::try_from(i32::from(unit.at.xy.1)+len*dy))else{continue;};
++        let g=post(Cell::at(x,y));if !valid(g){continue;}
++        let fringe=[(-1i32,0),(1,0),(0,-1),(0,1)].into_iter().any(|(dx,dy)|{
++            let (Ok(x),Ok(y))=(u16::try_from(i32::from(x)+dx),u16::try_from(i32::from(y)+dy))else{return false;};
++            client::get(Cell::at(x,y),Prop::Revealed)==Ok(0)
++        });
++        candidates.push((if fringe{1}else{2},m::distance(unit.at,g),g));
++    }}
++    candidates.sort_by_key(|(rank,d,g)|(*rank,*d,g.cell.0));candidates.into_iter().map(|(_,_,g)|g).collect()
+ }
+ /// Avoid taking ground-director time when no positive maritime/air type
+ /// exists in the complete own census. Cheap category and cached naval flag.
+@@ -300,36 +411,69 @@
+     false
+ }
+ pub(super) fn project(me:House,grant:Delegation,assets:&[Asset],own:&[(ActorId,i64)],auth:&mut Authority,
+-    mut frame:Frame,priorities:&[ActorId],goals:&[(ActorId,Pad)],tracked:Option<skylyn::ra2::runtime::specialist::Trip>,focus:Option<(i64,i64)>,now:u64)->Frame{
+-    // Active tasks first; thereafter rotate deterministically to avoid a
+-    // single eligible idle hull or aircraft starving the rest of the roster.
+-    let mut rows=own.to_vec();rows.sort_by_key(|(id,_)|(!priorities.contains(id),!goals.iter().any(|(a,_)|a==id),*id));
+-    let active=rows.iter().take_while(|(id,_)|priorities.contains(id)||goals.iter().any(|(a,_)|a==id)).count();
+-    if rows.len()>active{let len=rows.len()-active;rows[active..].rotate_left(((now/60) as usize).wrapping_mul(32)%len);}
+-    let mut checked=0;
++    mut frame:Frame,priorities:&[ActorId],goals:&[(ActorId,Pad)],tracked:Option<skylyn::ra2::runtime::specialist::Trip>,
++    focus:Option<(i64,i64)>,watch:&[ActorId],patrols:&[(ActorId,Post)],recent:&[Post],memories:&[SeaMemory],
++    plans:&[Plan],allow_new:bool,now:u64)->Frame{
++    // Reserve observation slots independent of the three new actors. Group
++    // ferries and orphan witnesses precede rotated ordinary candidates.
++    let mut rows=own.to_vec();
++    let priority=|id:&ActorId|if priorities.contains(id){0}else if plans.iter().any(|t|t.site.own==Some(*id)&&t.site.mode==GroupMode::Ferry)
++        ||goals.iter().any(|(a,_)|a==id){1}else if watch.contains(id){2}else{3};
++    rows.sort_by_key(|(id,_)|(priority(id),*id));
++    let pinned=rows.iter().take_while(|(id,_)|priority(id)<3).count();
++    if rows.len()>pinned{let len=rows.len()-pinned;rows[pinned..].rotate_left(((now/60) as usize).wrapping_mul(32)%len);}
++    let (mut checked,mut active,mut fresh)=(0,0,0);
+     for (id,ty) in rows{
+-        if frame.units.len()>=ACTORS||checked>=32||client::budget_left()<FLOOR{break;}
+-        checked+=1;
++        if client::budget_left()<FLOOR{break;}
++        let existing=priorities.contains(&id);
++        if existing{if active>=ACTIVE_REVIEW{continue;}}else{
++            if !allow_new||fresh>=ACTORS||checked>=32{break;}
++            checked+=1;
++        }
+         let Some(kind)=mode(ty)else{continue;};let u=Techno(id.native);
+-        if !grant.allows_entity(Domain::Forces,grouped(u)){continue;}
++        if !grant.allows_entity(Domain::Forces,grouped(u))||client::get(u,Prop::Owner)!=Ok(me.0)
++            ||client::get(u,Prop::Type)!=Ok(ty){continue;}
+         let Ok(raw)=client::get(u,Prop::Cell)else{continue;};
+         if raw==NO_HANDLE{continue;}
+         let at=post(Cell(raw));
+         let Some(native)=read_native(u,ty,kind,at)else{continue;};
+         let pad=if kind==Kind::Sortie&&native.landed{dock(at,ty,assets)}else{None};
+         let cargo=if kind==Kind::Ferry{
+-            if let Some(t)=tracked.filter(|t|t.carrier.id==id&&t.carrier.ty==ty){
++            if native.passengers==0{Some(vec![])}
++            else if let Some(t)=tracked.filter(|t|t.carrier.id==id&&t.carrier.ty==ty){
+                 let cargo=vec![(t.passenger.id.native,t.passenger.ty)];
+                 (native.passengers==1&&cargo_matches(me,grant,u,native.passengers,&cargo)).then_some(cargo)
++            }else if let Some(t)=plans.iter().find(|t|t.site.own==Some(id)&&t.site.ty==ty&&t.site.mode==GroupMode::Ferry){
++                let cargo=t.manifest().rows();
++                // If manifest changed, still attempt fresh exact observation.
++                if cargo_matches(me,grant,u,native.passengers,&cargo){Some(cargo)}
++                else{exact_cargo(me,grant,u,native.passengers)}
+             }else{exact_cargo(me,grant,u,native.passengers)}
+         }else{None};
+         auth.allowed.insert((id,Domain::Forces));
+-        let mut unit=Unit{id,ty,at,kind,native,pad,cargo_complete:cargo.is_some(),
+-            cargo:cargo.unwrap_or_default(),choices:vec![]};
+-        if !priorities.contains(&id){
+-            unit.choices=choices(u,&unit,&frame,assets,goals.iter().find(|(a,_)|*a==id).map(|(_,p)|*p),focus);
+-        }
+-        frame.units.push(unit);
++        frame.units.push(Unit{id,ty,at,kind,native,pad,cargo_complete:cargo.is_some(),
++            cargo:cargo.unwrap_or_default(),choices:vec![]});
++        if existing{active+=1;}else{fresh+=1;}
++    }
++    if allow_new{
++        // First read all own actors, then quote (escort needs the live convoy).
++        for i in 0..frame.units.len(){
++            let unit=&frame.units[i];let id=unit.id;
++            if priorities.contains(&id)||client::budget_left()<FLOOR{continue;}
++            let mut goal=goals.iter().find(|(a,_)|*a==id).map(|(_,p)|*p);
++            if let Some(t)=plans.iter().find(|t|t.site.raw==id.native&&t.site.mode==GroupMode::Ferry){
++                if !t.travel||t.site.own!=Some(id)||t.site.ty!=unit.ty||t.anchor.is_none_or(|p|
++                    !assets.iter().any(|a|a.id==p.id&&a.ty==p.ty&&a.role==Role::Yard&&a.ready)){continue;}
++                goal=t.anchor;
++            }
++            if let Some(t)=tracked.filter(|t|t.carrier.id.native==id.native){
++                if t.carrier.id!=id||t.carrier.ty!=unit.ty{continue;}
++                goal=Some(t.anchor);
++            }
++            let result=choices(Techno(id.native),unit,&frame,assets,goal,focus,
++                patrols.iter().find(|(a,_)|*a==id).map(|(_,p)|*p),recent,memories,plans,now);
++            frame.units[i].choices=result;
++        }
+     }
+     frame
+ }
+@@ -358,7 +502,35 @@
+     }
+     match action{
+         Action::Fire{target}=>fire(u,ty,unit.kind,target).is_some_and(|r|m::fire_ring(r,unit.at,target.at)),
+-        Action::Launch{pad,..}=>current_pad(me,pad,true,ledger),
++        Action::Launch{pad,target}=>current_pad(me,pad,true,ledger)
++            &&compatible_dock(ty,pad.ty)==Some(true)
++            &&client::get(Techno(pad.id.native),Prop::Online)==Ok(1)
++            &&air_leg_known(unit.at,target.at,MIN_BUDGET+10_000)&&air_leg_known(target.at,pad.at,MIN_BUDGET+10_000),
++        Action::Recover{pad}=>current_pad(me,pad,true,ledger)
++            &&compatible_dock(ty,pad.ty)==Some(true)
++            &&client::get(Techno(pad.id.native),Prop::Online)==Ok(1)&&air_leg_known(unit.at,pad.at,MIN_BUDGET+10_000),
++        Action::Patrol{goal,post}=>route(ty,Cell(at.0)).is_some_and(|facts|{
++            let cell=Cell(goal.cell.0);
++            client::get(cell,Prop::Revealed)==Ok(1)&&client::get(cell,facts.0)==Ok(facts.2)
++                &&client::get(cell,facts.1)==Ok(1)&&client::get(cell,Prop::BridgeDeck)==Ok(0)
++                &&engagement::clear_segment(facts,Cell(at.0),Cell(post.cell.0),&mut BTreeMap::new(),MIN_BUDGET+10_000)
++        }),
++        Action::Escort{convoy,post}=>{
++            let Some(v)=frame.units.iter().find(|v|v.id==convoy.id&&v.ty==convoy.ty&&v.at==convoy.at)else{return false;};
++            let carrier=Techno(convoy.id.native);
++            ledger.own(carrier.0).is_some_and(|o|o.id==v.id&&o.ty==v.ty)
++                &&client::get(carrier,Prop::Owner)==Ok(me.0)&&client::get(carrier,Prop::Type)==Ok(v.ty)
++                &&client::get(carrier,Prop::Cell)==Ok(v.at.cell.0)
++                &&grant.allows_entity(Domain::Forces,grouped(carrier))
++                &&read_native(carrier,v.ty,Kind::Ferry,v.at)==Some(v.native)
++                &&cargo_matches(me,grant,carrier,v.native.passengers,&v.cargo)
++                &&current_pad(me,convoy.anchor,false,ledger)
++                &&route(ty,Cell(at.0)).is_some_and(|facts|
++                    client::get(Cell(v.at.cell.0),facts.0)==Ok(facts.2)
++                        &&client::get(Cell(v.at.cell.0),facts.1)==Ok(1)
++                        &&engagement::clear_segment(facts,Cell(at.0),Cell(post.cell.0),
++                            &mut BTreeMap::new(),MIN_BUDGET+10_000))
++        },
+         Action::Sail{target,post}=>{
+             route(ty,Cell(at.0)).is_some_and(|facts|{
+                 (target.domain!=TargetDomain::Sea||client::get(Cell(target.at.cell.0),facts.0)==Ok(facts.2))
+--- a/adapters/shared/host/specialist/group.rs
++++ b/adapters/shared/host/specialist/group.rs
+@@ -171,6 +171,29 @@
+             // Only exact tracked cargo, with no foreign or user-loaded
+             // passengers. An unload is never offered for arbitrary preloads.
+             if s.cargo!=Some(t.manifest())||s.own!=t.site.own{continue;}
++            if s.mode==Mode::Ferry&&t.travel&&let Some(old)=t.anchor
++                &&!own.iter().any(|(id,ty)|id.native==old.id.native&&*ty==old.ty){
++                // A destroyed/captured yard does not authorize dropping the
++                // manifest constraint. Quote another positively reachable
++                // own yard and hold until Runtime installs that destination.
++                if s.hp>=60&&current_idle(s)&&let Some(h)=hazards(contacts,s.ty){
++                    for to in mobility::anchors(assets,s.at,s.ty,true).into_iter().take(4){
++                        if client::budget_left()<FLOOR{break;}
++                        if to.id.native==old.id.native||!landing(to.at)
++                            ||!mobility::risk_clear(s.at,to.at,&h)
++                            ||s.at!=to.at&&mobility::best_step(s.ty,s.at,to.at,None,&h).is_none()
++                            ||!t.manifest().rows().iter().all(|&(_,ty)|hazards(contacts,ty).is_some_and(|h|
++                                mobility::risk_clear(to.at,to.at,&h)
++                                    &&[(-1,0),(1,0),(0,-1),(0,1)].into_iter()
++                                        .filter_map(|(dx,dy)|offset(to.at,dx,dy))
++                                        .filter(|p|mobility::risk_clear(to.at,*p,&h)).count()>=t.manifest().len())){
++                            continue;
++                        }
++                        f.groups.diversions.push(g::Diversion{site:s,from:old,to,manifest:t.manifest()});break;
++                    }
++                }
++                continue;
++            }
+             let q=Quote{site:s,anchor:t.anchor,want:t.want};
+             if let Some(id)=s.own{
+                 if (s.mode==Mode::Garrison||t.travel)&&unload_clear(s,q,contacts)
+--- a/adapters/shared/host/theater.rs
++++ b/adapters/shared/host/theater.rs
+@@ -23,7 +23,7 @@
+         &&client::get(u,Prop::Parasite)==Ok(NO_HANDLE)&&client::get(u,Prop::OnBridge)==Ok(0)
+         &&client::get(u,Prop::Deployed)==Ok(0);
+     Some(Fighter{id,ty,at,domain,hp:(hp.saturating_mul(1000)/strength).clamp(1,1000) as u16,cost,
+-        idle:free,attacking:mission==Mission::Attack as i64||mission==Mission::AttackMove as i64})
++        idle:free,attacking:unselected(u)&&(mission==Mission::Attack as i64||mission==Mission::AttackMove as i64)})
+ }
+ fn core_live(me:House,c:Core)->bool{
+     let u=Techno(c.id.native);
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -267,7 +267,8 @@
+                 },
+                 Order::Mobility { action, .. } => match action {
+                     mobility::Action::Fire{target}|mobility::Action::Launch{target,..}=>(3,actor.native,target.id,0,None),
+-                    mobility::Action::Sail{post,..}|mobility::Action::Ferry{post,..}=>(0,actor.native,0,post.cell.0,None),
++                    mobility::Action::Sail{post,..}|mobility::Action::Ferry{post,..}|mobility::Action::Patrol{post,..}|mobility::Action::Escort{post,..}=>(0,actor.native,0,post.cell.0,None),
++                    mobility::Action::Recover{pad}=>(25,actor.native,pad.id.native,0,None),
+                 },
+                 Order::Deploy { .. } => (6, actor.native, 0, 0, None),
+                 Order::Queue(ty) | Order::QueueDefense(ty) | Order::Train(ty, _) => (9, 0, 0, 0, Some(ty as i32)),
+@@ -598,6 +599,7 @@
+             && f.assets.iter().all(|a| a.id.session == self.session)
+         {
+             self.campaign.observe(f,self.strategy.protecting_base()||alarm,self.strategy.rebuilding_force());
++            self.refresh_joint(f);
+             self.recovered.observe(f);
+             detached_observed=self.observe_repair(f);
+             detached_observed|=self.observe_poses(f);
+@@ -701,7 +703,9 @@
+         let theater_attempted=theater_attempted||expansion_attempted;
+         let (mobility_report,mobility_attempted)=if let Some(operations)=&f.aux_production.operations
+             && !specialist_attempted && !theater_attempted && f.autonomous && !matches!(result, Report::Stopped(_) | Report::Complete)
+-        {self.mobility_step(f,operations,sink)}else{(Report::Waiting,false)};
++        {self.mobility_step(f,operations,sink)}else if let Some(operations)=&f.aux_production.operations
++            &&f.autonomous&&!matches!(result,Report::Stopped(_)|Report::Complete)
++        {(self.mobility_observe(f,operations,sink),false)}else{(Report::Waiting,false)};
+         let mobility_attempted=mobility_attempted||specialist_attempted||theater_attempted;
+         let ground_available = f.autonomous || matches!(result, Report::Waiting | Report::Observed);
+         let result=match (result,mobility_report){
+--- a/src/ra2/runtime/aux_production.rs
++++ b/src/ra2/runtime/aux_production.rs
+@@ -1,5 +1,5 @@
+ //! Aircraft and naval purchasing share the existing service/Gateway path.
+-//! Positive sea memories are procurement evidence only, never attack targets.
++//! Positive sea memories are procurement evidence and M17 position-only patrol hints, never attack targets.
+ use super::{Asset,HostSnapshot,Line,Runtime,Role,Offer};
+ use super::reinforce::Product;
+ use crate::core::Tick;
+--- a/src/ra2/runtime/mobility.rs
++++ b/src/ra2/runtime/mobility.rs
+@@ -5,6 +5,10 @@
+ use super::front::{rotation::Post,tactical::Ring};
+ use crate::{core::*,ra2::CellKey};
+ use std::collections::{BTreeMap,BTreeSet};
++pub mod joint;
++const MAX_ACTIVE:usize=6;
++const WATCH_GAP:Tick=180;
++const ORPHAN_DWELL:Tick=120;
+ 
+ #[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
+ pub enum Kind { Sea, Sortie, Ferry }
+@@ -19,20 +23,27 @@
+ }
+ #[derive(Clone,Copy,Debug,PartialEq,Eq)]
+ pub struct Pad {pub id:ActorId,pub ty:i64,pub at:Post}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Convoy{pub id:ActorId,pub ty:i64,pub at:Post,pub anchor:Pad}
+ #[derive(Clone,Copy,Debug,PartialEq,Eq)]
+ pub enum Action {
+     Fire{target:Contact},
+     Sail{target:Contact,post:Post},
+     Launch{target:Contact,pad:Pad},
+     Ferry{anchor:Pad,post:Post},
++    /// Position-only positive water exploration, never a remembered target.
++    Patrol{goal:Post,post:Post},
++    Escort{convoy:Convoy,post:Post},
++    /// Reversible native Enter at a compatible own airport.
++    Recover{pad:Pad},
+ }
+ impl Action {
+     pub fn kind(self)->Kind{match self{
+-        Self::Fire{..}|Self::Sail{..}=>Kind::Sea,
+-        Self::Launch{..}=>Kind::Sortie,Self::Ferry{..}=>Kind::Ferry,
++        Self::Fire{..}|Self::Sail{..}|Self::Patrol{..}|Self::Escort{..}=>Kind::Sea,
++        Self::Launch{..}|Self::Recover{..}=>Kind::Sortie,Self::Ferry{..}=>Kind::Ferry,
+     }}
+     pub fn post(self)->Option<Post>{match self{
+-        Self::Sail{post,..}|Self::Ferry{post,..}=>Some(post),_=>None,
++        Self::Sail{post,..}|Self::Ferry{post,..}|Self::Patrol{post,..}|Self::Escort{post,..}=>Some(post),_=>None,
+     }}
+     pub fn target(self)->Option<Contact>{match self{
+         Self::Fire{target}|Self::Sail{target,..}|Self::Launch{target,..}=>Some(target),_=>None,
+@@ -83,12 +94,23 @@
+ struct Duty {
+     task:TaskId,ty:i64,action:Action,order:Order,sent:Tick,
+     ammo:i64,cargo:Vec<(i64,i64)>,confirmed:bool,departed:bool,
+-}
++    last_sample:Option<(Post,i64,Tick)>,
++}
++#[derive(Clone,Copy)]
++struct Watch{ty:i64,at:Post,ammo:i64,first:Tick,last:Tick}
++#[derive(Clone,Copy)]
++struct PatrolDuty{goal:Post,started:Tick}
+ #[derive(Default)]
+ pub(super) struct State {
+     active:BTreeMap<ActorId,Duty>,
+     cooldown:BTreeMap<ActorId,Tick>,
+     ferry_goals:BTreeMap<ActorId,(Pad,Vec<(i64,i64)>)>,
++    pub(super) joint:Option<joint::Focus>,
++    patrol:BTreeMap<ActorId,PatrolDuty>,
++    visited:BTreeMap<CellKey,(Post,Tick)>,
++    orphan:BTreeMap<ActorId,Watch>,
++    ferry_wait:BTreeMap<ActorId,Tick>,
++    failed_air:BTreeMap<(i64,i64,i64),Tick>,
+ }
+ pub fn distance(a:Post,b:Post)->u16 {
+     a.xy.0.abs_diff(b.xy.0).max(a.xy.1.abs_diff(b.xy.1))
+@@ -105,6 +127,19 @@
+     if t>=len{return (x-dx).pow(2)+(y-dy).pow(2)<=r*r;}
+     i128::from(x*dy-y*dx).pow(2)<=i128::from(r*r)*i128::from(len)
+ }
++/// Recovery may leave a known danger disc monotonically, but must not enter
++/// any new disc or land inside one. All input dangers must be current.
++pub fn escape_clear(from:Post,to:Post,h:&[(Post,i32)])->bool{
++    h.iter().all(|&(p,r)|{
++        if intersects(to,to,p,r){return false;}
++        if !intersects(from,from,p,r){return !intersects(from,to,p,r);}
++        let ax=i64::from(from.xy.0)-i64::from(p.xy.0);
++        let ay=i64::from(from.xy.1)-i64::from(p.xy.1);
++        let dx=i64::from(to.xy.0)-i64::from(from.xy.0);
++        let dy=i64::from(to.xy.1)-i64::from(from.xy.1);
++        ax*dx+ay*dy>=0
++    })
++}
+ /// Positive conservative fresh firing envelope. The native predicate for an
+ /// already selected target is additional, never replaced by this estimate.
+ pub fn fire_ring(r:Ring,from:Post,to:Post)->bool{r.contains(from.xy,to.xy)}
+@@ -112,7 +147,7 @@
+     pub fn admissible(&self,frame:&Frame,action:Action)->bool{
+         let n=self.native;
+         if self.kind!=action.kind()||n.intent!=Intent::Idle||n.target!=0
+-            ||n.destination!=0||n.hp<60{return false;}
++            ||n.destination!=0||n.hp<(if matches!(action,Action::Recover{..}){25}else{60}){return false;}
+         if let Some(c)=action.target(){
+             if c.id==0||c.hp<=0||!frame.contacts.contains(&c)||c.domain==TargetDomain::Air{return false;}
+         }
+@@ -122,6 +157,18 @@
+                 &&(1..=4).contains(&distance(self.at,post)),
+             Action::Launch{pad,..}=>frame.complete&&n.landed&&n.hp>=80&&n.ready
+                 &&n.capacity>0&&n.ammo==n.capacity&&n.passengers==0&&self.pad==Some(pad),
++            Action::Patrol{goal,post}=>frame.complete&&n.landed&&n.hp>=80&&n.passengers==0&&n.zone>0
++                &&goal.cell.0!=0&&(1..=24).contains(&distance(self.at,goal))
++                &&(1..=4).contains(&distance(self.at,post))&&distance(post,goal)<distance(self.at,goal),
++            Action::Escort{convoy,post}=>frame.complete&&n.landed&&n.hp>=80&&n.passengers==0&&n.zone>0
++                &&(6..=24).contains(&distance(self.at,convoy.at))
++                &&(1..=4).contains(&distance(self.at,post))&&distance(post,convoy.at)>=3
++                &&distance(post,convoy.at)<distance(self.at,convoy.at)
++                &&frame.units.iter().any(|v|v.id==convoy.id&&v.ty==convoy.ty&&v.at==convoy.at
++                    &&v.kind==Kind::Ferry&&v.cargo_complete&&v.native.passengers>0
++                    &&v.cargo.len()==v.native.passengers as usize),
++            Action::Recover{pad}=>frame.complete&&n.capacity>0&&(0..=n.capacity).contains(&n.ammo)
++                &&n.passengers==0&&(!n.landed||self.pad.is_none())&&distance(self.at,pad.at)<=48,
+             Action::Ferry{anchor,post}=>frame.complete&&n.landed&&n.zone>0
+                 &&self.cargo_complete&&n.passengers>0&&self.cargo.len()==n.passengers as usize
+                 &&self.cargo.iter().all(|&(id,ty)|id!=0&&ty!=0)
+@@ -145,16 +192,59 @@
+     pub(super) fn clear_ferry_goal(&mut self,id:ActorId){self.mobility.ferry_goals.remove(&id);}
+     pub fn mobility_ferry_goals(&self)->Vec<(ActorId,Pad)>{self.mobility.ferry_goals.iter().map(|(&id,(p,_))|(id,*p)).collect()}
+     pub fn mobility_priority(&self)->Vec<ActorId>{self.mobility.active.keys().copied().collect()}
++    pub fn mobility_watch_priority(&self,now:Tick)->Vec<ActorId>{
++        self.mobility.orphan.iter().filter(|(id,w)|now>=w.last&&now-w.last<=WATCH_GAP
++            &&!self.mobility.active.contains_key(*id)&&!self.mobility.cooldown.get(*id).is_some_and(|until|now<*until))
++            .min_by_key(|(_,w)|w.first).map(|(&id,_)|id).into_iter().collect()
++    }
++    pub fn mobility_patrol_goals(&self,now:Tick)->Vec<(ActorId,Post)>{
++        self.mobility.patrol.iter().filter(|(_,p)|now>=p.started&&now-p.started<=900)
++            .map(|(&id,p)|(id,p.goal)).collect()
++    }
++    pub fn mobility_patrol_recent(&self,now:Tick)->Vec<Post>{
++        self.mobility.visited.values().filter(|(_,until)|now<*until).map(|(p,_)|*p).collect()
++    }
+     /// One non-paying tactical attempt shared with the M05 ground director.
+     /// An unobserved unit in a bounded review is Unknown, not dead or idle.
+     pub(super) fn mobility_step(&mut self,f:&HostSnapshot,frame:&Frame,
+         sink:&mut impl CommandSink<Order>)->(Report,bool){
+-        if !f.autonomous||frame.observed_at!=f.now||f.stamp.tick!=f.now{return (Report::Waiting,false);}
++        self.mobility_inner(f,frame,true,sink)
++    }
++    pub(super) fn mobility_observe(&mut self,f:&HostSnapshot,frame:&Frame,sink:&mut impl CommandSink<Order>)->Report{
++        self.mobility_inner(f,frame,false,sink).0
++    }
++    fn mobility_inner(&mut self,f:&HostSnapshot,frame:&Frame,allow:bool,sink:&mut impl CommandSink<Order>)->(Report,bool){
++        if !f.autonomous||frame.observed_at!=f.now||f.stamp.tick!=f.now||f.own_pages==0{return (Report::Waiting,false);}
+         let now=f.now;
+         let specialist_blocked=self.specialist_blocked();
+         let focus=self.theater_focus(now);
++        let joint=self.joint_focus(now);
++        let protected=self.mobility_protected(f);
++        let plans=self.group_plans();
++        let single=self.specialist_transfer_manifest();
+         let state=&mut self.mobility;
+         state.cooldown.retain(|_,until|now<*until);
++        state.visited.retain(|_,(_,until)|now<*until);
++        state.patrol.retain(|&id,p|now.saturating_sub(p.started)<=900&&f.own_types.iter().any(|(a,_)|*a==id));
++        state.failed_air.retain(|_,until|now<*until);
++        state.orphan.retain(|&id,w|now.saturating_sub(w.last)<=WATCH_GAP&&f.own_types.contains(&(id,w.ty)));
++        state.ferry_wait.retain(|&id,_|f.own_types.iter().any(|(a,_)|*a==id));
++        // A watch needs repeated positive stationary orphan samples, not
++        // mere omission from the narrow host review or a stale timeout.
++        for u in &frame.units{
++            let n=u.native;
++            if u.kind==Kind::Sortie&&f.own_types.contains(&(u.id,u.ty))&&f.auth.permits(u.id,Domain::Forces)
++                &&n.intent==Intent::Idle&&n.target==0&&n.destination==0&&(!n.landed||u.pad.is_none()){
++                let fresh=state.orphan.get(&u.id).filter(|w|w.ty==u.ty&&w.at==u.at&&w.ammo==n.ammo
++                    &&now>=w.last&&now-w.last<=WATCH_GAP);
++                let first=fresh.map_or(now,|w|w.first);
++                state.orphan.insert(u.id,Watch{ty:u.ty,at:u.at,ammo:n.ammo,first,last:now});
++            }else{state.orphan.remove(&u.id);}
++            if frame.complete&&u.kind==Kind::Ferry&&u.cargo_complete&&u.native.passengers>0&&u.native.intent==Intent::Idle
++                &&u.choices.iter().any(|c|matches!(c.action,Action::Ferry{..})){
++                state.ferry_wait.entry(u.id).or_insert(now);
++            }else if frame.complete{state.ferry_wait.remove(&u.id);}
++        }
+         state.ferry_goals.retain(|&id,(anchor,cargo)|f.own_types.iter().any(|(a,_)|*a==id)
+             &&f.assets.iter().any(|a|a.id==anchor.id&&a.ty==anchor.ty&&a.ready&&a.role==Role::Yard)
+             &&frame.units.iter().find(|u|u.id==id).is_none_or(|u|!u.cargo_complete||u.cargo.as_slice()==cargo.as_slice()));
+@@ -174,12 +264,16 @@
+                 let n=u.native;
+                 let intent=match d.action{
+                     Action::Fire{target}|Action::Launch{target,..}=>n.intent==Intent::Attack&&n.target==target.id,
+-                    Action::Sail{post,..}|Action::Ferry{post,..}=>n.intent==Intent::Move&&n.destination==post.cell.0,
++                    Action::Sail{post,..}|Action::Ferry{post,..}|Action::Patrol{post,..}|Action::Escort{post,..}
++                        =>n.intent==Intent::Move&&n.destination==post.cell.0,
++                    Action::Recover{pad}=>n.intent==Intent::Return&&(n.destination==pad.id.native||n.target==pad.id.native),
+                 };
+                 let arrived=d.action.post().is_some_and(|p|p==u.at)&&n.intent==Intent::Idle
+                     &&n.destination==0&&n.target==0
+                     &&(!matches!(d.action,Action::Ferry{..})||u.cargo_complete&&u.cargo==d.cargo);
+-                if (intent||arrived)&&!d.confirmed{
++                let docked=matches!(d.action,Action::Recover{pad} if n.landed&&n.intent==Intent::Idle&&n.target==0&&n.destination==0
++                    &&u.pad==Some(pad)&&distance(u.at,pad.at)<=4&&n.capacity>0&&n.ammo==n.capacity);
++                if (intent||arrived||docked)&&!d.confirmed{
+                     d.confirmed=true;
+                     self.gateway.observe_reversible(id,d.task,1,&d.order,now);
+                     report=Report::Observed;
+@@ -190,24 +284,40 @@
+                         // is progress only after the task's attack was witnessed.
+                         let prior=d.departed;
+                         if d.confirmed&&(!n.landed||n.ammo<d.ammo||n.intent==Intent::Return){d.departed=true;}
++                        let progressed=d.last_sample.is_some_and(|(at,ammo,_)|u.at!=at||n.ammo<ammo);
+                         if d.departed&&n.landed&&n.intent==Intent::Idle&&n.target==0&&n.destination==0
+-                            &&n.capacity>0&&n.ammo==n.capacity&&u.pad.is_some(){
++                            &&n.capacity>0&&n.ammo==n.capacity&&u.pad.is_some()
++                            &&u.pad.is_some_and(|pad|f.assets.iter().any(|a|a.id==pad.id&&a.ty==pad.ty
++                                &&a.ready&&a.role==Role::Building(Item::Aircraft)&&a.cell==pad.at.cell)){
+                             Evidence::Satisfied // recovered/reloaded; never target destroyed
+-                        }else if d.departed&&!prior{Evidence::Progress}else{Evidence::Pending}
++                        }else if (d.departed||now.saturating_sub(d.sent)>=240)&&state.orphan.get(&id).is_some_and(|w|w.last==now&&now.saturating_sub(w.first)>=ORPHAN_DWELL){
++                            Evidence::Impossible // failed native return; separate recovery duty may follow
++                        }else if d.departed&&!prior||d.confirmed&&progressed{Evidence::Progress}else{Evidence::Pending}
+                     }
+                     Action::Fire{..}=>{
+                         if d.confirmed&&n.intent==Intent::Idle&&n.target==0{Evidence::Satisfied}
+                         else if intent{Evidence::Maintaining}else{Evidence::Pending}
+                     }
+-                    Action::Sail{post,..}|Action::Ferry{post,..}=>{
+-                        if matches!(d.action,Action::Ferry{..})&&(!u.cargo_complete||u.cargo!=d.cargo){
++                    Action::Recover{pad}=>{
++                        if !f.assets.iter().any(|a|a.id==pad.id&&a.ty==pad.ty&&a.ready&&a.role==Role::Building(Item::Aircraft)){
+                             Evidence::Impossible
+-                        }else if d.confirmed&&u.at==post&&n.intent==Intent::Idle&&n.destination==0{
++                        }else if docked&&d.confirmed{Evidence::Satisfied}
++                        else if intent{Evidence::Remaining(u64::from(distance(u.at,pad.at)))}
++                        else if n.landed&&u.pad==Some(pad)&&d.last_sample.is_some_and(|(_,ammo,_)|n.ammo>ammo){Evidence::Progress}
++                        else{Evidence::Pending}
++                    }
++                    Action::Sail{post,..}|Action::Ferry{post,..}|Action::Patrol{post,..}|Action::Escort{post,..}=>{
++                        if matches!(d.action,Action::Ferry{..})&&!u.cargo_complete{
++                            Evidence::Unknown // missing detailed manifest is not changed cargo
++                        }else if matches!(d.action,Action::Ferry{..})&&u.cargo!=d.cargo{
++                            Evidence::Impossible
++                        }else if d.confirmed&&u.at==post&&n.intent==Intent::Idle&&n.destination==0&&n.target==0{
+                             Evidence::Satisfied // exact observed local leg, not an entire crossing
+                         }else if intent{Evidence::Remaining(u64::from(distance(u.at,post)))}
+                         else{Evidence::Pending}
+                     }
+                 };
++                d.last_sample=Some((u.at,n.ammo,now));
+             }
+             self.l2.observe(d.task,evidence,now);
+             if self.l2.task(d.task).is_some_and(|t|t.state.active()){
+@@ -216,32 +326,97 @@
+                 state.active.remove(&id);
+                 if self.l2.task(d.task).is_some_and(|t|t.state==TaskState::Satisfied){report=Report::Observed;}
+                 else{self.l2.cancel(d.task);}
++                if let Action::Patrol{goal,..}=d.action{
++                    if evidence!=Evidence::Satisfied||unit.is_some_and(|u|distance(u.at,goal)<=1){
++                        state.patrol.remove(&id);
++                        if state.visited.len()>=96{
++                            if let Some(k)=state.visited.iter().min_by_key(|(_,(_,until))|*until).map(|(k,_)|*k){state.visited.remove(&k);}
++                        }
++                        // This mark is a coordinate revisit cooldown, not claimed exploration.
++                        state.visited.insert(goal.cell,(goal,now.saturating_add(if evidence==Evidence::Satisfied{900}else{450})));
++                    }
++                }
++                if let Action::Launch{target,..}=d.action{
++                    if evidence!=Evidence::Satisfied&&d.confirmed{
++                        if state.failed_air.len()>=64{
++                            if let Some(k)=state.failed_air.iter().min_by_key(|(_,t)|**t).map(|(k,_)|*k){state.failed_air.remove(&k);}
++                        }
++                        state.failed_air.insert((d.ty,target.id,target.ty),now.saturating_add(450));
++                    }
++                }
+                 // No blind repeat after a stalled/refused intent or lost sortie.
+                 state.cooldown.insert(id,now.saturating_add(if evidence==Evidence::Satisfied{30}else{180}));
+             }
+         }
++        if !allow||state.active.len()>=MAX_ACTIVE{return(report,false);}
+         let mut options=Vec::new();
+-        let mut committed_targets=BTreeSet::new();
+-        for d in state.active.values(){if let Some(c)=d.action.target(){committed_targets.insert(c.id);}}
++        let mut committed_targets=BTreeMap::<(i64,i64),(usize,usize)>::new();
++        for d in state.active.values(){if let Some(c)=d.action.target(){
++            let n=committed_targets.entry((c.id,c.ty)).or_default();
++            if d.action.kind()==Kind::Sortie{n.1+=1;}else{n.0+=1;}
++        }}
+         for u in &frame.units {
+             if specialist_blocked.contains(&u.id.native)||u.id.session!=self.session||!f.own_types.contains(&(u.id,u.ty))||!f.auth.permits(u.id,Domain::Forces)
+                 ||state.active.contains_key(&u.id)||state.cooldown.contains_key(&u.id)
+                 ||self.l2.holder(&Resource::Actor(u.id)).is_some(){continue;}
+             for &c in &u.choices{
+                 if !u.admissible(frame,c.action){continue;}
+-                let facility=match c.action{Action::Launch{pad,..}=>Some((pad,Role::Building(Item::Aircraft))),
++                let facility=match c.action{Action::Launch{pad,..}|Action::Recover{pad}=>Some((pad,Role::Building(Item::Aircraft))),
+                     Action::Ferry{anchor,..}=>Some((anchor,Role::Yard)),_=>None};
+-                if facility.is_some_and(|(pad,role)|!f.assets.iter().any(|a|a.id==pad.id&&a.ty==pad.ty&&a.ready&&a.role==role)){continue;}
++                if facility.is_some_and(|(pad,role)|!f.assets.iter().any(|a|a.id==pad.id&&a.ty==pad.ty&&a.ready&&a.role==role
++                    &&(role==Role::Yard||a.cell==pad.at.cell))){continue;}
+                 if let Action::Ferry{anchor,..}=c.action{
+                     if state.ferry_goals.get(&u.id).is_some_and(|(p,cargo)|p!=&anchor||cargo!=&u.cargo){continue;}
+-                }
+-                if c.action.target().is_some_and(|t|committed_targets.contains(&t.id)||f.own_handles.contains(&t.id)){continue;}
++                    // Tracked M16 convoys may never fall back to a generic
++                    // nearest yard while the old anchor is missing.
++                    if let Some(t)=plans.iter().find(|t|t.site.mode==super::specialist::group::Mode::Ferry&&t.site.raw==u.id.native){
++                        if !t.travel||t.site.own!=Some(u.id)||t.site.ty!=u.ty||t.anchor!=Some(anchor)
++                            ||t.manifest().rows()!=u.cargo{continue;}
++                    }
++                    if single.is_some_and(|t|t.carrier.id.native==u.id.native&&(t.carrier.id!=u.id||t.carrier.ty!=u.ty||t.anchor!=anchor||u.cargo!=vec![(t.passenger.id.native,t.passenger.ty)])){continue;}
++                }
++                if let Action::Escort{convoy,..}=c.action{
++                    let Some(v)=frame.units.iter().find(|v|v.id==convoy.id&&v.ty==convoy.ty&&v.at==convoy.at)else{continue;};
++                    if !f.own_types.contains(&(v.id,v.ty))||!f.auth.permits(v.id,Domain::Forces)
++                        ||!plans.iter().any(|t|t.site.mode==super::specialist::group::Mode::Ferry&&t.travel
++                            &&t.site.own==Some(v.id)&&t.site.ty==v.ty&&t.anchor==Some(convoy.anchor)
++                            &&t.manifest().rows()==v.cargo)
++                        ||!f.assets.iter().any(|a|a.id==convoy.anchor.id&&a.ty==convoy.anchor.ty&&a.ready&&a.role==Role::Yard)
++                        ||state.active.values().any(|d|matches!(d.action,Action::Escort{convoy:old,..} if old.id==convoy.id)){continue;}
++                }
++                if let Action::Patrol{goal,..}=c.action{
++                    if state.visited.contains_key(&goal.cell)||state.patrol.get(&u.id).is_some_and(|p|p.goal!=goal)
++                        ||state.patrol.iter().any(|(id,p)|*id!=u.id&&distance(p.goal,goal)<=3){continue;}
++                }
++                if matches!(c.action,Action::Recover{..})
++                    &&!state.orphan.get(&u.id).is_some_and(|w|w.last==now&&now.saturating_sub(w.first)>=ORPHAN_DWELL){continue;}
++                if let Some(t)=c.action.target(){
++                    let defense=joint.is_some_and(|j|j.mode==joint::Mode::Defense&&j.target==t);
++                    if f.own_handles.contains(&t.id)||protected.contains(&t.id)&&!defense{continue;}
++                    if let Some(&(sea,air))=committed_targets.get(&(t.id,t.ty)){
++                        // A positive joint focus can reserve one air sortie and
++                        // up to two surface hulls. Non-joint retains M06's
++                        // exclusive target, not a guessed lethal damage budget.
++                        if !joint.is_some_and(|j|j.target==t)
++                            ||(if u.kind==Kind::Sortie{air>=1}else{sea>=2}){continue;}
++                    }
++                    if u.kind==Kind::Sortie&&state.failed_air.contains_key(&(u.ty,t.id,t.ty)){continue;}
++                }
+                 if c.action.post().is_some_and(|p|frame.units.iter().any(|v|v.id!=u.id&&v.at==p)){continue;}
+-                options.push((!c.action.target().is_some_and(|t|focus==Some((t.id,t.ty))),std::cmp::Reverse(c.utility),u.id,u,c.action));
++                let defense=c.action.target().is_some_and(|t|joint.is_some_and(|j|j.mode==joint::Mode::Defense&&j.target==t));
++                let jointed=c.action.target().is_some_and(|t|joint.is_some_and(|j|j.target==t));
++                let overdue=state.ferry_wait.get(&u.id).is_some_and(|at|now.saturating_sub(*at)>=180);
++                let priority=if defense{0}else if matches!(c.action,Action::Recover{..}){1}
++                    else if matches!(c.action,Action::Fire{..}){2}
++                    else if overdue&&matches!(c.action,Action::Ferry{..}){3}
++                    else if jointed||c.action.target().is_some_and(|t|focus==Some((t.id,t.ty))){4}
++                    else if matches!(c.action,Action::Launch{..}|Action::Sail{..}|Action::Ferry{..}){5}
++                    else if matches!(c.action,Action::Escort{..}){6}else{7};
++                options.push((priority,!jointed,std::cmp::Reverse(c.utility),u.id,u,c.action));
+             }
+         }
+-        options.sort_by_key(|&(priority,score,id,_,_)|(priority,score,id));
+-        for (_,_,id,u,action) in options{
++        options.sort_by_key(|&(priority,not_joint,score,id,_,_)|(priority,not_joint,score,id));
++        for (_,_,_,id,u,action) in options{
+             let order=Order::Mobility{ty:u.ty,at:u.at.cell,action};
+             let mut claims=Vec::new();
+             if let Some(p)=action.post(){claims.push(Resource::Shared(format!("combat.post:{}",p.cell.0)));}
+@@ -249,13 +424,17 @@
+             // owns its dock assignments. Only the sortie actor is leased.
+             let Ok(task)=self.l2.assign(TaskSpec{actor:id,domain:Domain::Forces,goal:order,
+                 claims,deadline:now.saturating_add(if u.kind==Kind::Sortie{1800}else{360}),
+-                no_progress_limit:if u.kind==Kind::Sortie{1200}else{240}},&f.auth,now)else{continue;};
++                no_progress_limit:if matches!(action,Action::Recover{..}){450}else if u.kind==Kind::Sortie{1200}else{240}},&f.auth,now)else{continue;};
+             let p=Proposal{task,revision:1,actor:id,domain:Domain::Forces,action:order};
+             let result=self.gateway.submit(&self.l2,&f.auth,now,p,sink);
+             if result==Submit::Submitted{
+-                if let Action::Ferry{anchor,..}=action{self.mobility.ferry_goals.insert(id,(anchor,u.cargo.clone()));}
++                if let Action::Ferry{anchor,..}=action{
++                    self.mobility.ferry_goals.insert(id,(anchor,u.cargo.clone()));self.mobility.ferry_wait.remove(&id);
++                }
++                if let Action::Patrol{goal,..}=action{self.mobility.patrol.entry(id).or_insert(PatrolDuty{goal,started:now});}
++                else if u.kind==Kind::Sea{self.mobility.patrol.remove(&id);}
+                 self.mobility.active.insert(id,Duty{task,ty:u.ty,action,order,sent:now,
+-                    ammo:u.native.ammo,cargo:u.cargo.clone(),confirmed:false,departed:false});
++                    ammo:u.native.ammo,cargo:u.cargo.clone(),confirmed:false,departed:false,last_sample:Some((u.at,u.native.ammo,now))});
+                 return (Report::Submitted,true);
+             }
+             self.l2.cancel(task);
+--- a/src/ra2/runtime/specialist/group.rs
++++ b/src/ra2/runtime/specialist/group.rs
+@@ -60,8 +60,23 @@
+             .expect("group members are unique and bounded")
+     }
+ }
++/// Current quote for diverting a traveling exact manifest after the old
++/// yard identity is positively absent from the complete own census.
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Diversion{pub site:Site,pub from:Pad,pub to:Pad,pub manifest:Manifest}
+ #[derive(Clone,Debug,Default)]
+-pub struct Frame{pub sites:Vec<Site>}
++pub struct Frame{pub sites:Vec<Site>,pub diversions:Vec<Diversion>}
++impl Diversion{
++    pub fn admissible(self,f:&HostSnapshot,t:Plan,site:Site)->bool{
++        t.site.mode==Mode::Ferry&&t.travel&&t.anchor==Some(self.from)&&self.site==site
++            &&site.same(t.site)&&site.valid(f)&&site.own==t.site.own&&site.hp>=60
++            &&site.cargo==Some(self.manifest)&&t.manifest()==self.manifest
++            &&self.manifest.len()>0&&self.from.id.native!=self.to.id.native
++            &&f.own_pages>0&&!f.own_types.iter().any(|(id,ty)|id.native==self.from.id.native&&*ty==self.from.ty)
++            &&distance(site.at,self.to.at)<=32&&anchor_live(f,self.to)
++            &&f.own_types.contains(&(self.to.id,self.to.ty))
++    }
++}
+ #[derive(Clone,Copy)]
+ struct Pending{
+     q:Choice,order:Order,task:TaskId,peer:Option<TaskId>,sent:Tick,
+@@ -202,7 +217,13 @@
+                 continue;
+             }
+             if mode==Mode::Ferry{
+-                let Some(anchor)=t.anchor.and_then(|a|super::rebound_anchor(f,a))else{continue;};
++                let anchor=if let Some(a)=t.anchor.and_then(|a|super::rebound_anchor(f,a)){a}
++                    else if frame.complete&&let Some(q)=frame.groups.diversions.iter().find(|q|q.admissible(f,t,*site))
++                        &&site.own.is_some_and(|id|self.l2.holder(&Resource::Actor(id)).is_none()){
++                        // Change only the destination. Preserve every manifest
++                        // member, travel state, and original start tick.
++                        q.to
++                    }else{continue;};
+                 let Some(id)=site.own else{continue;};
+                 t.anchor=Some(anchor);
+                 if t.travel||t.manifest().len()>=usize::from(t.want)||now.saturating_sub(t.started)>=240{
+--- a/src/ra2/runtime/theater.rs
++++ b/src/ra2/runtime/theater.rs
+@@ -142,7 +142,10 @@
+     fn focus(&self,now:Tick)->Option<Focus>{self.focus.filter(|(t,_)|*t==now).map(|(_,f)|f)}
+ }
+ impl Runtime{
+-    pub fn theater_focus(&self,now:Tick)->Option<(i64,i64)>{self.theater.focus(now).map(|f|(f.target.id,f.target.ty))}
++    pub fn theater_focus(&self,now:Tick)->Option<(i64,i64)>{
++        self.joint_focus(now).filter(|f|f.mode!=super::mobility::joint::Mode::SeaControl).map(|f|(f.target.id,f.target.ty))
++            .or_else(||self.theater.focus(now).map(|f|(f.target.id,f.target.ty)))
++    }
+     pub fn theater_relief(&self,now:Tick)->Option<Relief>{self.theater.goal.filter(|(t,_)|now>=*t&&now-*t<=1200).map(|(_,r)|r)}
+     pub fn theater_priority(&self)->Vec<ActorId>{self.theater.active.keys().copied().chain(self.theater.goal.iter().map(|(_,r)|r.actor)).collect()}
+     pub(super) fn theater_step(&mut self,f:&HostSnapshot,frame:&Frame,allow:bool,sink:&mut impl CommandSink<Order>)->(Report,bool){
+--- a/tests/runtime_m16.rs
++++ b/tests/runtime_m16.rs
+@@ -27,7 +27,7 @@
+         aux_production:Default::default(),autonomous:true,power:Some(100),now:1,auth,assets,offers:vec![],cash:0,
+         line:Line::Empty,site:None,district:None,front:None};
+     f.aux_production.specialists=Some(Frame{at:1,complete:true,actors,carriers:vec![],targets:vec![],choices:vec![],
+-        groups:group::Frame{sites:vec![site]}});f
++        groups:group::Frame{sites:vec![site],..Default::default()}});f
+ }
+ fn sf(f:&mut HostSnapshot)->&mut Frame{f.aux_production.specialists.as_mut().unwrap()}
+ fn tick(f:&mut HostSnapshot,d:u64){f.now+=d;f.stamp.tick=f.now;let now=f.now;sf(f).at=now;}
+--- /dev/null
++++ b/src/ra2/runtime/mobility/joint.rs
+@@ -0,0 +1,78 @@
++//! M17 current-evidence joint target director. This is a bounded allocation
++//! policy, not proof that a weapon can engage, that a ground unit has the same
++//! actual target, or that the theater has been conquered.
++use super::{Contact,TargetDomain,distance};
++use super::super::{campaign::Directive,theater::Frame,HostSnapshot,Runtime};
++use crate::core::*;
++use std::collections::BTreeSet;
++
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub enum Mode{Defense,ShoreSupport,SeaControl}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Focus{
++    pub at:Tick,pub mode:Mode,pub target:Contact,
++    /// Current local land fighters and attacking missions, not exact
++    /// per-target fire or a promise of damage.
++    pub land:u8,pub pressing:u8,
++}
++fn usable(c:Contact)->bool{c.id!=0&&c.ty!=0&&c.hp>0&&c.at.cell.0!=0}
++/// When campaign is absent, this is a projection hint only. The actual
++/// Runtime requires a current Commit/Cleanup directive for shore support.
++pub fn select(frame:&Frame,campaign:Option<&Directive>,protected:&BTreeSet<i64>,preview:bool)->Option<Focus>{
++    if let Some(d)=frame.defense().filter(|d|usable(d.target)&&d.target.domain!=TargetDomain::Air){
++        return Some(Focus{at:frame.at,mode:Mode::Defense,target:d.target,land:0,pressing:0});
++    }
++    if !frame.contacts_complete||!frame.fighters_complete||frame.force().is_none(){return None;}
++    let shore_allowed=preview||campaign.is_some_and(|c|c.at==frame.at&&c.advance());
++    if shore_allowed{
++        let shore=frame.contacts.iter().copied().filter(|c|usable(*c)&&c.domain==TargetDomain::Land
++            &&!protected.contains(&c.id)&& (preview||campaign.is_some_and(|d|d.targets.contains(&(c.id,c.ty)))))
++            .filter_map(|target|{
++                let local:Vec<_>=frame.fighters.iter().filter(|u|u.domain==TargetDomain::Land&&u.hp>=700
++                    &&distance(u.at,target.at)<=16).collect();
++                let pressing=local.iter().filter(|u|u.attacking).count();
++                let air_or_sea=frame.fighters.iter().any(|u|u.domain!=TargetDomain::Land&&u.hp>=800
++                    &&distance(u.at,target.at)<=32);
++                if local.len()<4||pressing<2||!air_or_sea{return None;}
++                let rank=campaign.and_then(|d|d.targets.iter().position(|&v|v==(target.id,target.ty))).unwrap_or(usize::MAX);
++                Some(((rank,!target.building,std::cmp::Reverse(pressing),std::cmp::Reverse(local.len()),target.id),
++                    Focus{at:frame.at,mode:Mode::ShoreSupport,target,land:local.len().min(255) as u8,pressing:pressing.min(255) as u8}))
++            }).min_by_key(|x|x.0).map(|x|x.1);
++        if shore.is_some(){return shore;}
++    }
++    frame.contacts.iter().copied().filter(|c|usable(*c)&&c.domain==TargetDomain::Sea&&!protected.contains(&c.id))
++        .filter_map(|target|{
++            let sea=frame.fighters.iter().filter(|u|u.domain==TargetDomain::Sea&&u.hp>=700&&distance(u.at,target.at)<=24).count();
++            if sea<2{return None;}
++            Some(((std::cmp::Reverse(sea),target.id),Focus{at:frame.at,mode:Mode::SeaControl,target,land:0,pressing:0}))
++        }).min_by_key(|x|x.0).map(|x|x.1)
++}
++impl Runtime{
++    pub fn joint_focus(&self,now:Tick)->Option<Focus>{self.mobility.joint.filter(|f|f.at==now)}
++    pub(in crate::ra2::runtime) fn refresh_joint(&mut self,f:&HostSnapshot){
++        self.mobility.joint=None;
++        let Some(frame)=f.aux_production.theater.as_ref().filter(|t|t.at==f.now&&f.stamp.tick==f.now
++            &&f.own_pages>0&&t.cores.iter().all(|c|c.live(f))
++            &&t.contacts.iter().all(|c|!f.own_handles.contains(&c.id))
++            &&t.fighters.iter().all(|u|f.own_types.contains(&(u.id,u.ty))))else{return;};
++        let mut current=frame.clone();
++        let blocked=self.specialist_blocked();
++        // A read-only sample of an unauthorized or already tasked formation
++        // must not create a new offensive joint force witness.
++        current.fighters.retain(|u|f.auth.permits(u.id,Domain::Forces)&&!blocked.contains(&u.id.native));
++        let protected=self.mobility_protected(f);
++        let d=self.campaign_directive(f.now);
++        self.mobility.joint=select(&current,d.as_ref(),&protected,false);
++    }
++    pub(super) fn mobility_protected(&self,f:&HostSnapshot)->BTreeSet<i64>{
++        let mut p:BTreeSet<_>=self.specialist_targets().into_iter().map(|t|t.raw).collect();
++        p.extend(self.group_sites().into_iter().map(|s|s.raw));
++        if let Some(t)=&f.aux_production.theater{
++            p.extend(t.contacts.iter().filter(|c|self.l2.holder(&Resource::Shared(format!("specialist.target:{}",c.id))).is_some()).map(|c|c.id));
++        }
++        if let Some(t)=&f.aux_production.operations{
++            p.extend(t.contacts.iter().filter(|c|self.l2.holder(&Resource::Shared(format!("specialist.target:{}",c.id))).is_some()).map(|c|c.id));
++        }
++        p
++    }
++}
+--- /dev/null
++++ b/tests/runtime_m17.rs
+@@ -0,0 +1,219 @@
++//! M17 mobility fixtures: deterministic policy and mock sink only, not S2.
++use skylyn::{core::*,ra2::{CellKey,l0::plan_policy::BuildPlanItem as Item,
++    runtime::{Asset,AuxiliaryLines,HostSnapshot,Line,Order,Report,Role,Runtime,
++        mobility::{self as m,Action,Choice,Contact,Frame,Intent,Kind,Native,Pad,TargetDomain,Unit},
++        front::rotation::Post}}};
++
++fn id(n:i64)->ActorId{ActorId{session:1,native:n,incarnation:n as u64}}
++fn p(x:u16,y:u16)->Post{Post{cell:CellKey(1+i64::from(x)+512*i64::from(y)),xy:(x,y)}}
++fn c(n:i64,x:u16,y:u16)->Contact{Contact{id:n,ty:900+n,at:p(x,y),hp:300,domain:TargetDomain::Sea,building:false}}
++fn pad()->Pad{Pad{id:id(7),ty:7,at:p(4,4)}}
++fn anchor()->Pad{Pad{id:id(8),ty:8,at:p(22,10)}}
++fn native()->Native{Native{intent:Intent::Idle,target:0,destination:0,landed:true,ammo:0,capacity:0,
++    ready:true,hp:100,passengers:0,zone:3}}
++fn unit(n:i64,kind:Kind,from:Post,action:Action)->Unit{
++    let mut u=Unit{id:id(n),ty:70,at:from,kind,native:native(),pad:None,
++        cargo_complete:false,cargo:vec![],choices:vec![Choice{action,utility:100}]};
++    if kind==Kind::Sortie{u.native.capacity=2;u.native.ammo=2;u.pad=Some(pad());}
++    if kind==Kind::Ferry{u.native.passengers=2;u.cargo_complete=true;u.cargo=vec![(81,81),(82,82)];}
++    u
++}
++fn frame(units:Vec<Unit>,contacts:Vec<Contact>)->HostSnapshot{
++    let assets:Vec<_>=[Role::Yard,Role::Building(Item::Power),Role::Building(Item::Barracks),
++        Role::Building(Item::Refinery),Role::Building(Item::Weapons),Role::Truck,Role::Building(Item::Aircraft),Role::Yard]
++        .into_iter().enumerate().map(|(i,role)|Asset{id:id(i as i64+1),ty:i as i64+1,role,
++            cell:if i==6{pad().at.cell}else if i==7{p(22,14).cell}else{p(1,10).cell},ready:true,radar:false}).collect();
++    let own_handles=assets.iter().map(|a|a.id.native).chain(units.iter().map(|u|u.id.native)).collect();
++    let own_types=assets.iter().map(|a|(a.id,a.ty)).chain(units.iter().map(|u|(u.id,u.ty))).collect();
++    let auth=Authority{epoch:1,allowed:assets.iter().map(|a|(a.id,Domain::Production))
++        .chain(units.iter().map(|u|(u.id,Domain::Forces))).collect()};
++    let mut f=HostSnapshot{stamp:snapshot::SnapshotStamp{tick:1,revision:1,host_generation:Fact::Unknown},
++        own_handles,own_pages:1,own_types,auxiliary:AuxiliaryLines::default(),native_land:None,defense:Default::default(),
++        aux_production:Default::default(),autonomous:true,power:Some(100),now:1,auth,assets,offers:vec![],cash:0,
++        line:Line::Empty,site:None,district:None,front:None};
++    f.aux_production.operations=Some(Frame{observed_at:1,complete:true,contacts,units});f
++}
++fn op(f:&mut HostSnapshot)->&mut Frame{f.aux_production.operations.as_mut().unwrap()}
++fn u(f:&mut HostSnapshot)->&mut Unit{&mut op(f).units[0]}
++fn tick(f:&mut HostSnapshot,delta:u64){f.now+=delta;f.stamp.tick=f.now;let now=f.now;op(f).observed_at=now;}
++#[derive(Default)]
++struct Sink{orders:Vec<(ActorId,Order)>,reject:bool}
++impl CommandSink<Order> for Sink{fn submit(&mut self,id:ActorId,action:&Order)->bool{
++    self.orders.push((id,*action));!self.reject
++}}
++fn fire_frame()->HostSnapshot{let c=c(91,10,10);frame(vec![unit(20,Kind::Sea,p(8,10),Action::Fire{target:c})],vec![c])}
++fn sail_frame()->HostSnapshot{let c=c(91,20,10);frame(vec![unit(20,Kind::Sea,p(8,10),Action::Sail{target:c,post:p(12,10)})],vec![c])}
++fn launch_frame()->HostSnapshot{let mut c=c(91,22,10);c.domain=TargetDomain::Land;c.building=true;
++    frame(vec![unit(20,Kind::Sortie,pad().at,Action::Launch{target:c,pad:pad()})],vec![c])}
++fn ferry_frame()->HostSnapshot{frame(vec![unit(20,Kind::Ferry,p(8,10),Action::Ferry{anchor:anchor(),post:p(12,10)})],vec![])}
++
++use skylyn::ra2::{l0::campaign_policy::Phase,runtime::{campaign::{Directive,Mode as CampaignMode},theater::{self as t,Fighter,Core},
++    mobility::joint::{self,Mode as JointMode}}};
++use std::collections::{BTreeMap,BTreeSet};
++fn patrol_frame()->HostSnapshot{
++    frame(vec![unit(20,Kind::Sea,p(8,10),Action::Patrol{goal:p(20,10),post:p(12,10)})],vec![])
++}
++fn orphan_frame()->HostSnapshot{
++    let mut a=unit(20,Kind::Sortie,p(12,10),Action::Recover{pad:pad()});
++    a.native.landed=false;a.native.ammo=0;a.pad=None;
++    frame(vec![a],vec![])
++}
++fn fighter(n:i64,domain:TargetDomain,at:Post,attacking:bool)->Fighter{
++    Fighter{id:id(n),ty:70,at,domain,hp:1000,cost:1000,idle:!attacking,attacking}
++}
++fn shore()->(t::Frame,Directive){
++    let mut target=c(95,40,10);target.domain=TargetDomain::Land;target.building=true;
++    let mut fighters=(20..24).map(|n|fighter(n,TargetDomain::Land,p(33,10),n<22)).collect::<Vec<_>>();
++    fighters.push(fighter(24,TargetDomain::Sea,p(34,10),false));
++    let frame=t::Frame{at:10,contacts_complete:true,fighters_complete:true,contacts:vec![target],fighters,..Default::default()};
++    let d=Directive{at:10,phase:Phase::Commit,mode:CampaignMode::Commit,targets:vec![(target.id,target.ty)],
++        owners:BTreeMap::new(),size:10,minimum:8};
++    (frame,d)
++}
++#[test]
++fn shore_support_needs_current_campaign_and_pressure(){
++    let (mut f,d)=shore();let protected=BTreeSet::new();
++    assert_eq!(joint::select(&f,Some(&d),&protected,false).unwrap().mode,JointMode::ShoreSupport);
++    assert!(joint::select(&f,None,&protected,false).is_none());
++    let mut old=d.clone();old.at=9;
++    assert!(joint::select(&f,Some(&old),&protected,false).is_none());
++    f.fighters[0].attacking=false;
++    assert!(joint::select(&f,Some(&d),&protected,false).is_none());
++}
++#[test]
++fn shore_support_respects_specialist_target_and_partial_force(){
++    let (mut f,d)=shore();let protected=BTreeSet::from([95]);
++    assert!(joint::select(&f,Some(&d),&protected,false).is_none());
++    f.fighters_complete=false;
++    assert!(joint::select(&f,Some(&d),&BTreeSet::new(),false).is_none());
++}
++#[test]
++fn visible_core_defense_can_override_partial_offense(){
++    let (mut f,d)=shore();f.contacts_complete=false;f.fighters_complete=false;
++    f.cores.push(Core{id:id(1),ty:1,at:p(39,10),role:Role::Yard});
++    let focus=joint::select(&f,Some(&d),&BTreeSet::new(),false).unwrap();
++    assert_eq!(focus.mode,JointMode::Defense);assert_eq!(focus.target.id,95);
++}
++#[test]
++fn sea_control_needs_two_current_local_hulls(){
++    let mut f=t::Frame{at:1,contacts_complete:true,fighters_complete:true,contacts:vec![c(91,30,10)],
++        fighters:vec![fighter(20,TargetDomain::Sea,p(25,10),false),fighter(21,TargetDomain::Sea,p(25,11),false)],..Default::default()};
++    assert_eq!(joint::select(&f,None,&BTreeSet::new(),false).unwrap().mode,JointMode::SeaControl);
++    f.fighters[1].hp=699;assert!(joint::select(&f,None,&BTreeSet::new(),false).is_none());
++}
++#[test]
++fn actual_joint_focus_admits_two_hulls_but_not_third(){
++    let target=c(91,40,10);
++    let mut f=frame((20..23).map(|n|unit(n,Kind::Sea,p(35,n as u16),Action::Fire{target})).collect(),vec![target]);
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    for _ in 0..3{
++        f.aux_production.theater=Some(t::Frame{at:f.now,contacts_complete:true,fighters_complete:true,contacts:vec![target],
++            fighters:(20..23).map(|n|fighter(n,TargetDomain::Sea,p(35,n as u16),false)).collect(),..Default::default()});
++        r.advance(&f,&mut s);
++        assert_eq!(r.joint_focus(f.now).map(|j|j.mode),Some(JointMode::SeaControl));
++        tick(&mut f,60);
++    }
++    assert_eq!(s.orders.len(),2);assert_eq!(r.mobility_priority().len(),2);
++    assert!(r.joint_focus(f.now).is_none());
++}
++#[test]
++fn exclusive_non_joint_contact_remains_single(){
++    let target=c(91,40,10);
++    let mut f=frame((20..22).map(|n|unit(n,Kind::Sea,p(35,n as u16),Action::Fire{target})).collect(),vec![target]);
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);tick(&mut f,60);r.advance(&f,&mut s);assert_eq!(s.orders.len(),1);
++}
++#[test]
++fn patrol_is_position_only_and_needs_complete_sample(){
++    let mut f=patrol_frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    op(&mut f).complete=false;r.advance(&f,&mut s);assert!(s.orders.is_empty());
++    tick(&mut f,60);op(&mut f).complete=true;r.advance(&f,&mut s);
++    assert_eq!(s.orders.len(),1);assert_eq!(r.mobility_patrol_goals(f.now),vec![(id(20),p(20,10))]);
++    assert!(matches!(s.orders[0].1,Order::Mobility{action:Action::Patrol{..},..}));
++}
++#[test]
++fn patrol_requires_exact_arrival_and_marks_revisit_only_at_goal(){
++    let mut f=patrol_frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);
++    for (x,next) in [(12,16),(16,20)]{
++        tick(&mut f,60);u(&mut f).at=p(x,10);u(&mut f).choices.clear();r.advance(&f,&mut s);
++        assert!(r.mobility_patrol_recent(f.now).is_empty());
++        tick(&mut f,60);u(&mut f).choices=vec![Choice{action:Action::Patrol{goal:p(20,10),post:p(next,10)},utility:80}];
++        r.advance(&f,&mut s);
++    }
++    tick(&mut f,60);u(&mut f).at=p(20,10);u(&mut f).choices.clear();r.advance(&f,&mut s);
++    assert!(r.mobility_patrol_goals(f.now).is_empty());assert_eq!(r.mobility_patrol_recent(f.now),vec![p(20,10)]);
++}
++#[test]
++fn orphan_recovery_requires_repeated_stationary_current_witness(){
++    let mut f=orphan_frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);assert!(s.orders.is_empty());
++    tick(&mut f,60);r.advance(&f,&mut s);assert!(s.orders.is_empty());
++    tick(&mut f,60);r.advance(&f,&mut s);
++    assert_eq!(s.orders.len(),1);assert!(matches!(s.orders[0].1,Order::Mobility{action:Action::Recover{..},..}));
++}
++#[test]
++fn orphan_watch_gap_or_motion_resets_dwell(){
++    let mut f=orphan_frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);tick(&mut f,181);r.advance(&f,&mut s);
++    tick(&mut f,120);u(&mut f).at=p(13,10);r.advance(&f,&mut s);
++    assert!(s.orders.is_empty());tick(&mut f,120);r.advance(&f,&mut s);assert_eq!(s.orders.len(),1);
++}
++#[test]
++fn orphan_enter_and_landing_without_reload_are_not_completion(){
++    let mut f=orphan_frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);tick(&mut f,120);r.advance(&f,&mut s);
++    tick(&mut f,60);u(&mut f).native.intent=Intent::Return;u(&mut f).native.destination=pad().id.native;
++    u(&mut f).choices.clear();r.advance(&f,&mut s);assert_eq!(r.mobility_priority(),vec![id(20)]);
++    tick(&mut f,60);u(&mut f).native.intent=Intent::Idle;u(&mut f).native.destination=0;
++    u(&mut f).native.landed=true;u(&mut f).at=pad().at;u(&mut f).pad=Some(pad());r.advance(&f,&mut s);
++    assert_eq!(r.mobility_priority(),vec![id(20)]);
++    tick(&mut f,60);u(&mut f).native.ammo=2;r.advance(&f,&mut s);assert!(r.mobility_priority().is_empty());
++}
++#[test]
++fn orphan_recovery_rejects_missing_or_wrong_airport(){
++    let mut f=orphan_frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);tick(&mut f,120);f.assets.iter_mut().find(|a|a.id==pad().id).unwrap().ready=false;
++    r.advance(&f,&mut s);assert!(s.orders.is_empty());
++    tick(&mut f,60);f.assets.iter_mut().find(|a|a.id==pad().id).unwrap().ready=true;
++    let wrong=Pad{at:p(5,4),..pad()};u(&mut f).choices[0].action=Action::Recover{pad:wrong};
++    r.advance(&f,&mut s);assert!(s.orders.is_empty());
++}
++#[test]
++fn launch_hold_is_released_after_witnessed_orphan_not_marked_success(){
++    let mut f=launch_frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);
++    tick(&mut f,60);u(&mut f).native.intent=Intent::Attack;u(&mut f).native.target=91;
++    u(&mut f).native.ammo=1;u(&mut f).native.landed=false;u(&mut f).pad=None;u(&mut f).choices.clear();r.advance(&f,&mut s);
++    tick(&mut f,60);u(&mut f).native.intent=Intent::Idle;u(&mut f).native.target=0;r.advance(&f,&mut s);
++    tick(&mut f,120);r.advance(&f,&mut s);
++    assert!(r.mobility_priority().is_empty());assert_eq!(s.orders.len(),1);
++}
++#[test]
++fn recovery_escape_may_exit_current_disc_but_not_enter_new_one(){
++    let h=[(p(8,10),4)];
++    assert!(m::escape_clear(p(10,10),p(16,10),&h));
++    assert!(!m::escape_clear(p(10,10),p(1,10),&h));
++    assert!(!m::escape_clear(p(10,10),p(11,10),&h));
++    assert!(!m::escape_clear(p(10,10),p(16,10),&[(p(8,10),4),(p(14,10),1)]));
++}
++#[test]
++fn incomplete_manifest_is_unknown_not_a_cargo_change(){
++    let mut f=ferry_frame();let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    r.advance(&f,&mut s);tick(&mut f,60);
++    u(&mut f).cargo_complete=false;u(&mut f).cargo.clear();u(&mut f).choices.clear();
++    r.advance(&f,&mut s);assert_eq!(r.mobility_priority(),vec![id(20)]);assert_eq!(r.mobility_ferry_goals(),vec![(id(20),anchor())]);
++}
++#[test]
++fn joint_focus_breaks_ties_inside_direct_fire_priority_class(){
++    let focus=c(91,40,10);let different=c(92,70,10);
++    let mut a=unit(20,Kind::Sea,p(35,10),Action::Fire{target:focus});
++    a.choices.push(Choice{action:Action::Fire{target:different},utility:10000});
++    let mut b=unit(21,Kind::Sea,p(35,11),Action::Fire{target:focus});b.choices.clear();
++    let mut f=frame(vec![a,b],vec![focus,different]);
++    f.aux_production.theater=Some(t::Frame{at:f.now,contacts_complete:true,fighters_complete:true,
++        contacts:vec![focus,different],fighters:vec![fighter(20,TargetDomain::Sea,p(35,10),false),
++            fighter(21,TargetDomain::Sea,p(35,11),false)],..Default::default()});
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);
++    assert!(matches!(s.orders[0].1,Order::Mobility{action:Action::Fire{target},..} if target==focus));
++}
+--- /dev/null
++++ b/tests/runtime_m17_group.rs
+@@ -0,0 +1,142 @@
++//! M17 exact manifest diversion and escort fixtures (mock sink).
++use skylyn::{core::*,ra2::{CellKey,l0::plan_policy::BuildPlanItem as Item,
++    runtime::{Asset,AuxiliaryLines,HostSnapshot,Line,Order,Report,Role,Runtime,
++        specialist::{*,group::{Mode,Site,Manifest,Quote}},mobility::Pad,front::rotation::Post}}};
++fn id(n:i64)->ActorId{ActorId{session:1,native:n,incarnation:n as u64}}
++fn p(x:u16,y:u16)->Post{Post{cell:CellKey(1+i64::from(x)+512*i64::from(y)),xy:(x,y)}}
++fn who(n:i64)->Identity{Identity{id:id(n),ty:100+n}}
++fn anchor()->Pad{Pad{id:id(8),ty:8,at:p(22,10)}}
++fn actor(n:i64,k:Kind,at:Post)->Actor{Actor{who:who(n),at,kind:k,intent:Intent::Idle,target:0,destination:0,hp:100}}
++fn manifest(raws:&[i64])->Manifest{Manifest::new(raws.iter().map(|&n|(n,who(n).ty)).collect()).unwrap()}
++fn neutral()->Site{Site{mode:Mode::Garrison,raw:90,ty:190,owner:2,at:p(9,10),own:None,hp:100,cargo:None,space:-1}}
++fn owned(mode:Mode,raws:&[i64],hp:u16,at:Post)->Site{
++    Site{mode,raw:90,ty:190,owner:1,at,own:Some(id(90)),hp,cargo:Some(manifest(raws)),space:5-raws.len() as i64}
++}
++fn setup(actors:Vec<Actor>,site:Site)->HostSnapshot{
++    let assets:Vec<_>=[Role::Yard,Role::Building(Item::Power),Role::Building(Item::Barracks),
++        Role::Building(Item::Refinery),Role::Building(Item::Weapons),Role::Truck,Role::Building(Item::Aircraft),Role::Yard]
++        .into_iter().enumerate().map(|(i,role)|Asset{id:id(i as i64+1),ty:i as i64+1,role,
++            cell:if i==7{p(22,14).cell}else{p(1,10).cell},ready:true,radar:false}).collect();
++    let people=actors.iter().map(|a|a.who).chain(site.own.map(|id|Identity{id,ty:site.ty})).collect::<Vec<_>>();
++    let own_handles=assets.iter().map(|a|a.id.native).chain(people.iter().map(|a|a.id.native)).collect();
++    let own_types=assets.iter().map(|a|(a.id,a.ty)).chain(people.iter().map(|a|(a.id,a.ty))).collect();
++    let auth=Authority{epoch:1,allowed:assets.iter().map(|a|(a.id,Domain::Production))
++        .chain(people.iter().map(|a|(a.id,Domain::Forces))).collect()};
++    let mut f=HostSnapshot{stamp:snapshot::SnapshotStamp{tick:1,revision:1,host_generation:Fact::Unknown},
++        own_handles,own_pages:1,own_types,auxiliary:AuxiliaryLines::default(),native_land:None,defense:Default::default(),
++        aux_production:Default::default(),autonomous:true,power:Some(100),now:1,auth,assets,offers:vec![],cash:0,
++        line:Line::Empty,site:None,district:None,front:None};
++    f.aux_production.specialists=Some(Frame{at:1,complete:true,actors,carriers:vec![],targets:vec![],choices:vec![],
++        groups:group::Frame{sites:vec![site],..Default::default()}});f
++}
++fn sf(f:&mut HostSnapshot)->&mut Frame{f.aux_production.specialists.as_mut().unwrap()}
++fn tick(f:&mut HostSnapshot,d:u64){f.now+=d;f.stamp.tick=f.now;let now=f.now;sf(f).at=now;}
++fn rt()->Runtime{let mut r=Runtime::new(1,1,1);r.set_transport_events(true);r.set_spy_events(true);r}
++#[derive(Default)]struct Sink(Vec<(ActorId,Order)>);
++impl CommandSink<Order> for Sink{fn submit(&mut self,id:ActorId,action:&Order)->bool{self.0.push((id,*action));true}}
++fn away(f:&mut HostSnapshot,raw:i64){
++    f.own_handles.retain(|&n|n!=raw);f.own_types.retain(|(id,_)|id.native!=raw);
++    f.auth.allowed.retain(|(id,_)|id.native!=raw);sf(f).actors.retain(|a|a.who.id.native!=raw);
++}
++fn show_site(f:&mut HostSnapshot,site:Site){
++    f.own_handles.retain(|&n|n!=site.raw);f.own_types.retain(|(id,_)|id.native!=site.raw);
++    f.auth.allowed.retain(|(id,_)|id.native!=site.raw);
++    if let Some(id)=site.own{f.own_handles.push(site.raw);f.own_types.push((id,site.ty));f.auth.allowed.insert((id,Domain::Forces));}
++    sf(f).groups.sites=vec![site];sf(f).choices.clear();
++}
++fn board(f:&mut HostSnapshot,raw:i64,want:u8){
++    let site=sf(f).groups.sites[0];let a=*sf(f).actors.iter().find(|a|a.who.id.native==raw).unwrap();
++    let q=Quote{site,anchor:(site.mode==Mode::Ferry).then_some(anchor()),want};
++    sf(f).choices=vec![Choice{who:a.who,at:a.at,action:Action::GroupBoard{q},utility:2000}];
++}
++fn unload(f:&mut HostSnapshot,want:u8){
++    let site=sf(f).groups.sites[0];let q=Quote{site,anchor:(site.mode==Mode::Ferry).then_some(anchor()),want};
++    sf(f).choices=vec![Choice{who:Identity{id:site.own.unwrap(),ty:site.ty},at:site.at,action:Action::GroupUnload{q},utility:3000}];
++}
++fn event(at:u64,raw:i64,k:Transfer,mode:Mode,space:i64)->TransferEvent{
++    TransferEvent{at,kind:k,passenger:raw,carrier:90,space,garrison:mode==Mode::Garrison}
++}
++fn returned(f:&mut HostSnapshot,raw:i64,k:Kind,at:Post,fresh:bool){
++    let mut a=actor(raw,k,at);if fresh{a.who.id.incarnation+=999;}
++    f.own_handles.push(raw);f.own_types.push((a.who.id,a.who.ty));f.auth.allowed.insert((a.who.id,Domain::Forces));sf(f).actors.push(a);
++}
++fn garrison()->HostSnapshot{
++    let mut f=setup(vec![actor(20,Kind::Infantry,p(8,10)),actor(21,Kind::Infantry,p(9,9))],neutral());
++    board(&mut f,20,2);f
++}
++fn convoy()->HostSnapshot{
++    let mut f=setup(vec![actor(20,Kind::Engineer,p(8,10)),actor(21,Kind::Spy,p(9,9))],owned(Mode::Ferry,&[],100,p(9,10)));
++    board(&mut f,20,2);f
++}
++fn fill(f:&mut HostSnapshot,r:&mut Runtime,s:&mut Sink,mode:Mode){
++    assert_eq!(r.advance(f,s),Report::Submitted);
++    tick(f,120);away(f,20);show_site(f,owned(mode,&[20],100,p(9,10)));
++    assert!(r.transport_event(event(f.now-1,20,Transfer::Entered,mode,1)));
++    assert_eq!(r.advance(f,s),Report::Observed);
++    tick(f,120);board(f,21,2);
++    assert_eq!(r.advance(f,s),Report::Submitted);
++    tick(f,120);away(f,21);show_site(f,owned(mode,&[20,21],100,p(9,10)));
++    assert!(r.transport_event(event(f.now-1,21,Transfer::Entered,mode,if mode==Mode::Garrison{2}else{1})));
++    assert_eq!(r.advance(f,s),Report::Observed);assert_eq!(r.group_plans()[0].manifest(),manifest(&[20,21]));
++}
++use skylyn::ra2::runtime::{mobility as m,specialist::group::Diversion};
++fn remove_yard(f:&mut HostSnapshot){
++    let a=anchor().id;f.assets.retain(|x|x.id!=a);f.own_types.retain(|(id,_)|*id!=a);
++    f.own_handles.retain(|&raw|raw!=a.native);f.auth.allowed.retain(|(id,_)|*id!=a);
++}
++fn alternate()->Pad{Pad{id:id(1),ty:1,at:p(4,10)}}
++fn sailing()->(HostSnapshot,Runtime,Sink){
++    let mut f=convoy();let mut r=rt();let mut s=Sink::default();fill(&mut f,&mut r,&mut s,Mode::Ferry);
++    assert!(r.group_plans()[0].travel);(f,r,s)
++}
++fn diversion(f:&mut HostSnapshot)->Diversion{
++    let site=sf(f).groups.sites[0];Diversion{site,from:anchor(),to:alternate(),manifest:manifest(&[20,21])}
++}
++fn native()->m::Native{m::Native{intent:m::Intent::Idle,target:0,destination:0,landed:true,ammo:0,capacity:0,
++    ready:true,hp:100,passengers:0,zone:7}}
++#[test]
++fn positive_destroyed_yard_diversion_preserves_exact_group(){
++    let (mut f,mut r,mut s)=sailing();let old=r.group_plans()[0];remove_yard(&mut f);
++    tick(&mut f,120);let q=diversion(&mut f);sf(&mut f).groups.diversions=vec![q];
++    r.advance(&f,&mut s);
++    let new=r.group_plans()[0];assert_eq!(new.anchor,Some(alternate()));
++    assert_eq!(new.members,old.members);assert_eq!(new.started,old.started);assert!(new.travel);
++    assert_eq!(r.mobility_ferry_goals(),vec![(id(90),alternate())]);assert_eq!(s.0.len(),2);
++}
++#[test]
++fn diversion_needs_complete_observation_original_loss_and_exact_manifest(){
++    let (mut f,r,_)=sailing();let t=r.group_plans()[0];let q=diversion(&mut f);
++    assert!(!q.admissible(&f,t,q.site));remove_yard(&mut f);assert!(q.admissible(&f,t,q.site));
++    let wrong=Diversion{manifest:manifest(&[20]),..q};assert!(!wrong.admissible(&f,t,q.site));
++    f.own_pages=0;assert!(!q.admissible(&f,t,q.site));
++}
++fn carrier()->m::Unit{
++    let mut n=native();n.passengers=2;
++    m::Unit{id:id(90),ty:190,at:p(9,10),kind:m::Kind::Ferry,native:n,pad:None,
++        cargo_complete:true,cargo:manifest(&[20,21]).rows(),choices:vec![]}
++}
++#[test]
++fn lost_anchor_cannot_fall_back_to_generic_ferry_choice(){
++    let (mut f,mut r,mut s)=sailing();remove_yard(&mut f);tick(&mut f,120);
++    let mut v=carrier();v.choices.push(m::Choice{action:m::Action::Ferry{anchor:alternate(),post:p(5,10)},utility:100});
++    f.aux_production.operations=Some(m::Frame{observed_at:f.now,complete:true,contacts:vec![],units:vec![v]});
++    r.advance(&f,&mut s);assert_eq!(s.0.len(),2);assert_eq!(r.group_plans()[0].anchor,Some(anchor()));
++}
++#[test]
++fn escort_moves_only_hull_for_current_exact_traveling_convoy(){
++    let (mut f,mut r,mut s)=sailing();tick(&mut f,120);
++    let v=carrier();let c=m::Convoy{id:v.id,ty:v.ty,at:v.at,anchor:anchor()};
++    let a=m::Unit{id:id(30),ty:130,at:p(1,10),kind:m::Kind::Sea,native:native(),pad:None,
++        cargo_complete:false,cargo:vec![],choices:vec![m::Choice{action:m::Action::Escort{convoy:c,post:p(5,10)},utility:600}]};
++    f.own_handles.push(30);f.own_types.push((a.id,a.ty));f.auth.allowed.insert((a.id,Domain::Forces));
++    f.aux_production.operations=Some(m::Frame{observed_at:f.now,complete:true,contacts:vec![],units:vec![v,a]});
++    r.advance(&f,&mut s);assert_eq!(s.0.len(),3);
++    assert!(matches!(s.0[2],(actor,Order::Mobility{action:m::Action::Escort{..},..}) if actor==id(30)));
++    assert_eq!(r.group_plans()[0].manifest(),manifest(&[20,21]));
++}
++#[test]
++fn partial_specialist_scan_cannot_install_diversion(){
++    let (mut f,mut r,mut s)=sailing();remove_yard(&mut f);tick(&mut f,120);
++    let q=diversion(&mut f);sf(&mut f).groups.diversions=vec![q];sf(&mut f).complete=false;
++    r.advance(&f,&mut s);assert_eq!(r.group_plans()[0].anchor,Some(anchor()));
++}
+--- /dev/null
++++ b/tools/m17_acceptance.py
+@@ -0,0 +1,125 @@
++#!/usr/bin/env python3
++"""Cumulative M17 S0/S1 gates; S2 native effects and S3 parity never inferred."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import sys
++import time
++
++ROOT = Path(__file__).resolve().parents[1]
++SDK = ROOT / "migration2/reference/sdk/src/sys.rs"
++def sha(path):
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++from m12_wasm_abi import inspect_full
++
++class Gates:
++    def __init__(self, output):
++        output.mkdir(parents=True, exist_ok=False)
++        self.output = output
++        self.rows = {}
++    def record(self, name, status, command=None, code=None, detail="", log=""):
++        path = self.output / (name + ".log")
++        with path.open("x", encoding="utf-8") as f:
++            f.write(log)
++        self.rows[name] = {"status":status, "command":command, "exit_code":code,
++                           "detail":detail, "log":path.name, "log_sha256":sha(path)}
++    def run(self, name, cmd, *, cwd=ROOT, env=None):
++        cmd = list(map(str, cmd))
++        try:
++            p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
++                               stderr=subprocess.STDOUT, text=True, errors="replace",
++                               timeout=1800, check=False)
++            status = "PASS" if p.returncode == 0 else "FAIL"
++            self.record(name,status,cmd,p.returncode,log=p.stdout)
++        except FileNotFoundError as e:
++            self.record(name,"BLOCKED",cmd,detail=str(e),log=str(e)+"\n")
++        except subprocess.TimeoutExpired as e:
++            log=e.stdout or b""
++            if isinstance(log, bytes):
++                log=log.decode("utf-8",errors="replace")
++            self.record(name,"FAIL",cmd,detail="timeout (1800 s)",log=log)
++        except OSError as e:
++            self.record(name,"BLOCKED",cmd,detail=str(e),log=str(e)+"\n")
++        print(f"{name}: {self.rows[name]['status']}", flush=True)
++        return self.rows[name]["status"]
++    def wasm(self,name,path,world,exports):
++        try:
++            result=inspect_full(path.read_bytes(),world,exports)
++            result.update(path=str(path),sha256=sha(path),bytes=path.stat().st_size)
++            self.record(name,"PASS",detail="WASM32 import and exported callback signature/index checks; not native execution",
++                        log=json.dumps(result,indent=2)+"\n")
++        except (OSError,ValueError) as e:
++            self.record(name,"FAIL",detail=str(e),log=str(e)+"\n")
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--sdk",required=True,type=Path)
++    p.add_argument("--engine",required=True,type=Path)
++    p.add_argument("--output",required=True,type=Path,help="new directory; never overwrite evidence")
++    p.add_argument("--stage",choices=("s0","s1"),default="s0")
++    p.add_argument("--offline",action="store_true",help="add --offline to Cargo commands")
++    a=p.parse_args()
++    sdk,engine=a.sdk.resolve(),a.engine.resolve()
++    if not sdk.is_file() or not engine.is_file():
++        p.error("both exact reference ZIPs must exist")
++    g=Gates(a.output.resolve())
++    py=[sys.executable,"-B"]
++    g.run("archive_boundary",py+["tools/verify_extraction.py"])
++    g.run("python_regressions",py+["-m","unittest","discover","-s","tools","-p","test_*.py","-v"])
++    for tag in ("m03c","m03d","m03e"):
++        g.run(tag,py+[f"tools/verify_{tag}_native_contract.py",engine,sdk])
++    for tag in ("m03f","m03g","m04","m05","m06"):
++        g.run(tag,py+[f"tools/verify_{tag}_source.py"])
++    for tag in ("m07","m08","m09","m10","m12","m13","m14","m15","m16","m17"):
++        g.run(tag,py+[f"tools/verify_{tag}_source.py","--sdk",sdk,"--engine",engine])
++    s0_names=list(g.rows)
++    env=os.environ.copy()
++    env["CARGO_TARGET_DIR"]=str(g.output/"cargo-target")
++    cargo_extra=["--offline"] if a.offline else []
++    s1_names=["cargo_version","rustc_version","installed_targets","core_check","core_tests",
++              "bot_build","bot_wasm_abi","copilot_build","copilot_wasm_abi"]
++    if a.stage=="s1":
++        g.run("cargo_version",["cargo","--version"],env=env)
++        g.run("rustc_version",["rustc","--version"],env=env)
++        # Informational: rustup may be absent on a valid system Rust install.
++        g.run("installed_targets",["rustup","target","list","--installed"],env=env)
++        g.run("core_check",["cargo","check","--locked","--tests"]+cargo_extra,env=env)
++        g.run("core_tests",["cargo","test","--locked","--no-fail-fast"]+cargo_extra,env=env)
++        guests=[
++            ("bot","vera20k-bot","skylyn_bot","vera:sim@1.0",["on_frame","on_events"]),
++            ("copilot","vera20k-copilot","skylyn_ra2_copilot","vera:client@1.0",
++             ["client_on_start","client_on_render","client_on_events"]),
++        ]
++        for name,folder,stem,world,exports in guests:
++            status=g.run(name+"_build",["cargo","build","--locked","--target","wasm32-unknown-unknown","--release"]+cargo_extra,
++                         cwd=ROOT/"adapters"/folder,env=env)
++            if status=="PASS":
++                g.wasm(name+"_wasm_abi",g.output/"cargo-target/wasm32-unknown-unknown/release"/(stem+".wasm"),world,exports)
++            else:
++                g.record(name+"_wasm_abi","NOT_RUN",detail="no successful current build")
++    else:
++        for name in s1_names:
++            g.record(name,"NOT_RUN",detail="S0 requested")
++    g.record("native_gameplay","NOT_RUN",detail="S2 requires actual engine/load/maps/receipts/effects")
++    g.record("autoplay_v4_parity","NOT_RUN",detail="M11 analysis and later S3 comparative scenario runs")
++    required_s1=[n for n in s1_names if n!="installed_targets"]
++    s0_ok=all(g.rows[n]["status"]=="PASS" for n in s0_names)
++    s1_ok=a.stage=="s1" and all(g.rows[n]["status"]=="PASS" for n in required_s1)
++    report={"format":"skylyn-m17-gate-v1","created_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
++            "sdk_sha256":sha(sdk),"engine_sha256":sha(engine),"requested":a.stage,
++            "s0":"PASS" if s0_ok else "FAIL",
++            "s1":"PASS" if s1_ok else ("NOT_RUN" if a.stage=="s0" else
++                 ("BLOCKED" if any(g.rows[n]["status"]=="BLOCKED" for n in required_s1) else "FAIL")),
++            "s2":"NOT_RUN","s3":"NOT_RUN","steps":g.rows}
++    with (g.output/"results.json").open("x",encoding="utf-8") as f:
++        json.dump(report,f,indent=2);f.write("\n")
++    print(json.dumps({k:report[k] for k in ["s0","s1","s2","s3"]}),flush=True)
++    return 0 if s0_ok and (a.stage=="s0" or s1_ok) else 1
++
++if __name__=="__main__":
++    raise SystemExit(main())
+--- /dev/null
++++ b/tools/verify_m17_source.py
+@@ -0,0 +1,98 @@
++#!/usr/bin/env python3
++"""M17 S0: exact SDK/engine source checks and integrated policy guard audit.
++No Rust compilation, gameplay, native effect, or autoplay-v4 parity claim.
++"""
++import argparse, hashlib, json, re, zipfile
++from pathlib import Path
++ROOT=Path(__file__).resolve().parents[1]
++def read(p): return (ROOT/p).read_text(encoding='utf-8')
++def sha(b): return hashlib.sha256(b).hexdigest()
++def require(s,terms):
++    for term in terms: assert term in s,term
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument('--sdk',type=Path,required=True);p.add_argument('--engine',type=Path,required=True)
++    a=p.parse_args()
++    m=read('src/ra2/runtime/mobility.rs')
++    j=read('src/ra2/runtime/mobility/joint.rs')
++    g=read('src/ra2/runtime/specialist/group.rs')
++    native=read('adapters/shared/host/mobility.rs')
++    ng=read('adapters/shared/host/specialist/group.rs')
++    h=read('adapters/shared/host.rs')
++    rt=read('src/ra2/runtime.rs')
++    require(j,['frame.defense()','frame.contacts_complete','frame.fighters_complete','frame.force()',
++               'c.at==frame.at&&c.advance()','d.targets.contains(&(c.id,c.ty))','local.len()<4||pressing<2',
++               'sea<2','f.auth.permits(u.id,Domain::Forces)','self.specialist_blocked()',
++               'self.mobility_protected(f)','self.mobility.joint.filter(|f|f.at==now)'])
++    require(rt,['self.refresh_joint(f)','self.mobility_step(f,operations,sink)',
++                'self.mobility_observe(f,operations,sink)','mobility::Action::Recover{pad}=>(25,actor.native,pad.id.native,0,None)'])
++    require(m,['const MAX_ACTIVE:usize=6','const WATCH_GAP:Tick=180','const ORPHAN_DWELL:Tick=120',
++               'pub fn escape_clear','Action::Patrol{goal,post}','Action::Escort{convoy,post}','Action::Recover{pad}',
++               'frame.observed_at!=f.now||f.stamp.tick!=f.now||f.own_pages==0',
++               'w.at==u.at&&w.ammo==n.ammo','w.last==now&&now.saturating_sub(w.first)>=ORPHAN_DWELL',
++               'state.failed_air.insert','state.visited.insert','d.departed&&n.landed',
++               'n.destination==pad.id.native||n.target==pad.id.native','u.pad==Some(pad)',
++               'n.capacity>0&&n.ammo==n.capacity','d.confirmed&&u.at==post','Evidence::Unknown // missing detailed manifest',
++               'if !allow||state.active.len()>=MAX_ACTIVE','air>=1','sea>=2',
++               't.manifest().rows()!=u.cargo','t.anchor!=Some(anchor)','t.manifest().rows()==v.cargo',
++               'self.l2.holder(&Resource::Actor(u.id))','self.gateway.submit(&self.l2,&f.auth,now,p,sink)'])
++    assert not re.search(r'\b(client::|vera20k_sdk::|Command::)',m+j+g)
++    require(native,['const ACTORS:usize=3','const ACTIVE_REVIEW:usize=6','checked>=32','Prop::Passable_Winged',
++                    'Prop::Revealed','fn air_leg_known','compatible_dock','Prop::Online','"Carryall"',
++                    'm::escape_clear','air_leg_known(target.at,pad.at','m::fire_ring','"NavalTargeting"',
++                    'matches!(integer(&n,"NavalTargeting",0)?,1|2)','c.seen<now&&now-c.seen<=900',
++                    'let g=Post{cell:c.cell,xy:c.xy}','fn patrol_candidates','m::distance(post,v.at)>=3',
++                    'ledger.own(carrier.0)','cargo_matches(me,grant,carrier','current_pad(me,convoy.anchor,false,ledger)',
++                    'read_native(u,ty,unit.kind,unit.at)!=Some(unit.native)','!unit.choices.iter().any(|q|q.action==action)',
++                    'if native.passengers==0{Some(vec![])}','if allow_new{'])
++    # Patrol may compare raw/type to suppress already-current memories; never query memory handles.
++    patrol=native.split('fn patrol_candidates(',1)[1].split('/// Avoid taking ground-director',1)[0]
++    assert 'Techno(' not in patrol and 'Action::Fire' not in patrol
++    require(g,['pub struct Diversion','pub diversions:Vec<Diversion>','t.travel&&t.anchor==Some(self.from)',
++               'site.cargo==Some(self.manifest)&&t.manifest()==self.manifest','!f.own_types.iter().any',
++               'frame.complete&&let Some(q)=frame.groups.diversions','self.l2.holder(&Resource::Actor(id)).is_none()',
++               'self.seed_ferry_manifest(id,anchor,t.manifest().rows())'])
++    require(ng,['!own.iter().any(|(id,ty)|id.native==old.id.native&&*ty==old.ty)',
++                'mobility::anchors(assets,s.at,s.ty,true)','landing(to.at)','mobility::risk_clear(s.at,to.at,&h)',
++                'mobility::best_step(s.ty,s.at,to.at,None,&h)','f.groups.diversions.push(g::Diversion'])
++    require(h,['let mobility_observation=AUTONOMOUS','mobility_phase||mobility_observation',
++               '&session.runtime.mobility_watch_priority(now)','&session.runtime.mobility_patrol_goals(now)',
++               '&session.runtime.mobility_patrol_recent(now)','&session.runtime.sea_contacts(now)',
++               'Action::Patrol{post,..}|Action::Escort{post,..}','Action::Recover{pad}=>Order::new(Command::Enter,pad.id.native,0,&units)',
++               '!mobility_phase && !specialist_phase'])
++    require(read('adapters/shared/host/front.rs'),['.seen_by(me)','.where_prop(Prop::Visible, Op::Eq, 1)'])
++    props=set(re.findall(r'pub const (\w+): Prop = Prop\(',read('migration2/reference/sdk/src/props.rs')))
++    used=set(re.findall(r'Prop::(\w+)',native+ng))
++    assert used<=props,used-props
++    tests={name:len(re.findall(r'#\[test\]',read('tests/'+name))) for name in ('runtime_m17.rs','runtime_m17_group.rs')}
++    assert tests=={'runtime_m17.rs':16,'runtime_m17_group.rs':5},tests
++    assert sha(a.sdk.read_bytes())=='394ed9b14a49e972b302f8c11f923cdd1c07d8f867e4b1ea0c9995598726b394'
++    assert sha(a.engine.read_bytes())=='57921799dd2f3633ec79bf5ec007cc4eb9f3f4dd4da4023a9f8b69080ad0e6e8'
++    with zipfile.ZipFile(a.sdk) as z:
++        for k in ('src/props.rs','src/lib.rs','src/triggers.rs','src/sys.rs','Cargo.toml'):
++            assert z.read('wasm-sdk-main/rust/vera20k-sdk/'+k)==(ROOT/'migration2/reference/sdk'/k).read_bytes(),k
++    refs={
++        'src/sim/ext_modules/client_reads.rs':['const SEEN_OBJECT:','object_seen_by','current sight under FogOfWar; cloaking','sensors and `Invisible=`'],
++        'src/sim/ext_modules/props.rs':['"Destination" => match entity.navigation.nav_com()','Some(NavTargetRef::Object { id }) => id as i64'],
++        'src/sim/ext_modules/cells.rs':['name.strip_prefix("Passable.")','"Winged" => SpeedType::Winged'],
++        'src/sim/ext_modules/orders.rs':['(25, Target::Object(id), _) => C::Enter(id)','C::Enter(target) =>','MissionType::Enter'],
++        'src/sim/aircraft/enter_mission.rs':['EnterNav::Building(building) = host.nav_com()','host.set_dock(Some(building))','host.dock_now()'],
++        'src/sim/aircraft/airfield.rs':['CAN_LOAD ROGER','object.dock.as_slice()'],
++        'src/sim/docking/airfield_reload.rs':['fn reload_visit','RadioMessage::QueryReloaded','reload_rate'],
++    }
++    hashes={}
++    with zipfile.ZipFile(a.engine) as z:
++        for path,terms in refs.items():
++            b=z.read('vera20k-main/'+path);require(b.decode(),terms);hashes[path]=sha(b)
++        acl=z.read('vera20k-main/src/sim/ext_modules/client_reads.rs').decode()
++        seen=set(re.findall(r'"(\w+)"',re.search(r'const SEEN_OBJECT:.*?= &\[(.*?)\];',acl,re.S).group(1)))
++        assert {'Type','Owner','Cell','OnMap','Health','OnBridge'}<=seen
++        assert not {'Ammo','Destination','Target','Mission','PassengerCount','Transport'}&seen
++    print(json.dumps({'scope':'S0 source assertions and exact native source extraction, no compile or native run',
++        'sdk_zip_sha256':sha(a.sdk.read_bytes()),'engine_zip_sha256':sha(a.engine.read_bytes()),'native_reference_file_sha256':hashes,
++        'rust_mock_fixture_counts':tests,'native_properties':sorted(used),
++        'new_actor_cap':3,'active_review_cap':6,'joint_target_cap':{'ships':2,'aircraft':1},
++        'orphan_dwell_ticks':120,'max_sample_gap_ticks':180,'patrol_memory_ticks':900,
++        'limitations':'no dock reservation or exact sortie damage; no hidden contacts; no full-route or terrain-control guarantee; S1/S2/S3 NOT_RUN'},ensure_ascii=False,indent=2))
++if __name__=='__main__':main()

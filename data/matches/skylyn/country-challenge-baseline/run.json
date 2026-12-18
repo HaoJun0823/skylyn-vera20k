@@ -1,0 +1,28 @@
+{
+  "mode": "baseline: original autoplay-v4 native policy (seat 1, America) vs stock computer AI hard (seat 2); fixed map + fixed seed, country varies",
+  "binary": "E:\\Projects\\vera20k\\target\\owned-worktrees\\1cd1e4a5ab9c9602\\debug\\autoplay-match.exe",
+  "binary_sha256": "893d88787c8e0894845504d735e0cd626d954daed33cf3b818e30363afb86b96",
+  "git_head": "cd3087b954f2bd07f415af6eff7e91a181e0ca73",
+  "ra2_dir": "I:\\SteamLibrary\\steamapps\\common\\Command & Conquer Red Alert II",
+  "map": "Arena.mmx",
+  "seed": 20414,
+  "ticks": 200000,
+  "per_frame": 512,
+  "difficulty": "hard",
+  "credits": 10000,
+  "seat1": "America (autoplay-v4 native policy)",
+  "seat2": "Original AI (country varies)",
+  "opponents": [
+    "america",
+    "korea",
+    "france",
+    "germany",
+    "greatbritain",
+    "libya",
+    "iraq",
+    "cuba",
+    "russia",
+    "yuri"
+  ],
+  "started": "2026-12-18 06:29:16"
+}

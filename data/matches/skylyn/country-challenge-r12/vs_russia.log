@@ -1,0 +1,2246 @@
+loaded Arena.mmx seed 0x00004FBE in 2.2s: 5 houses (2 computer), 0 spawned, 232 live objects
+simulation_tick_ms=66
+worker_threads=32
+module_log tick=1 skylyn_bot.loadable.wasm (seat 2): skylyn seat active
+module_log tick=1 skylyn_bot.loadable.wasm (seat 2): snapshot seq=1 own=13 pages=1 capture_ops=67638 skipped=0 visible_complete=false cash=10000 assets=1 offers=0 mobile=12 truck=0 contact=0 ordinary_bays=0 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=1 skylyn_bot.loadable.wasm (seat 2): proposal 1144 Deploy { from: 281474976710721, into: 281474976710817, at: CellKey(562949962268755) }
+module_log tick=1 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=1 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=16 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=15 units=12 contacts=0 complete=true remaining_ops=358872
+module_log tick=61 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+module_log tick=76 skylyn_bot.loadable.wasm (seat 2): proposal 1199 Queue(281474976710815)
+module_log tick=76 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=76 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=100 mean_ms=0.4 live_objects=234
+progress tick=200 mean_ms=0.4 live_objects=234
+progress tick=300 mean_ms=0.4 live_objects=234
+progress tick=400 mean_ms=0.4 live_objects=235
+progress tick=500 mean_ms=0.4 live_objects=235
+module_log tick=571 skylyn_bot.loadable.wasm (seat 2): proposal 1199 Place(281474976710815, CellKey(562949962072144))
+module_log tick=571 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=571 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=600 mean_ms=0.4 live_objects=235
+module_log tick=601 skylyn_bot.loadable.wasm (seat 2): snapshot seq=41 own=14 pages=1 capture_ops=50806 skipped=0 visible_complete=false cash=9200 assets=2 offers=0 mobile=12 truck=0 contact=0 ordinary_bays=0 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=616 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=615 units=12 contacts=0 complete=true remaining_ops=355791
+module_log tick=631 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+progress tick=700 mean_ms=0.4 live_objects=236
+progress tick=800 mean_ms=0.4 live_objects=236
+module_log tick=826 skylyn_bot.loadable.wasm (seat 2): proposal 1199 Queue(281474976710818)
+module_log tick=826 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=826 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=900 mean_ms=0.4 live_objects=237
+progress tick=1000 mean_ms=0.4 live_objects=237
+progress tick=1100 mean_ms=0.4 live_objects=236
+module_log tick=1111 skylyn_bot.loadable.wasm (seat 2): proposal 1199 Place(281474976710818, CellKey(562949962203216))
+module_log tick=1111 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=1111 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=1171 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+module_log tick=1186 skylyn_bot.loadable.wasm (seat 2): proposal 1199 Queue(281474976710816)
+module_log tick=1186 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=1186 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=1200 mean_ms=0.4 live_objects=237
+module_log tick=1201 skylyn_bot.loadable.wasm (seat 2): snapshot seq=81 own=15 pages=1 capture_ops=54970 skipped=0 visible_complete=false cash=8700 assets=3 offers=0 mobile=12 truck=0 contact=0 ordinary_bays=0 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=1216 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=1215 units=12 contacts=0 complete=true remaining_ops=352412
+progress tick=1300 mean_ms=0.3 live_objects=237
+progress tick=1400 mean_ms=0.3 live_objects=237
+progress tick=1500 mean_ms=0.4 live_objects=237
+progress tick=1600 mean_ms=0.4 live_objects=237
+progress tick=1700 mean_ms=0.4 live_objects=237
+progress tick=1800 mean_ms=0.4 live_objects=237
+module_log tick=1801 skylyn_bot.loadable.wasm (seat 2): snapshot seq=121 own=15 pages=1 capture_ops=55473 skipped=0 visible_complete=false cash=7726 assets=3 offers=0 mobile=12 truck=0 contact=0 ordinary_bays=0 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=1816 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=1815 units=12 contacts=0 complete=true remaining_ops=352983
+progress tick=1900 mean_ms=0.4 live_objects=237
+progress tick=2000 mean_ms=0.5 live_objects=239
+progress tick=2100 mean_ms=0.5 live_objects=239
+progress tick=2200 mean_ms=0.4 live_objects=240
+progress tick=2300 mean_ms=0.4 live_objects=240
+progress tick=2400 mean_ms=0.4 live_objects=240
+module_log tick=2401 skylyn_bot.loadable.wasm (seat 2): snapshot seq=161 own=15 pages=1 capture_ops=54793 skipped=0 visible_complete=false cash=6738 assets=3 offers=0 mobile=12 truck=0 contact=0 ordinary_bays=0 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=2416 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=2415 units=12 contacts=0 complete=true remaining_ops=352525
+module_log tick=2431 skylyn_bot.loadable.wasm (seat 2): proposal 1199 Place(281474976710816, CellKey(562949962596433))
+module_log tick=2431 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=2431 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=2491 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+progress tick=2500 mean_ms=0.5 live_objects=241
+progress tick=2600 mean_ms=0.4 live_objects=242
+module_log tick=2656 skylyn_bot.loadable.wasm (seat 2): proposal 1158 Scout { ty: 281474976710730, cell: CellKey(562949958926470) }
+module_log tick=2656 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=2656 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=2700 mean_ms=0.4 live_objects=243
+module_log tick=2776 skylyn_bot.loadable.wasm (seat 2): proposal 1159 Scout { ty: 281474976710730, cell: CellKey(562949958926366) }
+module_log tick=2776 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=2776 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=2800 mean_ms=0.4 live_objects=243
+progress tick=2900 mean_ms=0.5 live_objects=244
+progress tick=3000 mean_ms=0.5 live_objects=244
+module_log tick=3001 skylyn_bot.loadable.wasm (seat 2): snapshot seq=201 own=17 pages=1 capture_ops=92427 skipped=0 visible_complete=false cash=6700 assets=5 offers=7 mobile=12 truck=1 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=3016 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=3015 units=12 contacts=0 complete=true remaining_ops=315400
+progress tick=3100 mean_ms=0.5 live_objects=244
+progress tick=3200 mean_ms=0.5 live_objects=243
+progress tick=3300 mean_ms=0.5 live_objects=243
+module_log tick=3376 skylyn_bot.loadable.wasm (seat 2): proposal 1158 Scout { ty: 281474976710730, cell: CellKey(562949955387475) }
+module_log tick=3376 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3376 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=3400 mean_ms=0.5 live_objects=243
+module_log tick=3436 skylyn_bot.loadable.wasm (seat 2): proposal 1160 Advance { ty: 281474976710730, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3436 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3436 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=3466 skylyn_bot.loadable.wasm (seat 2): proposal 1162 Advance { ty: 281474976710730, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3466 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3466 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=3496 skylyn_bot.loadable.wasm (seat 2): proposal 1163 Advance { ty: 281474976710656, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3496 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3496 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=3500 mean_ms=0.6 live_objects=245
+module_log tick=3526 skylyn_bot.loadable.wasm (seat 2): proposal 1164 Advance { ty: 281474976710656, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3526 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3526 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=3556 skylyn_bot.loadable.wasm (seat 2): proposal 1165 Advance { ty: 281474976710656, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3556 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3556 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=3586 skylyn_bot.loadable.wasm (seat 2): proposal 1166 Advance { ty: 281474976710656, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3586 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3586 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=3600 mean_ms=0.5 live_objects=245
+module_log tick=3601 skylyn_bot.loadable.wasm (seat 2): snapshot seq=241 own=17 pages=1 capture_ops=93999 skipped=0 visible_complete=false cash=7200 assets=5 offers=7 mobile=12 truck=1 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=3616 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=3615 units=12 contacts=7 complete=true remaining_ops=266511
+module_log tick=3616 skylyn_bot.loadable.wasm (seat 2): proposal 1167 Advance { ty: 281474976710656, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3616 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3616 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=3646 skylyn_bot.loadable.wasm (seat 2): proposal 1168 Advance { ty: 281474976710656, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3646 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3646 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=3676 skylyn_bot.loadable.wasm (seat 2): proposal 1169 Advance { ty: 281474976710656, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3676 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3676 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=3700 mean_ms=0.7 live_objects=245
+module_log tick=3706 skylyn_bot.loadable.wasm (seat 2): proposal 1161 Advance { ty: 281474976710730, goal: Contact { target: 1175, cell: CellKey(562949959647273), xy: (95, 41), building: false } }
+module_log tick=3706 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=3706 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=3800 mean_ms=0.6 live_objects=243
+progress tick=3900 mean_ms=0.5 live_objects=243
+progress tick=4000 mean_ms=0.5 live_objects=243
+progress tick=4100 mean_ms=0.6 live_objects=243
+progress tick=4200 mean_ms=0.5 live_objects=242
+module_log tick=4201 skylyn_bot.loadable.wasm (seat 2): snapshot seq=281 own=15 pages=1 capture_ops=84767 skipped=0 visible_complete=false cash=7700 assets=5 offers=7 mobile=10 truck=1 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=4216 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=4215 units=10 contacts=13 complete=true remaining_ops=346289
+progress tick=4300 mean_ms=0.5 live_objects=241
+module_log tick=4306 skylyn_bot.loadable.wasm (seat 2): proposal 1199 Queue(281474976710822)
+module_log tick=4306 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=4306 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=4400 mean_ms=0.5 live_objects=244
+progress tick=4500 mean_ms=0.5 live_objects=243
+progress tick=4600 mean_ms=0.5 live_objects=242
+progress tick=4700 mean_ms=0.5 live_objects=242
+progress tick=4800 mean_ms=0.4 live_objects=242
+module_log tick=4801 skylyn_bot.loadable.wasm (seat 2): snapshot seq=321 own=12 pages=1 capture_ops=58273 skipped=0 visible_complete=false cash=6916 assets=5 offers=0 mobile=7 truck=1 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=4816 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=4815 units=7 contacts=13 complete=true remaining_ops=380414
+progress tick=4900 mean_ms=0.4 live_objects=242
+progress tick=5000 mean_ms=0.4 live_objects=242
+progress tick=5100 mean_ms=0.4 live_objects=242
+progress tick=5200 mean_ms=0.4 live_objects=242
+progress tick=5300 mean_ms=0.5 live_objects=243
+progress tick=5400 mean_ms=0.5 live_objects=242
+module_log tick=5401 skylyn_bot.loadable.wasm (seat 2): snapshot seq=361 own=11 pages=1 capture_ops=51286 skipped=0 visible_complete=false cash=6428 assets=5 offers=0 mobile=6 truck=1 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=None
+module_log tick=5416 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=5415 units=6 contacts=22 complete=true remaining_ops=360467
+progress tick=5500 mean_ms=0.5 live_objects=240
+module_log tick=5551 skylyn_bot.loadable.wasm (seat 2): proposal 1199 Place(281474976710822, CellKey(562949961875538))
+module_log tick=5551 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=5551 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=5600 mean_ms=0.5 live_objects=239
+module_log tick=5611 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+module_log tick=5641 skylyn_bot.loadable.wasm (seat 2): proposal 1199 Queue(281474976710816)
+module_log tick=5641 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=5641 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=5671 skylyn_bot.loadable.wasm (seat 2): proposal 2269 Train(281474976710754, Miner)
+module_log tick=5671 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=5671 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=5700 mean_ms=0.5 live_objects=240
+module_log tick=5701 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Train(281474976710684, Infantry)
+module_log tick=5701 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=5701 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=5800 mean_ms=0.5 live_objects=240
+module_log tick=5821 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Collect(281474976710684, Infantry)
+module_log tick=5821 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=5821 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=5836 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+module_log tick=5851 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Train(281474976710656, Infantry)
+module_log tick=5851 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=5851 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=5900 mean_ms=0.4 live_objects=240
+module_log tick=5971 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Collect(281474976710656, Infantry)
+module_log tick=5971 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=5971 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=5986 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+progress tick=6000 mean_ms=0.4 live_objects=240
+module_log tick=6001 skylyn_bot.loadable.wasm (seat 2): snapshot seq=401 own=8 pages=1 capture_ops=121364 skipped=0 visible_complete=false cash=5224 assets=6 offers=0 mobile=2 truck=1 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=Some(1400)
+module_log tick=6001 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Train(281474976710702, Infantry)
+module_log tick=6001 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=6001 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=6016 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=6015 units=2 contacts=23 complete=true remaining_ops=377125
+progress tick=6100 mean_ms=0.4 live_objects=242
+progress tick=6200 mean_ms=0.4 live_objects=242
+module_log tick=6226 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Collect(281474976710702, Infantry)
+module_log tick=6226 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=6226 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=6241 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+progress tick=6300 mean_ms=0.5 live_objects=242
+progress tick=6400 mean_ms=0.4 live_objects=243
+progress tick=6500 mean_ms=0.5 live_objects=243
+module_log tick=6541 skylyn_bot.loadable.wasm (seat 2): proposal 2269 Collect(281474976710754, Miner)
+module_log tick=6541 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=6541 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=6556 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+module_log tick=6571 skylyn_bot.loadable.wasm (seat 2): proposal 2581 Harvest { ty: 281474976710754, cell: CellKey(562949962596431) }
+module_log tick=6571 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=6571 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=6600 mean_ms=0.4 live_objects=243
+module_log tick=6601 skylyn_bot.loadable.wasm (seat 2): snapshot seq=441 own=10 pages=1 capture_ops=130268 skipped=0 visible_complete=false cash=2956 assets=7 offers=0 mobile=3 truck=2 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=Some(1400)
+module_log tick=6616 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=6615 units=3 contacts=24 complete=true remaining_ops=364081
+progress tick=6700 mean_ms=0.5 live_objects=244
+progress tick=6800 mean_ms=0.5 live_objects=244
+progress tick=6900 mean_ms=0.5 live_objects=245
+module_log tick=6901 skylyn_bot.loadable.wasm (seat 2): proposal 2269 Train(281474976710759, Armor)
+module_log tick=6901 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=6901 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=6931 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Train(281474976710656, Infantry)
+module_log tick=6931 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=6931 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=7000 mean_ms=0.5 live_objects=249
+module_log tick=7051 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Collect(281474976710656, Infantry)
+module_log tick=7051 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7051 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7066 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+module_log tick=7081 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Train(281474976710684, Infantry)
+module_log tick=7081 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7081 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=7100 mean_ms=0.5 live_objects=250
+progress tick=7200 mean_ms=0.5 live_objects=251
+module_log tick=7201 skylyn_bot.loadable.wasm (seat 2): snapshot seq=481 own=11 pages=1 capture_ops=130856 skipped=0 visible_complete=false cash=2048 assets=7 offers=0 mobile=4 truck=2 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=Some(1400)
+module_log tick=7201 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Collect(281474976710684, Infantry)
+module_log tick=7201 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7201 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7216 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=7215 units=5 contacts=20 complete=true remaining_ops=354697
+module_log tick=7216 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+module_log tick=7231 skylyn_bot.loadable.wasm (seat 2): proposal 2269 Collect(281474976710759, Armor)
+module_log tick=7231 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7231 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7246 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+module_log tick=7261 skylyn_bot.loadable.wasm (seat 2): proposal 2269 Train(281474976710759, Armor)
+module_log tick=7261 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7261 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=7300 mean_ms=0.5 live_objects=253
+progress tick=7400 mean_ms=0.5 live_objects=253
+progress tick=7500 mean_ms=0.5 live_objects=254
+module_log tick=7546 skylyn_bot.loadable.wasm (seat 2): proposal 2592 Advance { ty: 281474976710684, goal: Contact { target: 1173, cell: CellKey(562949960695872), xy: (111, 64), building: false } }
+module_log tick=7546 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7546 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7576 skylyn_bot.loadable.wasm (seat 2): proposal 2650 Advance { ty: 281474976710656, goal: Contact { target: 1173, cell: CellKey(562949960826945), xy: (113, 65), building: false } }
+module_log tick=7576 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7576 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7591 skylyn_bot.loadable.wasm (seat 2): proposal 2269 Collect(281474976710759, Armor)
+module_log tick=7591 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7591 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=7600 mean_ms=0.5 live_objects=255
+module_log tick=7606 skylyn_bot.loadable.wasm (seat 2): proposal 2816 Advance { ty: 281474976710759, goal: Contact { target: 1173, cell: CellKey(562949960958019), xy: (115, 67), building: false } }
+module_log tick=7606 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7606 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7636 skylyn_bot.loadable.wasm (seat 2): proposal 2665 Advance { ty: 281474976710702, goal: Contact { target: 1171, cell: CellKey(562949960826945), xy: (113, 65), building: false } }
+module_log tick=7636 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7636 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7666 skylyn_bot.loadable.wasm (seat 2): proposal 2766 Advance { ty: 281474976710759, goal: Contact { target: 1173, cell: CellKey(562949961220167), xy: (119, 71), building: false } }
+module_log tick=7666 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7666 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7681 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Train(281474976710702, Infantry)
+module_log tick=7681 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7681 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7696 skylyn_bot.loadable.wasm (seat 2): proposal 2768 Advance { ty: 281474976710656, goal: Contact { target: 1173, cell: CellKey(562949961351241), xy: (121, 73), building: false } }
+module_log tick=7696 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7696 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=7700 mean_ms=0.5 live_objects=257
+module_log tick=7726 skylyn_bot.loadable.wasm (seat 2): proposal 2775 Advance { ty: 281474976710684, goal: Contact { target: 1173, cell: CellKey(562949961416780), xy: (122, 76), building: false } }
+module_log tick=7726 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7726 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7786 skylyn_bot.loadable.wasm (seat 2): proposal 2816 Advance { ty: 281474976710759, goal: Contact { target: 1171, cell: CellKey(562949961416779), xy: (122, 75), building: false } }
+module_log tick=7786 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7786 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=7800 mean_ms=0.6 live_objects=257
+module_log tick=7801 skylyn_bot.loadable.wasm (seat 2): snapshot seq=521 own=14 pages=1 capture_ops=147401 skipped=0 visible_complete=false cash=1692 assets=7 offers=0 mobile=7 truck=2 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=Some(1400)
+module_log tick=7816 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=7815 units=7 contacts=24 complete=true remaining_ops=335598
+progress tick=7900 mean_ms=0.5 live_objects=257
+module_log tick=7906 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Collect(281474976710702, Infantry)
+module_log tick=7906 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7906 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=7921 skylyn_bot.loadable.wasm (seat 2): proposal 2269 Train(281474976710759, Armor)
+module_log tick=7921 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=7921 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=8000 mean_ms=0.5 live_objects=255
+progress tick=8100 mean_ms=0.5 live_objects=253
+module_log tick=8176 skylyn_bot.loadable.wasm (seat 2): proposal 2850 Advance { ty: 281474976710702, goal: Contact { target: 1171, cell: CellKey(562949961875536), xy: (129, 80), building: false } }
+module_log tick=8176 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=8176 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=8200 mean_ms=0.5 live_objects=251
+module_log tick=8251 skylyn_bot.loadable.wasm (seat 2): proposal 2269 Collect(281474976710759, Armor)
+module_log tick=8251 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=8251 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=8266 skylyn_bot.loadable.wasm (seat 2): proposal 2954 Advance { ty: 281474976710759, goal: Contact { target: 1171, cell: CellKey(562949961875536), xy: (129, 80), building: false } }
+module_log tick=8266 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=8266 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=8300 mean_ms=0.4 live_objects=250
+progress tick=8400 mean_ms=0.5 live_objects=251
+module_log tick=8401 skylyn_bot.loadable.wasm (seat 2): snapshot seq=561 own=9 pages=1 capture_ops=124970 skipped=0 visible_complete=false cash=1368 assets=7 offers=0 mobile=2 truck=2 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=Some(1400)
+module_log tick=8416 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=8415 units=2 contacts=22 complete=true remaining_ops=373869
+progress tick=8500 mean_ms=0.5 live_objects=254
+progress tick=8600 mean_ms=0.5 live_objects=256
+module_log tick=8626 skylyn_bot.loadable.wasm (seat 2): proposal 2954 Advance { ty: 281474976710759, goal: Contact { target: 2668, cell: CellKey(562949961744464), xy: (127, 80), building: false } }
+module_log tick=8626 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=8626 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=8700 mean_ms=0.5 live_objects=258
+module_log tick=8761 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Train(281474976710656, Infantry)
+module_log tick=8761 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=8761 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=8800 mean_ms=0.5 live_objects=260
+module_log tick=8881 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Collect(281474976710656, Infantry)
+module_log tick=8881 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=8881 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=8896 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening effect observed
+progress tick=8900 mean_ms=0.8 live_objects=262
+module_log tick=8956 skylyn_bot.loadable.wasm (seat 2): proposal 3110 Advance { ty: 281474976710656, goal: Contact { target: 2719, cell: CellKey(562949961810003), xy: (128, 83), building: false } }
+module_log tick=8956 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=8956 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=8971 skylyn_bot.loadable.wasm (seat 2): proposal 1504 Train(281474976710684, Infantry)
+module_log tick=8971 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=8971 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+module_log tick=8986 skylyn_bot.loadable.wasm (seat 2): proposal 2954 Advance { ty: 281474976710759, goal: Contact { target: 2725, cell: CellKey(562949961810004), xy: (128, 84), building: false } }
+module_log tick=8986 skylyn_bot.loadable.wasm (seat 2): skylyn sent
+module_log tick=8986 skylyn_bot.loadable.wasm (seat 2): SkyLyn: opening submitted
+progress tick=9000 mean_ms=0.6 live_objects=265
+module_log tick=9001 skylyn_bot.loadable.wasm (seat 2): snapshot seq=601 own=10 pages=1 capture_ops=153096 skipped=0 visible_complete=false cash=1867 assets=6 offers=0 mobile=4 truck=2 contact=0 ordinary_bays=1 slave_refineries=0 mobile_slave_refineries=0 reserve=Some(1400)
+module_log tick=9016 skylyn_bot.loadable.wasm (seat 2): skylyn tactical frame=9015 units=4 contacts=43 complete=true remaining_ops=338953
+progress tick=9100 mean_ms=0.6 live_objects=266
+progress tick=9200 mean_ms=0.7 live_objects=264
+progress tick=9300 mean_ms=0.7 live_objects=262
+progress tick=9400 mean_ms=0.5 live_objects=262
+progress tick=9500 mean_ms=0.5 live_objects=259
+progress tick=9600 mean_ms=0.6 live_objects=259
+progress tick=9700 mean_ms=0.6 live_objects=259
+progress tick=9800 mean_ms=0.6 live_objects=259
+progress tick=9900 mean_ms=0.6 live_objects=259
+progress tick=10000 mean_ms=0.6 live_objects=259
+progress tick=10100 mean_ms=0.6 live_objects=259
+progress tick=10200 mean_ms=0.6 live_objects=259
+progress tick=10300 mean_ms=0.7 live_objects=259
+progress tick=10400 mean_ms=0.6 live_objects=259
+progress tick=10500 mean_ms=0.6 live_objects=259
+progress tick=10600 mean_ms=0.6 live_objects=259
+progress tick=10700 mean_ms=0.6 live_objects=259
+progress tick=10800 mean_ms=0.6 live_objects=259
+progress tick=10900 mean_ms=0.6 live_objects=259
+progress tick=11000 mean_ms=0.6 live_objects=259
+progress tick=11100 mean_ms=0.6 live_objects=259
+progress tick=11200 mean_ms=0.6 live_objects=259
+progress tick=11300 mean_ms=0.6 live_objects=259
+progress tick=11400 mean_ms=0.6 live_objects=259
+progress tick=11500 mean_ms=0.6 live_objects=259
+progress tick=11600 mean_ms=0.6 live_objects=259
+progress tick=11700 mean_ms=0.6 live_objects=259
+progress tick=11800 mean_ms=0.6 live_objects=259
+progress tick=11900 mean_ms=0.6 live_objects=259
+progress tick=12000 mean_ms=0.6 live_objects=259
+progress tick=12100 mean_ms=0.6 live_objects=259
+progress tick=12200 mean_ms=0.6 live_objects=259
+progress tick=12300 mean_ms=0.6 live_objects=259
+progress tick=12400 mean_ms=0.6 live_objects=259
+progress tick=12500 mean_ms=0.6 live_objects=259
+progress tick=12600 mean_ms=0.6 live_objects=259
+progress tick=12700 mean_ms=0.6 live_objects=259
+progress tick=12800 mean_ms=0.6 live_objects=259
+progress tick=12900 mean_ms=0.6 live_objects=259
+progress tick=13000 mean_ms=0.7 live_objects=259
+progress tick=13100 mean_ms=0.6 live_objects=259
+progress tick=13200 mean_ms=0.6 live_objects=259
+progress tick=13300 mean_ms=0.6 live_objects=259
+progress tick=13400 mean_ms=0.6 live_objects=259
+progress tick=13500 mean_ms=0.6 live_objects=259
+progress tick=13600 mean_ms=0.6 live_objects=259
+progress tick=13700 mean_ms=0.6 live_objects=259
+progress tick=13800 mean_ms=0.6 live_objects=259
+progress tick=13900 mean_ms=0.6 live_objects=259
+progress tick=14000 mean_ms=0.6 live_objects=259
+progress tick=14100 mean_ms=0.6 live_objects=259
+progress tick=14200 mean_ms=0.6 live_objects=259
+progress tick=14300 mean_ms=0.6 live_objects=259
+progress tick=14400 mean_ms=0.6 live_objects=259
+progress tick=14500 mean_ms=0.6 live_objects=259
+progress tick=14600 mean_ms=0.6 live_objects=259
+progress tick=14700 mean_ms=0.6 live_objects=259
+progress tick=14800 mean_ms=0.6 live_objects=259
+progress tick=14900 mean_ms=0.6 live_objects=259
+progress tick=15000 mean_ms=0.6 live_objects=259
+progress tick=15100 mean_ms=0.6 live_objects=259
+progress tick=15200 mean_ms=0.6 live_objects=259
+progress tick=15300 mean_ms=0.6 live_objects=259
+progress tick=15400 mean_ms=0.6 live_objects=259
+progress tick=15500 mean_ms=0.6 live_objects=259
+progress tick=15600 mean_ms=0.6 live_objects=259
+progress tick=15700 mean_ms=0.6 live_objects=259
+progress tick=15800 mean_ms=0.6 live_objects=259
+progress tick=15900 mean_ms=0.6 live_objects=259
+progress tick=16000 mean_ms=0.6 live_objects=259
+progress tick=16100 mean_ms=0.6 live_objects=259
+progress tick=16200 mean_ms=0.6 live_objects=259
+progress tick=16300 mean_ms=0.6 live_objects=259
+progress tick=16400 mean_ms=0.6 live_objects=259
+progress tick=16500 mean_ms=0.6 live_objects=259
+progress tick=16600 mean_ms=0.6 live_objects=259
+progress tick=16700 mean_ms=0.6 live_objects=259
+progress tick=16800 mean_ms=0.6 live_objects=259
+progress tick=16900 mean_ms=0.6 live_objects=259
+progress tick=17000 mean_ms=0.6 live_objects=259
+progress tick=17100 mean_ms=0.6 live_objects=259
+progress tick=17200 mean_ms=0.6 live_objects=259
+progress tick=17300 mean_ms=0.6 live_objects=259
+progress tick=17400 mean_ms=0.6 live_objects=259
+progress tick=17500 mean_ms=0.6 live_objects=259
+progress tick=17600 mean_ms=0.6 live_objects=259
+progress tick=17700 mean_ms=0.6 live_objects=259
+progress tick=17800 mean_ms=0.6 live_objects=259
+progress tick=17900 mean_ms=0.6 live_objects=259
+progress tick=18000 mean_ms=0.6 live_objects=259
+progress tick=18100 mean_ms=0.6 live_objects=259
+progress tick=18200 mean_ms=0.6 live_objects=259
+progress tick=18300 mean_ms=0.6 live_objects=259
+progress tick=18400 mean_ms=0.6 live_objects=259
+progress tick=18500 mean_ms=0.6 live_objects=259
+progress tick=18600 mean_ms=0.6 live_objects=259
+progress tick=18700 mean_ms=0.6 live_objects=259
+progress tick=18800 mean_ms=0.6 live_objects=259
+progress tick=18900 mean_ms=0.6 live_objects=259
+progress tick=19000 mean_ms=0.6 live_objects=259
+progress tick=19100 mean_ms=0.6 live_objects=259
+progress tick=19200 mean_ms=0.6 live_objects=259
+progress tick=19300 mean_ms=0.6 live_objects=259
+progress tick=19400 mean_ms=0.6 live_objects=259
+progress tick=19500 mean_ms=0.6 live_objects=259
+progress tick=19600 mean_ms=0.6 live_objects=259
+progress tick=19700 mean_ms=0.6 live_objects=259
+progress tick=19800 mean_ms=0.6 live_objects=259
+progress tick=19900 mean_ms=0.6 live_objects=259
+progress tick=20000 mean_ms=0.6 live_objects=259
+progress tick=20100 mean_ms=0.6 live_objects=259
+progress tick=20200 mean_ms=0.6 live_objects=259
+progress tick=20300 mean_ms=0.6 live_objects=259
+progress tick=20400 mean_ms=0.6 live_objects=259
+progress tick=20500 mean_ms=0.6 live_objects=259
+progress tick=20600 mean_ms=0.6 live_objects=259
+progress tick=20700 mean_ms=0.6 live_objects=259
+progress tick=20800 mean_ms=0.6 live_objects=259
+progress tick=20900 mean_ms=0.6 live_objects=259
+progress tick=21000 mean_ms=0.6 live_objects=259
+progress tick=21100 mean_ms=0.6 live_objects=259
+progress tick=21200 mean_ms=0.6 live_objects=259
+progress tick=21300 mean_ms=0.6 live_objects=259
+progress tick=21400 mean_ms=0.6 live_objects=259
+progress tick=21500 mean_ms=0.6 live_objects=259
+progress tick=21600 mean_ms=0.6 live_objects=259
+progress tick=21700 mean_ms=0.6 live_objects=259
+progress tick=21800 mean_ms=0.6 live_objects=259
+progress tick=21900 mean_ms=0.6 live_objects=259
+progress tick=22000 mean_ms=0.6 live_objects=259
+progress tick=22100 mean_ms=0.6 live_objects=259
+progress tick=22200 mean_ms=0.6 live_objects=259
+progress tick=22300 mean_ms=0.6 live_objects=259
+progress tick=22400 mean_ms=0.6 live_objects=259
+progress tick=22500 mean_ms=0.6 live_objects=259
+progress tick=22600 mean_ms=0.6 live_objects=259
+progress tick=22700 mean_ms=0.6 live_objects=259
+progress tick=22800 mean_ms=0.6 live_objects=259
+progress tick=22900 mean_ms=0.6 live_objects=259
+progress tick=23000 mean_ms=0.6 live_objects=259
+progress tick=23100 mean_ms=0.6 live_objects=259
+progress tick=23200 mean_ms=0.6 live_objects=259
+progress tick=23300 mean_ms=0.6 live_objects=259
+progress tick=23400 mean_ms=0.6 live_objects=259
+progress tick=23500 mean_ms=0.6 live_objects=259
+progress tick=23600 mean_ms=0.6 live_objects=259
+progress tick=23700 mean_ms=0.6 live_objects=259
+progress tick=23800 mean_ms=0.6 live_objects=259
+progress tick=23900 mean_ms=0.6 live_objects=259
+progress tick=24000 mean_ms=0.6 live_objects=259
+progress tick=24100 mean_ms=0.6 live_objects=259
+progress tick=24200 mean_ms=0.6 live_objects=259
+progress tick=24300 mean_ms=0.6 live_objects=259
+progress tick=24400 mean_ms=0.6 live_objects=259
+progress tick=24500 mean_ms=0.6 live_objects=259
+progress tick=24600 mean_ms=0.6 live_objects=259
+progress tick=24700 mean_ms=0.6 live_objects=259
+progress tick=24800 mean_ms=0.6 live_objects=259
+progress tick=24900 mean_ms=0.6 live_objects=259
+progress tick=25000 mean_ms=0.6 live_objects=259
+progress tick=25100 mean_ms=0.6 live_objects=259
+progress tick=25200 mean_ms=0.6 live_objects=259
+progress tick=25300 mean_ms=0.6 live_objects=259
+progress tick=25400 mean_ms=0.6 live_objects=259
+progress tick=25500 mean_ms=0.6 live_objects=259
+progress tick=25600 mean_ms=0.6 live_objects=259
+progress tick=25700 mean_ms=0.6 live_objects=259
+progress tick=25800 mean_ms=0.6 live_objects=259
+progress tick=25900 mean_ms=0.6 live_objects=259
+progress tick=26000 mean_ms=0.6 live_objects=259
+progress tick=26100 mean_ms=0.6 live_objects=259
+progress tick=26200 mean_ms=0.6 live_objects=259
+progress tick=26300 mean_ms=0.6 live_objects=259
+progress tick=26400 mean_ms=0.6 live_objects=259
+progress tick=26500 mean_ms=0.6 live_objects=259
+progress tick=26600 mean_ms=0.6 live_objects=259
+progress tick=26700 mean_ms=0.6 live_objects=259
+progress tick=26800 mean_ms=0.6 live_objects=259
+progress tick=26900 mean_ms=0.6 live_objects=259
+progress tick=27000 mean_ms=0.6 live_objects=259
+progress tick=27100 mean_ms=0.6 live_objects=259
+progress tick=27200 mean_ms=0.6 live_objects=259
+progress tick=27300 mean_ms=0.6 live_objects=259
+progress tick=27400 mean_ms=0.6 live_objects=259
+progress tick=27500 mean_ms=0.6 live_objects=259
+progress tick=27600 mean_ms=0.6 live_objects=259
+progress tick=27700 mean_ms=0.6 live_objects=259
+progress tick=27800 mean_ms=0.6 live_objects=259
+progress tick=27900 mean_ms=0.6 live_objects=259
+progress tick=28000 mean_ms=0.6 live_objects=259
+progress tick=28100 mean_ms=0.6 live_objects=259
+progress tick=28200 mean_ms=0.6 live_objects=259
+progress tick=28300 mean_ms=0.6 live_objects=259
+progress tick=28400 mean_ms=0.6 live_objects=259
+progress tick=28500 mean_ms=0.6 live_objects=259
+progress tick=28600 mean_ms=0.6 live_objects=259
+progress tick=28700 mean_ms=0.6 live_objects=259
+progress tick=28800 mean_ms=0.6 live_objects=259
+progress tick=28900 mean_ms=0.6 live_objects=259
+progress tick=29000 mean_ms=0.6 live_objects=259
+progress tick=29100 mean_ms=0.6 live_objects=259
+progress tick=29200 mean_ms=0.6 live_objects=259
+progress tick=29300 mean_ms=0.6 live_objects=259
+progress tick=29400 mean_ms=0.6 live_objects=259
+progress tick=29500 mean_ms=0.6 live_objects=259
+progress tick=29600 mean_ms=0.6 live_objects=259
+progress tick=29700 mean_ms=0.6 live_objects=259
+progress tick=29800 mean_ms=0.6 live_objects=259
+progress tick=29900 mean_ms=0.6 live_objects=259
+progress tick=30000 mean_ms=0.6 live_objects=259
+progress tick=30100 mean_ms=0.6 live_objects=259
+progress tick=30200 mean_ms=0.6 live_objects=259
+progress tick=30300 mean_ms=0.6 live_objects=259
+progress tick=30400 mean_ms=0.6 live_objects=259
+progress tick=30500 mean_ms=0.6 live_objects=259
+progress tick=30600 mean_ms=0.6 live_objects=259
+progress tick=30700 mean_ms=0.6 live_objects=259
+progress tick=30800 mean_ms=0.6 live_objects=259
+progress tick=30900 mean_ms=0.6 live_objects=259
+progress tick=31000 mean_ms=0.6 live_objects=259
+progress tick=31100 mean_ms=0.6 live_objects=259
+progress tick=31200 mean_ms=0.6 live_objects=259
+progress tick=31300 mean_ms=0.6 live_objects=259
+progress tick=31400 mean_ms=0.6 live_objects=259
+progress tick=31500 mean_ms=0.6 live_objects=259
+progress tick=31600 mean_ms=0.6 live_objects=259
+progress tick=31700 mean_ms=0.6 live_objects=259
+progress tick=31800 mean_ms=0.6 live_objects=259
+progress tick=31900 mean_ms=0.6 live_objects=259
+progress tick=32000 mean_ms=0.6 live_objects=259
+progress tick=32100 mean_ms=0.6 live_objects=259
+progress tick=32200 mean_ms=0.6 live_objects=259
+progress tick=32300 mean_ms=0.6 live_objects=259
+progress tick=32400 mean_ms=0.6 live_objects=259
+progress tick=32500 mean_ms=0.6 live_objects=259
+progress tick=32600 mean_ms=0.6 live_objects=259
+progress tick=32700 mean_ms=0.6 live_objects=259
+progress tick=32800 mean_ms=0.6 live_objects=259
+progress tick=32900 mean_ms=0.6 live_objects=259
+progress tick=33000 mean_ms=0.6 live_objects=259
+progress tick=33100 mean_ms=0.6 live_objects=259
+progress tick=33200 mean_ms=0.6 live_objects=259
+progress tick=33300 mean_ms=0.6 live_objects=259
+progress tick=33400 mean_ms=0.6 live_objects=259
+progress tick=33500 mean_ms=0.6 live_objects=259
+progress tick=33600 mean_ms=0.6 live_objects=259
+progress tick=33700 mean_ms=0.6 live_objects=259
+progress tick=33800 mean_ms=0.6 live_objects=259
+progress tick=33900 mean_ms=0.6 live_objects=259
+progress tick=34000 mean_ms=0.6 live_objects=259
+progress tick=34100 mean_ms=0.6 live_objects=259
+progress tick=34200 mean_ms=0.6 live_objects=259
+progress tick=34300 mean_ms=0.6 live_objects=259
+progress tick=34400 mean_ms=0.6 live_objects=259
+progress tick=34500 mean_ms=0.6 live_objects=259
+progress tick=34600 mean_ms=0.6 live_objects=259
+progress tick=34700 mean_ms=0.6 live_objects=259
+progress tick=34800 mean_ms=0.6 live_objects=259
+progress tick=34900 mean_ms=0.6 live_objects=259
+progress tick=35000 mean_ms=0.6 live_objects=259
+progress tick=35100 mean_ms=0.6 live_objects=259
+progress tick=35200 mean_ms=0.6 live_objects=259
+progress tick=35300 mean_ms=0.6 live_objects=259
+progress tick=35400 mean_ms=0.6 live_objects=259
+progress tick=35500 mean_ms=0.6 live_objects=259
+progress tick=35600 mean_ms=0.6 live_objects=259
+progress tick=35700 mean_ms=0.6 live_objects=259
+progress tick=35800 mean_ms=0.6 live_objects=259
+progress tick=35900 mean_ms=0.6 live_objects=259
+progress tick=36000 mean_ms=0.6 live_objects=259
+progress tick=36100 mean_ms=0.6 live_objects=259
+progress tick=36200 mean_ms=0.6 live_objects=259
+progress tick=36300 mean_ms=0.6 live_objects=259
+progress tick=36400 mean_ms=0.6 live_objects=259
+progress tick=36500 mean_ms=0.6 live_objects=259
+progress tick=36600 mean_ms=0.6 live_objects=259
+progress tick=36700 mean_ms=0.6 live_objects=259
+progress tick=36800 mean_ms=0.6 live_objects=259
+progress tick=36900 mean_ms=0.6 live_objects=259
+progress tick=37000 mean_ms=0.6 live_objects=259
+progress tick=37100 mean_ms=0.6 live_objects=259
+progress tick=37200 mean_ms=0.6 live_objects=259
+progress tick=37300 mean_ms=0.6 live_objects=259
+progress tick=37400 mean_ms=0.5 live_objects=259
+progress tick=37500 mean_ms=0.5 live_objects=259
+progress tick=37600 mean_ms=0.6 live_objects=259
+progress tick=37700 mean_ms=0.6 live_objects=259
+progress tick=37800 mean_ms=0.6 live_objects=259
+progress tick=37900 mean_ms=0.6 live_objects=259
+progress tick=38000 mean_ms=0.5 live_objects=259
+progress tick=38100 mean_ms=0.6 live_objects=259
+progress tick=38200 mean_ms=0.6 live_objects=259
+progress tick=38300 mean_ms=0.6 live_objects=259
+progress tick=38400 mean_ms=0.5 live_objects=259
+progress tick=38500 mean_ms=0.6 live_objects=259
+progress tick=38600 mean_ms=0.6 live_objects=259
+progress tick=38700 mean_ms=0.5 live_objects=259
+progress tick=38800 mean_ms=0.6 live_objects=259
+progress tick=38900 mean_ms=0.5 live_objects=259
+progress tick=39000 mean_ms=0.6 live_objects=259
+progress tick=39100 mean_ms=0.5 live_objects=259
+progress tick=39200 mean_ms=0.6 live_objects=259
+progress tick=39300 mean_ms=0.6 live_objects=259
+progress tick=39400 mean_ms=0.6 live_objects=259
+progress tick=39500 mean_ms=0.6 live_objects=259
+progress tick=39600 mean_ms=0.6 live_objects=259
+progress tick=39700 mean_ms=0.6 live_objects=259
+progress tick=39800 mean_ms=0.6 live_objects=259
+progress tick=39900 mean_ms=0.6 live_objects=259
+progress tick=40000 mean_ms=0.6 live_objects=259
+progress tick=40100 mean_ms=0.6 live_objects=259
+progress tick=40200 mean_ms=0.6 live_objects=259
+progress tick=40300 mean_ms=0.6 live_objects=259
+progress tick=40400 mean_ms=0.6 live_objects=259
+progress tick=40500 mean_ms=0.5 live_objects=259
+progress tick=40600 mean_ms=0.6 live_objects=259
+progress tick=40700 mean_ms=0.5 live_objects=259
+progress tick=40800 mean_ms=0.6 live_objects=259
+progress tick=40900 mean_ms=0.6 live_objects=259
+progress tick=41000 mean_ms=0.6 live_objects=259
+progress tick=41100 mean_ms=0.6 live_objects=259
+progress tick=41200 mean_ms=0.6 live_objects=259
+progress tick=41300 mean_ms=0.6 live_objects=259
+progress tick=41400 mean_ms=0.6 live_objects=259
+progress tick=41500 mean_ms=0.6 live_objects=259
+progress tick=41600 mean_ms=0.5 live_objects=259
+progress tick=41700 mean_ms=0.6 live_objects=259
+progress tick=41800 mean_ms=0.6 live_objects=259
+progress tick=41900 mean_ms=0.6 live_objects=259
+progress tick=42000 mean_ms=0.6 live_objects=259
+progress tick=42100 mean_ms=0.6 live_objects=259
+progress tick=42200 mean_ms=0.6 live_objects=259
+progress tick=42300 mean_ms=0.6 live_objects=259
+progress tick=42400 mean_ms=0.6 live_objects=259
+progress tick=42500 mean_ms=0.6 live_objects=259
+progress tick=42600 mean_ms=0.6 live_objects=259
+progress tick=42700 mean_ms=0.6 live_objects=259
+progress tick=42800 mean_ms=0.6 live_objects=259
+progress tick=42900 mean_ms=0.6 live_objects=259
+progress tick=43000 mean_ms=0.6 live_objects=259
+progress tick=43100 mean_ms=0.6 live_objects=259
+progress tick=43200 mean_ms=0.6 live_objects=259
+progress tick=43300 mean_ms=0.6 live_objects=259
+progress tick=43400 mean_ms=0.6 live_objects=259
+progress tick=43500 mean_ms=0.6 live_objects=259
+progress tick=43600 mean_ms=0.6 live_objects=259
+progress tick=43700 mean_ms=0.6 live_objects=259
+progress tick=43800 mean_ms=0.6 live_objects=259
+progress tick=43900 mean_ms=0.6 live_objects=259
+progress tick=44000 mean_ms=0.6 live_objects=259
+progress tick=44100 mean_ms=0.6 live_objects=259
+progress tick=44200 mean_ms=0.6 live_objects=259
+progress tick=44300 mean_ms=0.6 live_objects=259
+progress tick=44400 mean_ms=0.6 live_objects=259
+progress tick=44500 mean_ms=0.6 live_objects=259
+progress tick=44600 mean_ms=0.6 live_objects=259
+progress tick=44700 mean_ms=0.6 live_objects=259
+progress tick=44800 mean_ms=0.6 live_objects=259
+progress tick=44900 mean_ms=0.6 live_objects=259
+progress tick=45000 mean_ms=0.6 live_objects=259
+progress tick=45100 mean_ms=0.6 live_objects=259
+progress tick=45200 mean_ms=0.6 live_objects=259
+progress tick=45300 mean_ms=0.6 live_objects=259
+progress tick=45400 mean_ms=0.5 live_objects=259
+progress tick=45500 mean_ms=0.6 live_objects=259
+progress tick=45600 mean_ms=0.6 live_objects=259
+progress tick=45700 mean_ms=0.6 live_objects=259
+progress tick=45800 mean_ms=0.6 live_objects=259
+progress tick=45900 mean_ms=0.5 live_objects=259
+progress tick=46000 mean_ms=0.5 live_objects=259
+progress tick=46100 mean_ms=0.6 live_objects=259
+progress tick=46200 mean_ms=0.6 live_objects=259
+progress tick=46300 mean_ms=0.5 live_objects=259
+progress tick=46400 mean_ms=0.5 live_objects=259
+progress tick=46500 mean_ms=0.6 live_objects=259
+progress tick=46600 mean_ms=0.6 live_objects=259
+progress tick=46700 mean_ms=0.6 live_objects=259
+progress tick=46800 mean_ms=0.6 live_objects=259
+progress tick=46900 mean_ms=0.6 live_objects=259
+progress tick=47000 mean_ms=0.6 live_objects=259
+progress tick=47100 mean_ms=0.5 live_objects=259
+progress tick=47200 mean_ms=0.5 live_objects=259
+progress tick=47300 mean_ms=0.6 live_objects=259
+progress tick=47400 mean_ms=0.6 live_objects=259
+progress tick=47500 mean_ms=0.6 live_objects=259
+progress tick=47600 mean_ms=0.6 live_objects=259
+progress tick=47700 mean_ms=0.6 live_objects=259
+progress tick=47800 mean_ms=0.6 live_objects=259
+progress tick=47900 mean_ms=0.6 live_objects=259
+progress tick=48000 mean_ms=0.6 live_objects=259
+progress tick=48100 mean_ms=0.5 live_objects=259
+progress tick=48200 mean_ms=0.5 live_objects=259
+progress tick=48300 mean_ms=0.6 live_objects=259
+progress tick=48400 mean_ms=0.5 live_objects=259
+progress tick=48500 mean_ms=0.6 live_objects=259
+progress tick=48600 mean_ms=0.5 live_objects=259
+progress tick=48700 mean_ms=0.6 live_objects=259
+progress tick=48800 mean_ms=0.6 live_objects=259
+progress tick=48900 mean_ms=0.6 live_objects=259
+progress tick=49000 mean_ms=0.5 live_objects=259
+progress tick=49100 mean_ms=0.6 live_objects=259
+progress tick=49200 mean_ms=0.6 live_objects=259
+progress tick=49300 mean_ms=0.6 live_objects=259
+progress tick=49400 mean_ms=0.6 live_objects=259
+progress tick=49500 mean_ms=0.6 live_objects=259
+progress tick=49600 mean_ms=0.6 live_objects=259
+progress tick=49700 mean_ms=0.6 live_objects=259
+progress tick=49800 mean_ms=0.6 live_objects=259
+progress tick=49900 mean_ms=0.6 live_objects=259
+progress tick=50000 mean_ms=0.6 live_objects=259
+progress tick=50100 mean_ms=0.6 live_objects=259
+progress tick=50200 mean_ms=0.6 live_objects=259
+progress tick=50300 mean_ms=0.6 live_objects=259
+progress tick=50400 mean_ms=0.6 live_objects=259
+progress tick=50500 mean_ms=0.6 live_objects=259
+progress tick=50600 mean_ms=0.6 live_objects=259
+progress tick=50700 mean_ms=0.6 live_objects=259
+progress tick=50800 mean_ms=0.6 live_objects=259
+progress tick=50900 mean_ms=0.6 live_objects=259
+progress tick=51000 mean_ms=0.6 live_objects=259
+progress tick=51100 mean_ms=0.6 live_objects=259
+progress tick=51200 mean_ms=0.5 live_objects=259
+progress tick=51300 mean_ms=0.6 live_objects=259
+progress tick=51400 mean_ms=0.5 live_objects=259
+progress tick=51500 mean_ms=0.6 live_objects=259
+progress tick=51600 mean_ms=0.6 live_objects=259
+progress tick=51700 mean_ms=0.6 live_objects=259
+progress tick=51800 mean_ms=0.6 live_objects=259
+progress tick=51900 mean_ms=0.6 live_objects=259
+progress tick=52000 mean_ms=0.6 live_objects=259
+progress tick=52100 mean_ms=0.6 live_objects=259
+progress tick=52200 mean_ms=0.6 live_objects=259
+progress tick=52300 mean_ms=0.6 live_objects=259
+progress tick=52400 mean_ms=0.6 live_objects=259
+progress tick=52500 mean_ms=0.6 live_objects=259
+progress tick=52600 mean_ms=0.6 live_objects=259
+progress tick=52700 mean_ms=0.5 live_objects=259
+progress tick=52800 mean_ms=0.6 live_objects=259
+progress tick=52900 mean_ms=0.6 live_objects=259
+progress tick=53000 mean_ms=0.6 live_objects=259
+progress tick=53100 mean_ms=0.6 live_objects=259
+progress tick=53200 mean_ms=0.6 live_objects=259
+progress tick=53300 mean_ms=0.5 live_objects=259
+progress tick=53400 mean_ms=0.6 live_objects=259
+progress tick=53500 mean_ms=0.5 live_objects=259
+progress tick=53600 mean_ms=0.6 live_objects=259
+progress tick=53700 mean_ms=0.6 live_objects=259
+progress tick=53800 mean_ms=0.6 live_objects=259
+progress tick=53900 mean_ms=0.6 live_objects=259
+progress tick=54000 mean_ms=0.6 live_objects=259
+progress tick=54100 mean_ms=0.6 live_objects=259
+progress tick=54200 mean_ms=0.6 live_objects=259
+progress tick=54300 mean_ms=0.6 live_objects=259
+progress tick=54400 mean_ms=0.6 live_objects=259
+progress tick=54500 mean_ms=0.6 live_objects=259
+progress tick=54600 mean_ms=0.6 live_objects=259
+progress tick=54700 mean_ms=0.5 live_objects=259
+progress tick=54800 mean_ms=0.5 live_objects=259
+progress tick=54900 mean_ms=0.6 live_objects=259
+progress tick=55000 mean_ms=0.6 live_objects=259
+progress tick=55100 mean_ms=0.6 live_objects=259
+progress tick=55200 mean_ms=0.6 live_objects=259
+progress tick=55300 mean_ms=0.5 live_objects=259
+progress tick=55400 mean_ms=0.5 live_objects=259
+progress tick=55500 mean_ms=0.6 live_objects=259
+progress tick=55600 mean_ms=0.5 live_objects=259
+progress tick=55700 mean_ms=0.6 live_objects=259
+progress tick=55800 mean_ms=0.6 live_objects=259
+progress tick=55900 mean_ms=0.5 live_objects=259
+progress tick=56000 mean_ms=0.6 live_objects=259
+progress tick=56100 mean_ms=0.6 live_objects=259
+progress tick=56200 mean_ms=0.6 live_objects=259
+progress tick=56300 mean_ms=0.6 live_objects=259
+progress tick=56400 mean_ms=0.6 live_objects=259
+progress tick=56500 mean_ms=0.6 live_objects=259
+progress tick=56600 mean_ms=0.6 live_objects=259
+progress tick=56700 mean_ms=0.6 live_objects=259
+progress tick=56800 mean_ms=0.6 live_objects=259
+progress tick=56900 mean_ms=0.5 live_objects=259
+progress tick=57000 mean_ms=0.5 live_objects=259
+progress tick=57100 mean_ms=0.5 live_objects=259
+progress tick=57200 mean_ms=0.6 live_objects=259
+progress tick=57300 mean_ms=0.6 live_objects=259
+progress tick=57400 mean_ms=0.6 live_objects=259
+progress tick=57500 mean_ms=0.6 live_objects=259
+progress tick=57600 mean_ms=0.6 live_objects=259
+progress tick=57700 mean_ms=0.6 live_objects=259
+progress tick=57800 mean_ms=0.6 live_objects=259
+progress tick=57900 mean_ms=0.6 live_objects=259
+progress tick=58000 mean_ms=0.5 live_objects=259
+progress tick=58100 mean_ms=0.6 live_objects=259
+progress tick=58200 mean_ms=0.6 live_objects=259
+progress tick=58300 mean_ms=0.6 live_objects=259
+progress tick=58400 mean_ms=0.5 live_objects=259
+progress tick=58500 mean_ms=0.6 live_objects=259
+progress tick=58600 mean_ms=0.6 live_objects=259
+progress tick=58700 mean_ms=0.6 live_objects=259
+progress tick=58800 mean_ms=0.6 live_objects=259
+progress tick=58900 mean_ms=0.6 live_objects=259
+progress tick=59000 mean_ms=0.6 live_objects=259
+progress tick=59100 mean_ms=0.6 live_objects=259
+progress tick=59200 mean_ms=0.6 live_objects=259
+progress tick=59300 mean_ms=0.6 live_objects=259
+progress tick=59400 mean_ms=0.6 live_objects=259
+progress tick=59500 mean_ms=0.5 live_objects=259
+progress tick=59600 mean_ms=0.6 live_objects=259
+progress tick=59700 mean_ms=0.5 live_objects=259
+progress tick=59800 mean_ms=0.6 live_objects=259
+progress tick=59900 mean_ms=0.6 live_objects=259
+progress tick=60000 mean_ms=0.6 live_objects=259
+progress tick=60100 mean_ms=0.6 live_objects=259
+progress tick=60200 mean_ms=0.6 live_objects=259
+progress tick=60300 mean_ms=0.6 live_objects=259
+progress tick=60400 mean_ms=0.6 live_objects=259
+progress tick=60500 mean_ms=0.6 live_objects=259
+progress tick=60600 mean_ms=0.6 live_objects=259
+progress tick=60700 mean_ms=0.6 live_objects=259
+progress tick=60800 mean_ms=0.6 live_objects=259
+progress tick=60900 mean_ms=0.6 live_objects=259
+progress tick=61000 mean_ms=0.6 live_objects=259
+progress tick=61100 mean_ms=0.6 live_objects=259
+progress tick=61200 mean_ms=0.6 live_objects=259
+progress tick=61300 mean_ms=0.5 live_objects=259
+progress tick=61400 mean_ms=0.6 live_objects=259
+progress tick=61500 mean_ms=0.5 live_objects=259
+progress tick=61600 mean_ms=0.6 live_objects=259
+progress tick=61700 mean_ms=0.6 live_objects=259
+progress tick=61800 mean_ms=0.6 live_objects=259
+progress tick=61900 mean_ms=0.6 live_objects=259
+progress tick=62000 mean_ms=0.6 live_objects=259
+progress tick=62100 mean_ms=0.5 live_objects=259
+progress tick=62200 mean_ms=0.5 live_objects=259
+progress tick=62300 mean_ms=0.6 live_objects=259
+progress tick=62400 mean_ms=0.5 live_objects=259
+progress tick=62500 mean_ms=0.6 live_objects=259
+progress tick=62600 mean_ms=0.6 live_objects=259
+progress tick=62700 mean_ms=0.6 live_objects=259
+progress tick=62800 mean_ms=0.6 live_objects=259
+progress tick=62900 mean_ms=0.6 live_objects=259
+progress tick=63000 mean_ms=0.6 live_objects=259
+progress tick=63100 mean_ms=0.6 live_objects=259
+progress tick=63200 mean_ms=0.5 live_objects=259
+progress tick=63300 mean_ms=0.6 live_objects=259
+progress tick=63400 mean_ms=0.6 live_objects=259
+progress tick=63500 mean_ms=0.6 live_objects=259
+progress tick=63600 mean_ms=0.6 live_objects=259
+progress tick=63700 mean_ms=0.6 live_objects=259
+progress tick=63800 mean_ms=0.6 live_objects=259
+progress tick=63900 mean_ms=0.6 live_objects=259
+progress tick=64000 mean_ms=0.6 live_objects=259
+progress tick=64100 mean_ms=0.6 live_objects=259
+progress tick=64200 mean_ms=0.6 live_objects=259
+progress tick=64300 mean_ms=0.6 live_objects=259
+progress tick=64400 mean_ms=0.6 live_objects=259
+progress tick=64500 mean_ms=0.6 live_objects=259
+progress tick=64600 mean_ms=0.6 live_objects=259
+progress tick=64700 mean_ms=0.6 live_objects=259
+progress tick=64800 mean_ms=0.6 live_objects=259
+progress tick=64900 mean_ms=0.6 live_objects=259
+progress tick=65000 mean_ms=0.5 live_objects=259
+progress tick=65100 mean_ms=0.5 live_objects=259
+progress tick=65200 mean_ms=0.5 live_objects=259
+progress tick=65300 mean_ms=0.6 live_objects=259
+progress tick=65400 mean_ms=0.5 live_objects=259
+progress tick=65500 mean_ms=0.6 live_objects=259
+progress tick=65600 mean_ms=0.6 live_objects=259
+progress tick=65700 mean_ms=0.6 live_objects=259
+progress tick=65800 mean_ms=0.6 live_objects=259
+progress tick=65900 mean_ms=0.6 live_objects=259
+progress tick=66000 mean_ms=0.6 live_objects=259
+progress tick=66100 mean_ms=0.6 live_objects=259
+progress tick=66200 mean_ms=0.6 live_objects=259
+progress tick=66300 mean_ms=0.6 live_objects=259
+progress tick=66400 mean_ms=0.6 live_objects=259
+progress tick=66500 mean_ms=0.6 live_objects=259
+progress tick=66600 mean_ms=0.6 live_objects=259
+progress tick=66700 mean_ms=0.6 live_objects=259
+progress tick=66800 mean_ms=0.6 live_objects=259
+progress tick=66900 mean_ms=0.5 live_objects=259
+progress tick=67000 mean_ms=0.6 live_objects=259
+progress tick=67100 mean_ms=0.6 live_objects=259
+progress tick=67200 mean_ms=0.5 live_objects=259
+progress tick=67300 mean_ms=0.6 live_objects=259
+progress tick=67400 mean_ms=0.6 live_objects=259
+progress tick=67500 mean_ms=0.6 live_objects=259
+progress tick=67600 mean_ms=0.6 live_objects=259
+progress tick=67700 mean_ms=0.6 live_objects=259
+progress tick=67800 mean_ms=0.6 live_objects=259
+progress tick=67900 mean_ms=0.6 live_objects=259
+progress tick=68000 mean_ms=0.6 live_objects=259
+progress tick=68100 mean_ms=0.6 live_objects=259
+progress tick=68200 mean_ms=0.6 live_objects=259
+progress tick=68300 mean_ms=0.6 live_objects=259
+progress tick=68400 mean_ms=0.6 live_objects=259
+progress tick=68500 mean_ms=0.5 live_objects=259
+progress tick=68600 mean_ms=0.6 live_objects=259
+progress tick=68700 mean_ms=0.6 live_objects=259
+progress tick=68800 mean_ms=0.6 live_objects=259
+progress tick=68900 mean_ms=0.6 live_objects=259
+progress tick=69000 mean_ms=0.5 live_objects=259
+progress tick=69100 mean_ms=0.5 live_objects=259
+progress tick=69200 mean_ms=0.6 live_objects=259
+progress tick=69300 mean_ms=0.6 live_objects=259
+progress tick=69400 mean_ms=0.5 live_objects=259
+progress tick=69500 mean_ms=0.6 live_objects=259
+progress tick=69600 mean_ms=0.6 live_objects=259
+progress tick=69700 mean_ms=0.6 live_objects=259
+progress tick=69800 mean_ms=0.6 live_objects=259
+progress tick=69900 mean_ms=0.6 live_objects=259
+progress tick=70000 mean_ms=0.6 live_objects=259
+progress tick=70100 mean_ms=0.6 live_objects=259
+progress tick=70200 mean_ms=0.6 live_objects=259
+progress tick=70300 mean_ms=0.6 live_objects=259
+progress tick=70400 mean_ms=0.6 live_objects=259
+progress tick=70500 mean_ms=0.5 live_objects=259
+progress tick=70600 mean_ms=0.6 live_objects=259
+progress tick=70700 mean_ms=0.5 live_objects=259
+progress tick=70800 mean_ms=0.6 live_objects=259
+progress tick=70900 mean_ms=0.6 live_objects=259
+progress tick=71000 mean_ms=0.6 live_objects=259
+progress tick=71100 mean_ms=0.6 live_objects=259
+progress tick=71200 mean_ms=0.5 live_objects=259
+progress tick=71300 mean_ms=0.5 live_objects=259
+progress tick=71400 mean_ms=0.6 live_objects=259
+progress tick=71500 mean_ms=0.5 live_objects=259
+progress tick=71600 mean_ms=0.6 live_objects=259
+progress tick=71700 mean_ms=0.6 live_objects=259
+progress tick=71800 mean_ms=0.6 live_objects=259
+progress tick=71900 mean_ms=0.6 live_objects=259
+progress tick=72000 mean_ms=0.6 live_objects=259
+progress tick=72100 mean_ms=0.6 live_objects=259
+progress tick=72200 mean_ms=0.6 live_objects=259
+progress tick=72300 mean_ms=0.6 live_objects=259
+progress tick=72400 mean_ms=0.6 live_objects=259
+progress tick=72500 mean_ms=0.6 live_objects=259
+progress tick=72600 mean_ms=0.5 live_objects=259
+progress tick=72700 mean_ms=0.6 live_objects=259
+progress tick=72800 mean_ms=0.6 live_objects=259
+progress tick=72900 mean_ms=0.6 live_objects=259
+progress tick=73000 mean_ms=0.6 live_objects=259
+progress tick=73100 mean_ms=0.6 live_objects=259
+progress tick=73200 mean_ms=0.6 live_objects=259
+progress tick=73300 mean_ms=0.6 live_objects=259
+progress tick=73400 mean_ms=0.6 live_objects=259
+progress tick=73500 mean_ms=0.6 live_objects=259
+progress tick=73600 mean_ms=0.6 live_objects=259
+progress tick=73700 mean_ms=0.6 live_objects=259
+progress tick=73800 mean_ms=0.6 live_objects=259
+progress tick=73900 mean_ms=0.5 live_objects=259
+progress tick=74000 mean_ms=0.6 live_objects=259
+progress tick=74100 mean_ms=0.6 live_objects=259
+progress tick=74200 mean_ms=0.6 live_objects=259
+progress tick=74300 mean_ms=0.6 live_objects=259
+progress tick=74400 mean_ms=0.5 live_objects=259
+progress tick=74500 mean_ms=0.6 live_objects=259
+progress tick=74600 mean_ms=0.6 live_objects=259
+progress tick=74700 mean_ms=0.6 live_objects=259
+progress tick=74800 mean_ms=0.6 live_objects=259
+progress tick=74900 mean_ms=0.5 live_objects=259
+progress tick=75000 mean_ms=0.6 live_objects=259
+progress tick=75100 mean_ms=0.6 live_objects=259
+progress tick=75200 mean_ms=0.6 live_objects=259
+progress tick=75300 mean_ms=0.6 live_objects=259
+progress tick=75400 mean_ms=0.6 live_objects=259
+progress tick=75500 mean_ms=0.5 live_objects=259
+progress tick=75600 mean_ms=0.6 live_objects=259
+progress tick=75700 mean_ms=0.6 live_objects=259
+progress tick=75800 mean_ms=0.6 live_objects=259
+progress tick=75900 mean_ms=0.6 live_objects=259
+progress tick=76000 mean_ms=0.6 live_objects=259
+progress tick=76100 mean_ms=0.6 live_objects=259
+progress tick=76200 mean_ms=0.6 live_objects=259
+progress tick=76300 mean_ms=0.6 live_objects=259
+progress tick=76400 mean_ms=0.6 live_objects=259
+progress tick=76500 mean_ms=0.6 live_objects=259
+progress tick=76600 mean_ms=0.6 live_objects=259
+progress tick=76700 mean_ms=0.6 live_objects=259
+progress tick=76800 mean_ms=0.6 live_objects=259
+progress tick=76900 mean_ms=0.6 live_objects=259
+progress tick=77000 mean_ms=0.6 live_objects=259
+progress tick=77100 mean_ms=0.6 live_objects=259
+progress tick=77200 mean_ms=0.6 live_objects=259
+progress tick=77300 mean_ms=0.6 live_objects=259
+progress tick=77400 mean_ms=0.6 live_objects=259
+progress tick=77500 mean_ms=0.6 live_objects=259
+progress tick=77600 mean_ms=0.6 live_objects=259
+progress tick=77700 mean_ms=0.6 live_objects=259
+progress tick=77800 mean_ms=0.6 live_objects=259
+progress tick=77900 mean_ms=0.5 live_objects=259
+progress tick=78000 mean_ms=0.6 live_objects=259
+progress tick=78100 mean_ms=0.6 live_objects=259
+progress tick=78200 mean_ms=0.6 live_objects=259
+progress tick=78300 mean_ms=0.6 live_objects=259
+progress tick=78400 mean_ms=0.6 live_objects=259
+progress tick=78500 mean_ms=0.6 live_objects=259
+progress tick=78600 mean_ms=0.5 live_objects=259
+progress tick=78700 mean_ms=0.5 live_objects=259
+progress tick=78800 mean_ms=0.6 live_objects=259
+progress tick=78900 mean_ms=0.6 live_objects=259
+progress tick=79000 mean_ms=0.6 live_objects=259
+progress tick=79100 mean_ms=0.6 live_objects=259
+progress tick=79200 mean_ms=0.6 live_objects=259
+progress tick=79300 mean_ms=0.6 live_objects=259
+progress tick=79400 mean_ms=0.6 live_objects=259
+progress tick=79500 mean_ms=0.6 live_objects=259
+progress tick=79600 mean_ms=0.6 live_objects=259
+progress tick=79700 mean_ms=0.5 live_objects=259
+progress tick=79800 mean_ms=0.6 live_objects=259
+progress tick=79900 mean_ms=0.6 live_objects=259
+progress tick=80000 mean_ms=0.5 live_objects=259
+progress tick=80100 mean_ms=0.5 live_objects=259
+progress tick=80200 mean_ms=0.6 live_objects=259
+progress tick=80300 mean_ms=0.6 live_objects=259
+progress tick=80400 mean_ms=0.6 live_objects=259
+progress tick=80500 mean_ms=0.6 live_objects=259
+progress tick=80600 mean_ms=0.5 live_objects=259
+progress tick=80700 mean_ms=0.6 live_objects=259
+progress tick=80800 mean_ms=0.5 live_objects=259
+progress tick=80900 mean_ms=0.5 live_objects=259
+progress tick=81000 mean_ms=0.6 live_objects=259
+progress tick=81100 mean_ms=0.5 live_objects=259
+progress tick=81200 mean_ms=0.5 live_objects=259
+progress tick=81300 mean_ms=0.6 live_objects=259
+progress tick=81400 mean_ms=0.6 live_objects=259
+progress tick=81500 mean_ms=0.6 live_objects=259
+progress tick=81600 mean_ms=0.6 live_objects=259
+progress tick=81700 mean_ms=0.5 live_objects=259
+progress tick=81800 mean_ms=0.6 live_objects=259
+progress tick=81900 mean_ms=0.6 live_objects=259
+progress tick=82000 mean_ms=0.6 live_objects=259
+progress tick=82100 mean_ms=0.6 live_objects=259
+progress tick=82200 mean_ms=0.6 live_objects=259
+progress tick=82300 mean_ms=0.6 live_objects=259
+progress tick=82400 mean_ms=0.6 live_objects=259
+progress tick=82500 mean_ms=0.6 live_objects=259
+progress tick=82600 mean_ms=0.6 live_objects=259
+progress tick=82700 mean_ms=0.5 live_objects=259
+progress tick=82800 mean_ms=0.6 live_objects=259
+progress tick=82900 mean_ms=0.6 live_objects=259
+progress tick=83000 mean_ms=0.6 live_objects=259
+progress tick=83100 mean_ms=0.6 live_objects=259
+progress tick=83200 mean_ms=0.6 live_objects=259
+progress tick=83300 mean_ms=0.6 live_objects=259
+progress tick=83400 mean_ms=0.6 live_objects=259
+progress tick=83500 mean_ms=0.6 live_objects=259
+progress tick=83600 mean_ms=0.6 live_objects=259
+progress tick=83700 mean_ms=0.6 live_objects=259
+progress tick=83800 mean_ms=0.6 live_objects=259
+progress tick=83900 mean_ms=0.6 live_objects=259
+progress tick=84000 mean_ms=0.5 live_objects=259
+progress tick=84100 mean_ms=0.5 live_objects=259
+progress tick=84200 mean_ms=0.6 live_objects=259
+progress tick=84300 mean_ms=0.6 live_objects=259
+progress tick=84400 mean_ms=0.5 live_objects=259
+progress tick=84500 mean_ms=0.6 live_objects=259
+progress tick=84600 mean_ms=0.6 live_objects=259
+progress tick=84700 mean_ms=0.6 live_objects=259
+progress tick=84800 mean_ms=0.6 live_objects=259
+progress tick=84900 mean_ms=0.6 live_objects=259
+progress tick=85000 mean_ms=0.6 live_objects=259
+progress tick=85100 mean_ms=0.5 live_objects=259
+progress tick=85200 mean_ms=0.6 live_objects=259
+progress tick=85300 mean_ms=0.6 live_objects=259
+progress tick=85400 mean_ms=0.6 live_objects=259
+progress tick=85500 mean_ms=0.6 live_objects=259
+progress tick=85600 mean_ms=0.6 live_objects=259
+progress tick=85700 mean_ms=0.6 live_objects=259
+progress tick=85800 mean_ms=0.6 live_objects=259
+progress tick=85900 mean_ms=0.6 live_objects=259
+progress tick=86000 mean_ms=0.6 live_objects=259
+progress tick=86100 mean_ms=0.6 live_objects=259
+progress tick=86200 mean_ms=0.6 live_objects=259
+progress tick=86300 mean_ms=0.6 live_objects=259
+progress tick=86400 mean_ms=0.5 live_objects=259
+progress tick=86500 mean_ms=0.6 live_objects=259
+progress tick=86600 mean_ms=0.6 live_objects=259
+progress tick=86700 mean_ms=0.6 live_objects=259
+progress tick=86800 mean_ms=0.6 live_objects=259
+progress tick=86900 mean_ms=0.6 live_objects=259
+progress tick=87000 mean_ms=0.6 live_objects=259
+progress tick=87100 mean_ms=0.5 live_objects=259
+progress tick=87200 mean_ms=0.6 live_objects=259
+progress tick=87300 mean_ms=0.5 live_objects=259
+progress tick=87400 mean_ms=0.6 live_objects=259
+progress tick=87500 mean_ms=0.6 live_objects=259
+progress tick=87600 mean_ms=0.5 live_objects=259
+progress tick=87700 mean_ms=0.6 live_objects=259
+progress tick=87800 mean_ms=0.5 live_objects=259
+progress tick=87900 mean_ms=0.6 live_objects=259
+progress tick=88000 mean_ms=0.6 live_objects=259
+progress tick=88100 mean_ms=0.6 live_objects=259
+progress tick=88200 mean_ms=0.6 live_objects=259
+progress tick=88300 mean_ms=0.5 live_objects=259
+progress tick=88400 mean_ms=0.6 live_objects=259
+progress tick=88500 mean_ms=0.6 live_objects=259
+progress tick=88600 mean_ms=0.6 live_objects=259
+progress tick=88700 mean_ms=0.6 live_objects=259
+progress tick=88800 mean_ms=0.5 live_objects=259
+progress tick=88900 mean_ms=0.6 live_objects=259
+progress tick=89000 mean_ms=0.6 live_objects=259
+progress tick=89100 mean_ms=0.6 live_objects=259
+progress tick=89200 mean_ms=0.5 live_objects=259
+progress tick=89300 mean_ms=0.6 live_objects=259
+progress tick=89400 mean_ms=0.5 live_objects=259
+progress tick=89500 mean_ms=0.6 live_objects=259
+progress tick=89600 mean_ms=0.6 live_objects=259
+progress tick=89700 mean_ms=0.6 live_objects=259
+progress tick=89800 mean_ms=0.6 live_objects=259
+progress tick=89900 mean_ms=0.6 live_objects=259
+progress tick=90000 mean_ms=0.6 live_objects=259
+progress tick=90100 mean_ms=0.6 live_objects=259
+progress tick=90200 mean_ms=0.5 live_objects=259
+progress tick=90300 mean_ms=0.6 live_objects=259
+progress tick=90400 mean_ms=0.5 live_objects=259
+progress tick=90500 mean_ms=0.5 live_objects=259
+progress tick=90600 mean_ms=0.5 live_objects=259
+progress tick=90700 mean_ms=0.6 live_objects=259
+progress tick=90800 mean_ms=0.6 live_objects=259
+progress tick=90900 mean_ms=0.6 live_objects=259
+progress tick=91000 mean_ms=0.6 live_objects=259
+progress tick=91100 mean_ms=0.6 live_objects=259
+progress tick=91200 mean_ms=0.6 live_objects=259
+progress tick=91300 mean_ms=0.6 live_objects=259
+progress tick=91400 mean_ms=0.5 live_objects=259
+progress tick=91500 mean_ms=0.5 live_objects=259
+progress tick=91600 mean_ms=0.5 live_objects=259
+progress tick=91700 mean_ms=0.6 live_objects=259
+progress tick=91800 mean_ms=0.6 live_objects=259
+progress tick=91900 mean_ms=0.6 live_objects=259
+progress tick=92000 mean_ms=0.7 live_objects=259
+progress tick=92100 mean_ms=0.6 live_objects=259
+progress tick=92200 mean_ms=0.5 live_objects=259
+progress tick=92300 mean_ms=0.6 live_objects=259
+progress tick=92400 mean_ms=0.5 live_objects=259
+progress tick=92500 mean_ms=0.5 live_objects=259
+progress tick=92600 mean_ms=0.6 live_objects=259
+progress tick=92700 mean_ms=0.6 live_objects=259
+progress tick=92800 mean_ms=0.6 live_objects=259
+progress tick=92900 mean_ms=0.5 live_objects=259
+progress tick=93000 mean_ms=0.6 live_objects=259
+progress tick=93100 mean_ms=0.6 live_objects=259
+progress tick=93200 mean_ms=0.6 live_objects=259
+progress tick=93300 mean_ms=0.6 live_objects=259
+progress tick=93400 mean_ms=0.6 live_objects=259
+progress tick=93500 mean_ms=0.5 live_objects=259
+progress tick=93600 mean_ms=0.6 live_objects=259
+progress tick=93700 mean_ms=0.6 live_objects=259
+progress tick=93800 mean_ms=0.5 live_objects=259
+progress tick=93900 mean_ms=0.6 live_objects=259
+progress tick=94000 mean_ms=0.5 live_objects=259
+progress tick=94100 mean_ms=0.6 live_objects=259
+progress tick=94200 mean_ms=0.6 live_objects=259
+progress tick=94300 mean_ms=0.6 live_objects=259
+progress tick=94400 mean_ms=0.6 live_objects=259
+progress tick=94500 mean_ms=0.6 live_objects=259
+progress tick=94600 mean_ms=0.6 live_objects=259
+progress tick=94700 mean_ms=0.6 live_objects=259
+progress tick=94800 mean_ms=0.6 live_objects=259
+progress tick=94900 mean_ms=0.6 live_objects=259
+progress tick=95000 mean_ms=0.6 live_objects=259
+progress tick=95100 mean_ms=0.6 live_objects=259
+progress tick=95200 mean_ms=0.6 live_objects=259
+progress tick=95300 mean_ms=0.6 live_objects=259
+progress tick=95400 mean_ms=0.5 live_objects=259
+progress tick=95500 mean_ms=0.5 live_objects=259
+progress tick=95600 mean_ms=0.6 live_objects=259
+progress tick=95700 mean_ms=0.6 live_objects=259
+progress tick=95800 mean_ms=0.5 live_objects=259
+progress tick=95900 mean_ms=0.5 live_objects=259
+progress tick=96000 mean_ms=0.6 live_objects=259
+progress tick=96100 mean_ms=0.5 live_objects=259
+progress tick=96200 mean_ms=0.5 live_objects=259
+progress tick=96300 mean_ms=0.6 live_objects=259
+progress tick=96400 mean_ms=0.6 live_objects=259
+progress tick=96500 mean_ms=0.6 live_objects=259
+progress tick=96600 mean_ms=0.6 live_objects=259
+progress tick=96700 mean_ms=0.6 live_objects=259
+progress tick=96800 mean_ms=0.6 live_objects=259
+progress tick=96900 mean_ms=0.5 live_objects=259
+progress tick=97000 mean_ms=0.5 live_objects=259
+progress tick=97100 mean_ms=0.6 live_objects=259
+progress tick=97200 mean_ms=0.6 live_objects=259
+progress tick=97300 mean_ms=0.6 live_objects=259
+progress tick=97400 mean_ms=0.6 live_objects=259
+progress tick=97500 mean_ms=0.6 live_objects=259
+progress tick=97600 mean_ms=0.6 live_objects=259
+progress tick=97700 mean_ms=0.5 live_objects=259
+progress tick=97800 mean_ms=0.5 live_objects=259
+progress tick=97900 mean_ms=0.6 live_objects=259
+progress tick=98000 mean_ms=0.5 live_objects=259
+progress tick=98100 mean_ms=0.6 live_objects=259
+progress tick=98200 mean_ms=0.5 live_objects=259
+progress tick=98300 mean_ms=0.6 live_objects=259
+progress tick=98400 mean_ms=0.6 live_objects=259
+progress tick=98500 mean_ms=0.6 live_objects=259
+progress tick=98600 mean_ms=0.5 live_objects=259
+progress tick=98700 mean_ms=0.5 live_objects=259
+progress tick=98800 mean_ms=0.6 live_objects=259
+progress tick=98900 mean_ms=0.6 live_objects=259
+progress tick=99000 mean_ms=0.5 live_objects=259
+progress tick=99100 mean_ms=0.6 live_objects=259
+progress tick=99200 mean_ms=0.6 live_objects=259
+progress tick=99300 mean_ms=0.6 live_objects=259
+progress tick=99400 mean_ms=0.6 live_objects=259
+progress tick=99500 mean_ms=0.6 live_objects=259
+progress tick=99600 mean_ms=0.6 live_objects=259
+progress tick=99700 mean_ms=0.6 live_objects=259
+progress tick=99800 mean_ms=0.6 live_objects=259
+progress tick=99900 mean_ms=0.6 live_objects=259
+progress tick=100000 mean_ms=0.6 live_objects=259
+progress tick=100100 mean_ms=0.5 live_objects=259
+progress tick=100200 mean_ms=0.6 live_objects=259
+progress tick=100300 mean_ms=0.5 live_objects=259
+progress tick=100400 mean_ms=0.5 live_objects=259
+progress tick=100500 mean_ms=0.6 live_objects=259
+progress tick=100600 mean_ms=0.6 live_objects=259
+progress tick=100700 mean_ms=0.6 live_objects=259
+progress tick=100800 mean_ms=0.6 live_objects=259
+progress tick=100900 mean_ms=0.6 live_objects=259
+progress tick=101000 mean_ms=0.6 live_objects=259
+progress tick=101100 mean_ms=0.6 live_objects=259
+progress tick=101200 mean_ms=0.6 live_objects=259
+progress tick=101300 mean_ms=0.5 live_objects=259
+progress tick=101400 mean_ms=0.6 live_objects=259
+progress tick=101500 mean_ms=0.6 live_objects=259
+progress tick=101600 mean_ms=0.6 live_objects=259
+progress tick=101700 mean_ms=0.6 live_objects=259
+progress tick=101800 mean_ms=0.6 live_objects=259
+progress tick=101900 mean_ms=0.6 live_objects=259
+progress tick=102000 mean_ms=0.6 live_objects=259
+progress tick=102100 mean_ms=0.6 live_objects=259
+progress tick=102200 mean_ms=0.5 live_objects=259
+progress tick=102300 mean_ms=0.5 live_objects=259
+progress tick=102400 mean_ms=0.6 live_objects=259
+progress tick=102500 mean_ms=0.6 live_objects=259
+progress tick=102600 mean_ms=0.5 live_objects=259
+progress tick=102700 mean_ms=0.6 live_objects=259
+progress tick=102800 mean_ms=0.6 live_objects=259
+progress tick=102900 mean_ms=0.5 live_objects=259
+progress tick=103000 mean_ms=0.6 live_objects=259
+progress tick=103100 mean_ms=0.5 live_objects=259
+progress tick=103200 mean_ms=0.6 live_objects=259
+progress tick=103300 mean_ms=0.6 live_objects=259
+progress tick=103400 mean_ms=0.6 live_objects=259
+progress tick=103500 mean_ms=0.6 live_objects=259
+progress tick=103600 mean_ms=0.6 live_objects=259
+progress tick=103700 mean_ms=0.6 live_objects=259
+progress tick=103800 mean_ms=0.6 live_objects=259
+progress tick=103900 mean_ms=0.6 live_objects=259
+progress tick=104000 mean_ms=0.6 live_objects=259
+progress tick=104100 mean_ms=0.5 live_objects=259
+progress tick=104200 mean_ms=0.5 live_objects=259
+progress tick=104300 mean_ms=0.6 live_objects=259
+progress tick=104400 mean_ms=0.6 live_objects=259
+progress tick=104500 mean_ms=0.6 live_objects=259
+progress tick=104600 mean_ms=0.6 live_objects=259
+progress tick=104700 mean_ms=0.6 live_objects=259
+progress tick=104800 mean_ms=0.6 live_objects=259
+progress tick=104900 mean_ms=0.6 live_objects=259
+progress tick=105000 mean_ms=0.6 live_objects=259
+progress tick=105100 mean_ms=0.6 live_objects=259
+progress tick=105200 mean_ms=0.6 live_objects=259
+progress tick=105300 mean_ms=0.6 live_objects=259
+progress tick=105400 mean_ms=0.6 live_objects=259
+progress tick=105500 mean_ms=0.6 live_objects=259
+progress tick=105600 mean_ms=0.6 live_objects=259
+progress tick=105700 mean_ms=0.6 live_objects=259
+progress tick=105800 mean_ms=0.6 live_objects=259
+progress tick=105900 mean_ms=0.6 live_objects=259
+progress tick=106000 mean_ms=0.6 live_objects=259
+progress tick=106100 mean_ms=0.5 live_objects=259
+progress tick=106200 mean_ms=0.6 live_objects=259
+progress tick=106300 mean_ms=0.6 live_objects=259
+progress tick=106400 mean_ms=0.6 live_objects=259
+progress tick=106500 mean_ms=0.6 live_objects=259
+progress tick=106600 mean_ms=0.6 live_objects=259
+progress tick=106700 mean_ms=0.6 live_objects=259
+progress tick=106800 mean_ms=0.6 live_objects=259
+progress tick=106900 mean_ms=0.6 live_objects=259
+progress tick=107000 mean_ms=0.6 live_objects=259
+progress tick=107100 mean_ms=0.6 live_objects=259
+progress tick=107200 mean_ms=0.6 live_objects=259
+progress tick=107300 mean_ms=0.5 live_objects=259
+progress tick=107400 mean_ms=0.6 live_objects=259
+progress tick=107500 mean_ms=0.6 live_objects=259
+progress tick=107600 mean_ms=0.6 live_objects=259
+progress tick=107700 mean_ms=0.6 live_objects=259
+progress tick=107800 mean_ms=0.6 live_objects=259
+progress tick=107900 mean_ms=0.6 live_objects=259
+progress tick=108000 mean_ms=0.6 live_objects=259
+progress tick=108100 mean_ms=0.6 live_objects=259
+progress tick=108200 mean_ms=0.6 live_objects=259
+progress tick=108300 mean_ms=0.5 live_objects=259
+progress tick=108400 mean_ms=0.6 live_objects=259
+progress tick=108500 mean_ms=0.6 live_objects=259
+progress tick=108600 mean_ms=0.6 live_objects=259
+progress tick=108700 mean_ms=0.5 live_objects=259
+progress tick=108800 mean_ms=0.5 live_objects=259
+progress tick=108900 mean_ms=0.6 live_objects=259
+progress tick=109000 mean_ms=0.5 live_objects=259
+progress tick=109100 mean_ms=0.6 live_objects=259
+progress tick=109200 mean_ms=0.6 live_objects=259
+progress tick=109300 mean_ms=0.6 live_objects=259
+progress tick=109400 mean_ms=0.6 live_objects=259
+progress tick=109500 mean_ms=0.6 live_objects=259
+progress tick=109600 mean_ms=0.5 live_objects=259
+progress tick=109700 mean_ms=0.6 live_objects=259
+progress tick=109800 mean_ms=0.5 live_objects=259
+progress tick=109900 mean_ms=0.6 live_objects=259
+progress tick=110000 mean_ms=0.5 live_objects=259
+progress tick=110100 mean_ms=0.5 live_objects=259
+progress tick=110200 mean_ms=0.6 live_objects=259
+progress tick=110300 mean_ms=0.6 live_objects=259
+progress tick=110400 mean_ms=0.5 live_objects=259
+progress tick=110500 mean_ms=0.6 live_objects=259
+progress tick=110600 mean_ms=0.5 live_objects=259
+progress tick=110700 mean_ms=0.5 live_objects=259
+progress tick=110800 mean_ms=0.5 live_objects=259
+progress tick=110900 mean_ms=0.5 live_objects=259
+progress tick=111000 mean_ms=0.6 live_objects=259
+progress tick=111100 mean_ms=0.5 live_objects=259
+progress tick=111200 mean_ms=0.6 live_objects=259
+progress tick=111300 mean_ms=0.6 live_objects=259
+progress tick=111400 mean_ms=0.5 live_objects=259
+progress tick=111500 mean_ms=0.5 live_objects=259
+progress tick=111600 mean_ms=0.5 live_objects=259
+progress tick=111700 mean_ms=0.6 live_objects=259
+progress tick=111800 mean_ms=0.6 live_objects=259
+progress tick=111900 mean_ms=0.6 live_objects=259
+progress tick=112000 mean_ms=0.6 live_objects=259
+progress tick=112100 mean_ms=0.6 live_objects=259
+progress tick=112200 mean_ms=0.6 live_objects=259
+progress tick=112300 mean_ms=0.6 live_objects=259
+progress tick=112400 mean_ms=0.6 live_objects=259
+progress tick=112500 mean_ms=0.6 live_objects=259
+progress tick=112600 mean_ms=0.6 live_objects=259
+progress tick=112700 mean_ms=0.6 live_objects=259
+progress tick=112800 mean_ms=0.6 live_objects=259
+progress tick=112900 mean_ms=0.6 live_objects=259
+progress tick=113000 mean_ms=0.6 live_objects=259
+progress tick=113100 mean_ms=0.6 live_objects=259
+progress tick=113200 mean_ms=0.6 live_objects=259
+progress tick=113300 mean_ms=0.6 live_objects=259
+progress tick=113400 mean_ms=0.6 live_objects=259
+progress tick=113500 mean_ms=0.6 live_objects=259
+progress tick=113600 mean_ms=0.6 live_objects=259
+progress tick=113700 mean_ms=0.5 live_objects=259
+progress tick=113800 mean_ms=0.6 live_objects=259
+progress tick=113900 mean_ms=0.6 live_objects=259
+progress tick=114000 mean_ms=0.5 live_objects=259
+progress tick=114100 mean_ms=0.5 live_objects=259
+progress tick=114200 mean_ms=0.5 live_objects=259
+progress tick=114300 mean_ms=0.6 live_objects=259
+progress tick=114400 mean_ms=0.6 live_objects=259
+progress tick=114500 mean_ms=0.6 live_objects=259
+progress tick=114600 mean_ms=0.6 live_objects=259
+progress tick=114700 mean_ms=0.6 live_objects=259
+progress tick=114800 mean_ms=0.6 live_objects=259
+progress tick=114900 mean_ms=0.6 live_objects=259
+progress tick=115000 mean_ms=0.6 live_objects=259
+progress tick=115100 mean_ms=0.6 live_objects=259
+progress tick=115200 mean_ms=0.5 live_objects=259
+progress tick=115300 mean_ms=0.6 live_objects=259
+progress tick=115400 mean_ms=0.5 live_objects=259
+progress tick=115500 mean_ms=0.6 live_objects=259
+progress tick=115600 mean_ms=0.6 live_objects=259
+progress tick=115700 mean_ms=0.6 live_objects=259
+progress tick=115800 mean_ms=0.5 live_objects=259
+progress tick=115900 mean_ms=0.6 live_objects=259
+progress tick=116000 mean_ms=0.5 live_objects=259
+progress tick=116100 mean_ms=0.6 live_objects=259
+progress tick=116200 mean_ms=0.6 live_objects=259
+progress tick=116300 mean_ms=0.6 live_objects=259
+progress tick=116400 mean_ms=0.5 live_objects=259
+progress tick=116500 mean_ms=0.6 live_objects=259
+progress tick=116600 mean_ms=0.6 live_objects=259
+progress tick=116700 mean_ms=0.5 live_objects=259
+progress tick=116800 mean_ms=0.5 live_objects=259
+progress tick=116900 mean_ms=0.5 live_objects=259
+progress tick=117000 mean_ms=0.6 live_objects=259
+progress tick=117100 mean_ms=0.6 live_objects=259
+progress tick=117200 mean_ms=0.6 live_objects=259
+progress tick=117300 mean_ms=0.6 live_objects=259
+progress tick=117400 mean_ms=0.6 live_objects=259
+progress tick=117500 mean_ms=0.6 live_objects=259
+progress tick=117600 mean_ms=0.6 live_objects=259
+progress tick=117700 mean_ms=0.6 live_objects=259
+progress tick=117800 mean_ms=0.5 live_objects=259
+progress tick=117900 mean_ms=0.5 live_objects=259
+progress tick=118000 mean_ms=0.6 live_objects=259
+progress tick=118100 mean_ms=0.6 live_objects=259
+progress tick=118200 mean_ms=0.5 live_objects=259
+progress tick=118300 mean_ms=0.6 live_objects=259
+progress tick=118400 mean_ms=0.6 live_objects=259
+progress tick=118500 mean_ms=0.5 live_objects=259
+progress tick=118600 mean_ms=0.5 live_objects=259
+progress tick=118700 mean_ms=0.6 live_objects=259
+progress tick=118800 mean_ms=0.6 live_objects=259
+progress tick=118900 mean_ms=0.6 live_objects=259
+progress tick=119000 mean_ms=0.5 live_objects=259
+progress tick=119100 mean_ms=0.6 live_objects=259
+progress tick=119200 mean_ms=0.5 live_objects=259
+progress tick=119300 mean_ms=0.6 live_objects=259
+progress tick=119400 mean_ms=0.6 live_objects=259
+progress tick=119500 mean_ms=0.6 live_objects=259
+progress tick=119600 mean_ms=0.6 live_objects=259
+progress tick=119700 mean_ms=0.6 live_objects=259
+progress tick=119800 mean_ms=0.6 live_objects=259
+progress tick=119900 mean_ms=0.6 live_objects=259
+progress tick=120000 mean_ms=0.6 live_objects=259
+progress tick=120100 mean_ms=0.6 live_objects=259
+progress tick=120200 mean_ms=0.6 live_objects=259
+progress tick=120300 mean_ms=0.6 live_objects=259
+progress tick=120400 mean_ms=0.6 live_objects=259
+progress tick=120500 mean_ms=0.6 live_objects=259
+progress tick=120600 mean_ms=0.6 live_objects=259
+progress tick=120700 mean_ms=0.6 live_objects=259
+progress tick=120800 mean_ms=0.6 live_objects=259
+progress tick=120900 mean_ms=0.6 live_objects=259
+progress tick=121000 mean_ms=0.6 live_objects=259
+progress tick=121100 mean_ms=0.6 live_objects=259
+progress tick=121200 mean_ms=0.6 live_objects=259
+progress tick=121300 mean_ms=0.6 live_objects=259
+progress tick=121400 mean_ms=0.6 live_objects=259
+progress tick=121500 mean_ms=0.6 live_objects=259
+progress tick=121600 mean_ms=0.6 live_objects=259
+progress tick=121700 mean_ms=0.6 live_objects=259
+progress tick=121800 mean_ms=0.6 live_objects=259
+progress tick=121900 mean_ms=0.6 live_objects=259
+progress tick=122000 mean_ms=0.6 live_objects=259
+progress tick=122100 mean_ms=0.6 live_objects=259
+progress tick=122200 mean_ms=0.6 live_objects=259
+progress tick=122300 mean_ms=0.6 live_objects=259
+progress tick=122400 mean_ms=0.6 live_objects=259
+progress tick=122500 mean_ms=0.6 live_objects=259
+progress tick=122600 mean_ms=0.6 live_objects=259
+progress tick=122700 mean_ms=0.5 live_objects=259
+progress tick=122800 mean_ms=0.6 live_objects=259
+progress tick=122900 mean_ms=0.6 live_objects=259
+progress tick=123000 mean_ms=0.6 live_objects=259
+progress tick=123100 mean_ms=0.5 live_objects=259
+progress tick=123200 mean_ms=0.5 live_objects=259
+progress tick=123300 mean_ms=0.6 live_objects=259
+progress tick=123400 mean_ms=0.5 live_objects=259
+progress tick=123500 mean_ms=0.6 live_objects=259
+progress tick=123600 mean_ms=0.6 live_objects=259
+progress tick=123700 mean_ms=0.6 live_objects=259
+progress tick=123800 mean_ms=0.5 live_objects=259
+progress tick=123900 mean_ms=0.6 live_objects=259
+progress tick=124000 mean_ms=0.6 live_objects=259
+progress tick=124100 mean_ms=0.6 live_objects=259
+progress tick=124200 mean_ms=0.5 live_objects=259
+progress tick=124300 mean_ms=0.6 live_objects=259
+progress tick=124400 mean_ms=0.6 live_objects=259
+progress tick=124500 mean_ms=0.6 live_objects=259
+progress tick=124600 mean_ms=0.6 live_objects=259
+progress tick=124700 mean_ms=0.6 live_objects=259
+progress tick=124800 mean_ms=0.6 live_objects=259
+progress tick=124900 mean_ms=0.6 live_objects=259
+progress tick=125000 mean_ms=0.6 live_objects=259
+progress tick=125100 mean_ms=0.5 live_objects=259
+progress tick=125200 mean_ms=0.6 live_objects=259
+progress tick=125300 mean_ms=0.6 live_objects=259
+progress tick=125400 mean_ms=0.5 live_objects=259
+progress tick=125500 mean_ms=0.6 live_objects=259
+progress tick=125600 mean_ms=0.5 live_objects=259
+progress tick=125700 mean_ms=0.6 live_objects=259
+progress tick=125800 mean_ms=0.5 live_objects=259
+progress tick=125900 mean_ms=0.5 live_objects=259
+progress tick=126000 mean_ms=0.6 live_objects=259
+progress tick=126100 mean_ms=0.6 live_objects=259
+progress tick=126200 mean_ms=0.5 live_objects=259
+progress tick=126300 mean_ms=0.5 live_objects=259
+progress tick=126400 mean_ms=0.6 live_objects=259
+progress tick=126500 mean_ms=0.6 live_objects=259
+progress tick=126600 mean_ms=0.5 live_objects=259
+progress tick=126700 mean_ms=0.6 live_objects=259
+progress tick=126800 mean_ms=0.5 live_objects=259
+progress tick=126900 mean_ms=0.5 live_objects=259
+progress tick=127000 mean_ms=0.5 live_objects=259
+progress tick=127100 mean_ms=0.5 live_objects=259
+progress tick=127200 mean_ms=0.6 live_objects=259
+progress tick=127300 mean_ms=0.6 live_objects=259
+progress tick=127400 mean_ms=0.6 live_objects=259
+progress tick=127500 mean_ms=0.6 live_objects=259
+progress tick=127600 mean_ms=0.5 live_objects=259
+progress tick=127700 mean_ms=0.6 live_objects=259
+progress tick=127800 mean_ms=0.6 live_objects=259
+progress tick=127900 mean_ms=0.6 live_objects=259
+progress tick=128000 mean_ms=0.5 live_objects=259
+progress tick=128100 mean_ms=0.5 live_objects=259
+progress tick=128200 mean_ms=0.6 live_objects=259
+progress tick=128300 mean_ms=0.6 live_objects=259
+progress tick=128400 mean_ms=0.5 live_objects=259
+progress tick=128500 mean_ms=0.6 live_objects=259
+progress tick=128600 mean_ms=0.6 live_objects=259
+progress tick=128700 mean_ms=0.5 live_objects=259
+progress tick=128800 mean_ms=0.5 live_objects=259
+progress tick=128900 mean_ms=0.5 live_objects=259
+progress tick=129000 mean_ms=0.5 live_objects=259
+progress tick=129100 mean_ms=0.5 live_objects=259
+progress tick=129200 mean_ms=0.5 live_objects=259
+progress tick=129300 mean_ms=0.6 live_objects=259
+progress tick=129400 mean_ms=0.5 live_objects=259
+progress tick=129500 mean_ms=0.6 live_objects=259
+progress tick=129600 mean_ms=0.6 live_objects=259
+progress tick=129700 mean_ms=0.6 live_objects=259
+progress tick=129800 mean_ms=0.5 live_objects=259
+progress tick=129900 mean_ms=0.5 live_objects=259
+progress tick=130000 mean_ms=0.5 live_objects=259
+progress tick=130100 mean_ms=0.6 live_objects=259
+progress tick=130200 mean_ms=0.6 live_objects=259
+progress tick=130300 mean_ms=0.6 live_objects=259
+progress tick=130400 mean_ms=0.6 live_objects=259
+progress tick=130500 mean_ms=0.6 live_objects=259
+progress tick=130600 mean_ms=0.6 live_objects=259
+progress tick=130700 mean_ms=0.5 live_objects=259
+progress tick=130800 mean_ms=0.6 live_objects=259
+progress tick=130900 mean_ms=0.6 live_objects=259
+progress tick=131000 mean_ms=0.6 live_objects=259
+progress tick=131100 mean_ms=0.5 live_objects=259
+progress tick=131200 mean_ms=0.5 live_objects=259
+progress tick=131300 mean_ms=0.6 live_objects=259
+progress tick=131400 mean_ms=0.6 live_objects=259
+progress tick=131500 mean_ms=0.5 live_objects=259
+progress tick=131600 mean_ms=0.5 live_objects=259
+progress tick=131700 mean_ms=0.6 live_objects=259
+progress tick=131800 mean_ms=0.5 live_objects=259
+progress tick=131900 mean_ms=0.6 live_objects=259
+progress tick=132000 mean_ms=0.5 live_objects=259
+progress tick=132100 mean_ms=0.5 live_objects=259
+progress tick=132200 mean_ms=0.6 live_objects=259
+progress tick=132300 mean_ms=0.6 live_objects=259
+progress tick=132400 mean_ms=0.6 live_objects=259
+progress tick=132500 mean_ms=0.6 live_objects=259
+progress tick=132600 mean_ms=0.6 live_objects=259
+progress tick=132700 mean_ms=0.6 live_objects=259
+progress tick=132800 mean_ms=0.6 live_objects=259
+progress tick=132900 mean_ms=0.5 live_objects=259
+progress tick=133000 mean_ms=0.5 live_objects=259
+progress tick=133100 mean_ms=0.6 live_objects=259
+progress tick=133200 mean_ms=0.6 live_objects=259
+progress tick=133300 mean_ms=0.6 live_objects=259
+progress tick=133400 mean_ms=0.5 live_objects=259
+progress tick=133500 mean_ms=0.6 live_objects=259
+progress tick=133600 mean_ms=0.6 live_objects=259
+progress tick=133700 mean_ms=0.6 live_objects=259
+progress tick=133800 mean_ms=0.5 live_objects=259
+progress tick=133900 mean_ms=0.5 live_objects=259
+progress tick=134000 mean_ms=0.6 live_objects=259
+progress tick=134100 mean_ms=0.6 live_objects=259
+progress tick=134200 mean_ms=0.5 live_objects=259
+progress tick=134300 mean_ms=0.6 live_objects=259
+progress tick=134400 mean_ms=0.6 live_objects=259
+progress tick=134500 mean_ms=0.6 live_objects=259
+progress tick=134600 mean_ms=0.6 live_objects=259
+progress tick=134700 mean_ms=0.6 live_objects=259
+progress tick=134800 mean_ms=0.5 live_objects=259
+progress tick=134900 mean_ms=0.5 live_objects=259
+progress tick=135000 mean_ms=0.6 live_objects=259
+progress tick=135100 mean_ms=0.5 live_objects=259
+progress tick=135200 mean_ms=0.5 live_objects=259
+progress tick=135300 mean_ms=0.5 live_objects=259
+progress tick=135400 mean_ms=0.5 live_objects=259
+progress tick=135500 mean_ms=0.5 live_objects=259
+progress tick=135600 mean_ms=0.5 live_objects=259
+progress tick=135700 mean_ms=0.6 live_objects=259
+progress tick=135800 mean_ms=0.6 live_objects=259
+progress tick=135900 mean_ms=0.6 live_objects=259
+progress tick=136000 mean_ms=0.5 live_objects=259
+progress tick=136100 mean_ms=0.6 live_objects=259
+progress tick=136200 mean_ms=0.6 live_objects=259
+progress tick=136300 mean_ms=0.6 live_objects=259
+progress tick=136400 mean_ms=0.6 live_objects=259
+progress tick=136500 mean_ms=0.5 live_objects=259
+progress tick=136600 mean_ms=0.5 live_objects=259
+progress tick=136700 mean_ms=0.6 live_objects=259
+progress tick=136800 mean_ms=0.6 live_objects=259
+progress tick=136900 mean_ms=0.5 live_objects=259
+progress tick=137000 mean_ms=0.5 live_objects=259
+progress tick=137100 mean_ms=0.5 live_objects=259
+progress tick=137200 mean_ms=0.5 live_objects=259
+progress tick=137300 mean_ms=0.5 live_objects=259
+progress tick=137400 mean_ms=0.5 live_objects=259
+progress tick=137500 mean_ms=0.5 live_objects=259
+progress tick=137600 mean_ms=0.5 live_objects=259
+progress tick=137700 mean_ms=0.5 live_objects=259
+progress tick=137800 mean_ms=0.6 live_objects=259
+progress tick=137900 mean_ms=0.6 live_objects=259
+progress tick=138000 mean_ms=0.6 live_objects=259
+progress tick=138100 mean_ms=0.5 live_objects=259
+progress tick=138200 mean_ms=0.5 live_objects=259
+progress tick=138300 mean_ms=0.6 live_objects=259
+progress tick=138400 mean_ms=0.6 live_objects=259
+progress tick=138500 mean_ms=0.5 live_objects=259
+progress tick=138600 mean_ms=0.6 live_objects=259
+progress tick=138700 mean_ms=0.5 live_objects=259
+progress tick=138800 mean_ms=0.6 live_objects=259
+progress tick=138900 mean_ms=0.6 live_objects=259
+progress tick=139000 mean_ms=0.6 live_objects=259
+progress tick=139100 mean_ms=0.6 live_objects=259
+progress tick=139200 mean_ms=0.6 live_objects=259
+progress tick=139300 mean_ms=0.6 live_objects=259
+progress tick=139400 mean_ms=0.6 live_objects=259
+progress tick=139500 mean_ms=0.6 live_objects=259
+progress tick=139600 mean_ms=0.6 live_objects=259
+progress tick=139700 mean_ms=0.6 live_objects=259
+progress tick=139800 mean_ms=0.5 live_objects=259
+progress tick=139900 mean_ms=0.5 live_objects=259
+progress tick=140000 mean_ms=0.6 live_objects=259
+progress tick=140100 mean_ms=0.6 live_objects=259
+progress tick=140200 mean_ms=0.5 live_objects=259
+progress tick=140300 mean_ms=0.5 live_objects=259
+progress tick=140400 mean_ms=0.6 live_objects=259
+progress tick=140500 mean_ms=0.5 live_objects=259
+progress tick=140600 mean_ms=0.5 live_objects=259
+progress tick=140700 mean_ms=0.5 live_objects=259
+progress tick=140800 mean_ms=0.5 live_objects=259
+progress tick=140900 mean_ms=0.5 live_objects=259
+progress tick=141000 mean_ms=0.5 live_objects=259
+progress tick=141100 mean_ms=0.6 live_objects=259
+progress tick=141200 mean_ms=0.6 live_objects=259
+progress tick=141300 mean_ms=0.5 live_objects=259
+progress tick=141400 mean_ms=0.6 live_objects=259
+progress tick=141500 mean_ms=0.5 live_objects=259
+progress tick=141600 mean_ms=0.6 live_objects=259
+progress tick=141700 mean_ms=0.6 live_objects=259
+progress tick=141800 mean_ms=0.6 live_objects=259
+progress tick=141900 mean_ms=0.6 live_objects=259
+progress tick=142000 mean_ms=0.5 live_objects=259
+progress tick=142100 mean_ms=0.6 live_objects=259
+progress tick=142200 mean_ms=0.6 live_objects=259
+progress tick=142300 mean_ms=0.6 live_objects=259
+progress tick=142400 mean_ms=0.5 live_objects=259
+progress tick=142500 mean_ms=0.5 live_objects=259
+progress tick=142600 mean_ms=0.5 live_objects=259
+progress tick=142700 mean_ms=0.6 live_objects=259
+progress tick=142800 mean_ms=0.6 live_objects=259
+progress tick=142900 mean_ms=0.5 live_objects=259
+progress tick=143000 mean_ms=0.6 live_objects=259
+progress tick=143100 mean_ms=0.6 live_objects=259
+progress tick=143200 mean_ms=0.6 live_objects=259
+progress tick=143300 mean_ms=0.6 live_objects=259
+progress tick=143400 mean_ms=0.5 live_objects=259
+progress tick=143500 mean_ms=0.5 live_objects=259
+progress tick=143600 mean_ms=0.5 live_objects=259
+progress tick=143700 mean_ms=0.6 live_objects=259
+progress tick=143800 mean_ms=0.5 live_objects=259
+progress tick=143900 mean_ms=0.6 live_objects=259
+progress tick=144000 mean_ms=0.5 live_objects=259
+progress tick=144100 mean_ms=0.6 live_objects=259
+progress tick=144200 mean_ms=0.6 live_objects=259
+progress tick=144300 mean_ms=0.6 live_objects=259
+progress tick=144400 mean_ms=0.6 live_objects=259
+progress tick=144500 mean_ms=0.5 live_objects=259
+progress tick=144600 mean_ms=0.6 live_objects=259
+progress tick=144700 mean_ms=0.5 live_objects=259
+progress tick=144800 mean_ms=0.5 live_objects=259
+progress tick=144900 mean_ms=0.5 live_objects=259
+progress tick=145000 mean_ms=0.5 live_objects=259
+progress tick=145100 mean_ms=0.5 live_objects=259
+progress tick=145200 mean_ms=0.6 live_objects=259
+progress tick=145300 mean_ms=0.6 live_objects=259
+progress tick=145400 mean_ms=0.6 live_objects=259
+progress tick=145500 mean_ms=0.5 live_objects=259
+progress tick=145600 mean_ms=0.5 live_objects=259
+progress tick=145700 mean_ms=0.5 live_objects=259
+progress tick=145800 mean_ms=0.6 live_objects=259
+progress tick=145900 mean_ms=0.5 live_objects=259
+progress tick=146000 mean_ms=0.6 live_objects=259
+progress tick=146100 mean_ms=0.5 live_objects=259
+progress tick=146200 mean_ms=0.5 live_objects=259
+progress tick=146300 mean_ms=0.6 live_objects=259
+progress tick=146400 mean_ms=0.5 live_objects=259
+progress tick=146500 mean_ms=0.6 live_objects=259
+progress tick=146600 mean_ms=0.5 live_objects=259
+progress tick=146700 mean_ms=0.6 live_objects=259
+progress tick=146800 mean_ms=0.6 live_objects=259
+progress tick=146900 mean_ms=0.6 live_objects=259
+progress tick=147000 mean_ms=0.5 live_objects=259
+progress tick=147100 mean_ms=0.6 live_objects=259
+progress tick=147200 mean_ms=0.5 live_objects=259
+progress tick=147300 mean_ms=0.5 live_objects=259
+progress tick=147400 mean_ms=0.6 live_objects=259
+progress tick=147500 mean_ms=0.5 live_objects=259
+progress tick=147600 mean_ms=0.5 live_objects=259
+progress tick=147700 mean_ms=0.6 live_objects=259
+progress tick=147800 mean_ms=0.5 live_objects=259
+progress tick=147900 mean_ms=0.5 live_objects=259
+progress tick=148000 mean_ms=0.5 live_objects=259
+progress tick=148100 mean_ms=0.6 live_objects=259
+progress tick=148200 mean_ms=0.6 live_objects=259
+progress tick=148300 mean_ms=0.6 live_objects=259
+progress tick=148400 mean_ms=0.6 live_objects=259
+progress tick=148500 mean_ms=0.6 live_objects=259
+progress tick=148600 mean_ms=0.6 live_objects=259
+progress tick=148700 mean_ms=0.6 live_objects=259
+progress tick=148800 mean_ms=0.6 live_objects=259
+progress tick=148900 mean_ms=0.5 live_objects=259
+progress tick=149000 mean_ms=0.5 live_objects=259
+progress tick=149100 mean_ms=0.5 live_objects=259
+progress tick=149200 mean_ms=0.5 live_objects=259
+progress tick=149300 mean_ms=0.5 live_objects=259
+progress tick=149400 mean_ms=0.6 live_objects=259
+progress tick=149500 mean_ms=0.6 live_objects=259
+progress tick=149600 mean_ms=0.5 live_objects=259
+progress tick=149700 mean_ms=0.6 live_objects=259
+progress tick=149800 mean_ms=0.5 live_objects=259
+progress tick=149900 mean_ms=0.6 live_objects=259
+progress tick=150000 mean_ms=0.6 live_objects=259
+progress tick=150100 mean_ms=0.5 live_objects=259
+progress tick=150200 mean_ms=0.6 live_objects=259
+progress tick=150300 mean_ms=0.6 live_objects=259
+progress tick=150400 mean_ms=0.5 live_objects=259
+progress tick=150500 mean_ms=0.6 live_objects=259
+progress tick=150600 mean_ms=0.6 live_objects=259
+progress tick=150700 mean_ms=0.6 live_objects=259
+progress tick=150800 mean_ms=0.5 live_objects=259
+progress tick=150900 mean_ms=0.5 live_objects=259
+progress tick=151000 mean_ms=0.5 live_objects=259
+progress tick=151100 mean_ms=0.6 live_objects=259
+progress tick=151200 mean_ms=0.6 live_objects=259
+progress tick=151300 mean_ms=0.6 live_objects=259
+progress tick=151400 mean_ms=0.5 live_objects=259
+progress tick=151500 mean_ms=0.5 live_objects=259
+progress tick=151600 mean_ms=0.6 live_objects=259
+progress tick=151700 mean_ms=0.5 live_objects=259
+progress tick=151800 mean_ms=0.6 live_objects=259
+progress tick=151900 mean_ms=0.6 live_objects=259
+progress tick=152000 mean_ms=0.6 live_objects=259
+progress tick=152100 mean_ms=0.6 live_objects=259
+progress tick=152200 mean_ms=0.6 live_objects=259
+progress tick=152300 mean_ms=0.5 live_objects=259
+progress tick=152400 mean_ms=0.6 live_objects=259
+progress tick=152500 mean_ms=0.6 live_objects=259
+progress tick=152600 mean_ms=0.5 live_objects=259
+progress tick=152700 mean_ms=0.5 live_objects=259
+progress tick=152800 mean_ms=0.6 live_objects=259
+progress tick=152900 mean_ms=0.6 live_objects=259
+progress tick=153000 mean_ms=0.6 live_objects=259
+progress tick=153100 mean_ms=0.6 live_objects=259
+progress tick=153200 mean_ms=0.5 live_objects=259
+progress tick=153300 mean_ms=0.5 live_objects=259
+progress tick=153400 mean_ms=0.6 live_objects=259
+progress tick=153500 mean_ms=0.5 live_objects=259
+progress tick=153600 mean_ms=0.5 live_objects=259
+progress tick=153700 mean_ms=0.5 live_objects=259
+progress tick=153800 mean_ms=0.6 live_objects=259
+progress tick=153900 mean_ms=0.6 live_objects=259
+progress tick=154000 mean_ms=0.6 live_objects=259
+progress tick=154100 mean_ms=0.6 live_objects=259
+progress tick=154200 mean_ms=0.5 live_objects=259
+progress tick=154300 mean_ms=0.5 live_objects=259
+progress tick=154400 mean_ms=0.5 live_objects=259
+progress tick=154500 mean_ms=0.6 live_objects=259
+progress tick=154600 mean_ms=0.5 live_objects=259
+progress tick=154700 mean_ms=0.5 live_objects=259
+progress tick=154800 mean_ms=0.6 live_objects=259
+progress tick=154900 mean_ms=0.6 live_objects=259
+progress tick=155000 mean_ms=0.6 live_objects=259
+progress tick=155100 mean_ms=0.5 live_objects=259
+progress tick=155200 mean_ms=0.5 live_objects=259
+progress tick=155300 mean_ms=0.6 live_objects=259
+progress tick=155400 mean_ms=0.6 live_objects=259
+progress tick=155500 mean_ms=0.5 live_objects=259
+progress tick=155600 mean_ms=0.6 live_objects=259
+progress tick=155700 mean_ms=0.6 live_objects=259
+progress tick=155800 mean_ms=0.5 live_objects=259
+progress tick=155900 mean_ms=0.5 live_objects=259
+progress tick=156000 mean_ms=0.6 live_objects=259
+progress tick=156100 mean_ms=0.5 live_objects=259
+progress tick=156200 mean_ms=0.5 live_objects=259
+progress tick=156300 mean_ms=0.6 live_objects=259
+progress tick=156400 mean_ms=0.5 live_objects=259
+progress tick=156500 mean_ms=0.5 live_objects=259
+progress tick=156600 mean_ms=0.5 live_objects=259
+progress tick=156700 mean_ms=0.6 live_objects=259
+progress tick=156800 mean_ms=0.6 live_objects=259
+progress tick=156900 mean_ms=0.5 live_objects=259
+progress tick=157000 mean_ms=0.5 live_objects=259
+progress tick=157100 mean_ms=0.6 live_objects=259
+progress tick=157200 mean_ms=0.6 live_objects=259
+progress tick=157300 mean_ms=0.6 live_objects=259
+progress tick=157400 mean_ms=0.6 live_objects=259
+progress tick=157500 mean_ms=0.6 live_objects=259
+progress tick=157600 mean_ms=0.6 live_objects=259
+progress tick=157700 mean_ms=0.6 live_objects=259
+progress tick=157800 mean_ms=0.6 live_objects=259
+progress tick=157900 mean_ms=0.6 live_objects=259
+progress tick=158000 mean_ms=0.5 live_objects=259
+progress tick=158100 mean_ms=0.5 live_objects=259
+progress tick=158200 mean_ms=0.6 live_objects=259
+progress tick=158300 mean_ms=0.5 live_objects=259
+progress tick=158400 mean_ms=0.6 live_objects=259
+progress tick=158500 mean_ms=0.6 live_objects=259
+progress tick=158600 mean_ms=0.6 live_objects=259
+progress tick=158700 mean_ms=0.6 live_objects=259
+progress tick=158800 mean_ms=0.6 live_objects=259
+progress tick=158900 mean_ms=0.5 live_objects=259
+progress tick=159000 mean_ms=0.5 live_objects=259
+progress tick=159100 mean_ms=0.5 live_objects=259
+progress tick=159200 mean_ms=0.6 live_objects=259
+progress tick=159300 mean_ms=0.6 live_objects=259
+progress tick=159400 mean_ms=0.6 live_objects=259
+progress tick=159500 mean_ms=0.6 live_objects=259
+progress tick=159600 mean_ms=0.6 live_objects=259
+progress tick=159700 mean_ms=0.6 live_objects=259
+progress tick=159800 mean_ms=0.6 live_objects=259
+progress tick=159900 mean_ms=0.5 live_objects=259
+progress tick=160000 mean_ms=0.5 live_objects=259
+progress tick=160100 mean_ms=0.6 live_objects=259
+progress tick=160200 mean_ms=0.6 live_objects=259
+progress tick=160300 mean_ms=0.6 live_objects=259
+progress tick=160400 mean_ms=0.6 live_objects=259
+progress tick=160500 mean_ms=0.5 live_objects=259
+progress tick=160600 mean_ms=0.5 live_objects=259
+progress tick=160700 mean_ms=0.5 live_objects=259
+progress tick=160800 mean_ms=0.5 live_objects=259
+progress tick=160900 mean_ms=0.5 live_objects=259
+progress tick=161000 mean_ms=0.6 live_objects=259
+progress tick=161100 mean_ms=0.5 live_objects=259
+progress tick=161200 mean_ms=0.5 live_objects=259
+progress tick=161300 mean_ms=0.6 live_objects=259
+progress tick=161400 mean_ms=0.6 live_objects=259
+progress tick=161500 mean_ms=0.6 live_objects=259
+progress tick=161600 mean_ms=0.5 live_objects=259
+progress tick=161700 mean_ms=0.6 live_objects=259
+progress tick=161800 mean_ms=0.5 live_objects=259
+progress tick=161900 mean_ms=0.5 live_objects=259
+progress tick=162000 mean_ms=0.5 live_objects=259
+progress tick=162100 mean_ms=0.6 live_objects=259
+progress tick=162200 mean_ms=0.6 live_objects=259
+progress tick=162300 mean_ms=0.6 live_objects=259
+progress tick=162400 mean_ms=0.5 live_objects=259
+progress tick=162500 mean_ms=0.6 live_objects=259
+progress tick=162600 mean_ms=0.6 live_objects=259
+progress tick=162700 mean_ms=0.5 live_objects=259
+progress tick=162800 mean_ms=0.5 live_objects=259
+progress tick=162900 mean_ms=0.5 live_objects=259
+progress tick=163000 mean_ms=0.5 live_objects=259
+progress tick=163100 mean_ms=0.5 live_objects=259
+progress tick=163200 mean_ms=0.5 live_objects=259
+progress tick=163300 mean_ms=0.6 live_objects=259
+progress tick=163400 mean_ms=0.5 live_objects=259
+progress tick=163500 mean_ms=0.5 live_objects=259
+progress tick=163600 mean_ms=0.6 live_objects=259
+progress tick=163700 mean_ms=0.6 live_objects=259
+progress tick=163800 mean_ms=0.6 live_objects=259
+progress tick=163900 mean_ms=0.6 live_objects=259
+progress tick=164000 mean_ms=0.5 live_objects=259
+progress tick=164100 mean_ms=0.6 live_objects=259
+progress tick=164200 mean_ms=0.5 live_objects=259
+progress tick=164300 mean_ms=0.5 live_objects=259
+progress tick=164400 mean_ms=0.5 live_objects=259
+progress tick=164500 mean_ms=0.5 live_objects=259
+progress tick=164600 mean_ms=0.6 live_objects=259
+progress tick=164700 mean_ms=0.6 live_objects=259
+progress tick=164800 mean_ms=0.5 live_objects=259
+progress tick=164900 mean_ms=0.5 live_objects=259
+progress tick=165000 mean_ms=0.6 live_objects=259
+progress tick=165100 mean_ms=0.6 live_objects=259
+progress tick=165200 mean_ms=0.6 live_objects=259
+progress tick=165300 mean_ms=0.5 live_objects=259
+progress tick=165400 mean_ms=0.5 live_objects=259
+progress tick=165500 mean_ms=0.5 live_objects=259
+progress tick=165600 mean_ms=0.5 live_objects=259
+progress tick=165700 mean_ms=0.6 live_objects=259
+progress tick=165800 mean_ms=0.5 live_objects=259
+progress tick=165900 mean_ms=0.5 live_objects=259
+progress tick=166000 mean_ms=0.5 live_objects=259
+progress tick=166100 mean_ms=0.6 live_objects=259
+progress tick=166200 mean_ms=0.6 live_objects=259
+progress tick=166300 mean_ms=0.6 live_objects=259
+progress tick=166400 mean_ms=0.6 live_objects=259
+progress tick=166500 mean_ms=0.6 live_objects=259
+progress tick=166600 mean_ms=0.6 live_objects=259
+progress tick=166700 mean_ms=0.6 live_objects=259
+progress tick=166800 mean_ms=0.6 live_objects=259
+progress tick=166900 mean_ms=0.5 live_objects=259
+progress tick=167000 mean_ms=0.5 live_objects=259
+progress tick=167100 mean_ms=0.6 live_objects=259
+progress tick=167200 mean_ms=0.6 live_objects=259
+progress tick=167300 mean_ms=0.5 live_objects=259
+progress tick=167400 mean_ms=0.6 live_objects=259
+progress tick=167500 mean_ms=0.6 live_objects=259
+progress tick=167600 mean_ms=0.5 live_objects=259
+progress tick=167700 mean_ms=0.6 live_objects=259
+progress tick=167800 mean_ms=0.6 live_objects=259
+progress tick=167900 mean_ms=0.6 live_objects=259
+progress tick=168000 mean_ms=0.5 live_objects=259
+progress tick=168100 mean_ms=0.6 live_objects=259
+progress tick=168200 mean_ms=0.5 live_objects=259
+progress tick=168300 mean_ms=0.5 live_objects=259
+progress tick=168400 mean_ms=0.6 live_objects=259
+progress tick=168500 mean_ms=0.6 live_objects=259
+progress tick=168600 mean_ms=0.6 live_objects=259
+progress tick=168700 mean_ms=0.6 live_objects=259
+progress tick=168800 mean_ms=0.6 live_objects=259
+progress tick=168900 mean_ms=0.6 live_objects=259
+progress tick=169000 mean_ms=0.6 live_objects=259
+progress tick=169100 mean_ms=0.5 live_objects=259
+progress tick=169200 mean_ms=0.6 live_objects=259
+progress tick=169300 mean_ms=0.5 live_objects=259
+progress tick=169400 mean_ms=0.6 live_objects=259
+progress tick=169500 mean_ms=0.5 live_objects=259
+progress tick=169600 mean_ms=0.5 live_objects=259
+progress tick=169700 mean_ms=0.6 live_objects=259
+progress tick=169800 mean_ms=0.5 live_objects=259
+progress tick=169900 mean_ms=0.5 live_objects=259
+progress tick=170000 mean_ms=0.6 live_objects=259
+progress tick=170100 mean_ms=0.6 live_objects=259
+progress tick=170200 mean_ms=0.5 live_objects=259
+progress tick=170300 mean_ms=0.5 live_objects=259
+progress tick=170400 mean_ms=0.6 live_objects=259
+progress tick=170500 mean_ms=0.5 live_objects=259
+progress tick=170600 mean_ms=0.5 live_objects=259
+progress tick=170700 mean_ms=0.6 live_objects=259
+progress tick=170800 mean_ms=0.6 live_objects=259
+progress tick=170900 mean_ms=0.6 live_objects=259
+progress tick=171000 mean_ms=0.6 live_objects=259
+progress tick=171100 mean_ms=0.6 live_objects=259
+progress tick=171200 mean_ms=0.5 live_objects=259
+progress tick=171300 mean_ms=0.5 live_objects=259
+progress tick=171400 mean_ms=0.5 live_objects=259
+progress tick=171500 mean_ms=0.5 live_objects=259
+progress tick=171600 mean_ms=0.5 live_objects=259
+progress tick=171700 mean_ms=0.5 live_objects=259
+progress tick=171800 mean_ms=0.5 live_objects=259
+progress tick=171900 mean_ms=0.5 live_objects=259
+progress tick=172000 mean_ms=0.5 live_objects=259
+progress tick=172100 mean_ms=0.6 live_objects=259
+progress tick=172200 mean_ms=0.6 live_objects=259
+progress tick=172300 mean_ms=0.6 live_objects=259
+progress tick=172400 mean_ms=0.5 live_objects=259
+progress tick=172500 mean_ms=0.6 live_objects=259
+progress tick=172600 mean_ms=0.6 live_objects=259
+progress tick=172700 mean_ms=0.5 live_objects=259
+progress tick=172800 mean_ms=0.5 live_objects=259
+progress tick=172900 mean_ms=0.6 live_objects=259
+progress tick=173000 mean_ms=0.5 live_objects=259
+progress tick=173100 mean_ms=0.5 live_objects=259
+progress tick=173200 mean_ms=0.6 live_objects=259
+progress tick=173300 mean_ms=0.6 live_objects=259
+progress tick=173400 mean_ms=0.5 live_objects=259
+progress tick=173500 mean_ms=0.5 live_objects=259
+progress tick=173600 mean_ms=0.5 live_objects=259
+progress tick=173700 mean_ms=0.5 live_objects=259
+progress tick=173800 mean_ms=0.5 live_objects=259
+progress tick=173900 mean_ms=0.6 live_objects=259
+progress tick=174000 mean_ms=0.5 live_objects=259
+progress tick=174100 mean_ms=0.5 live_objects=259
+progress tick=174200 mean_ms=0.6 live_objects=259
+progress tick=174300 mean_ms=0.6 live_objects=259
+progress tick=174400 mean_ms=0.6 live_objects=259
+progress tick=174500 mean_ms=0.5 live_objects=259
+progress tick=174600 mean_ms=0.5 live_objects=259
+progress tick=174700 mean_ms=0.6 live_objects=259
+progress tick=174800 mean_ms=0.5 live_objects=259
+progress tick=174900 mean_ms=0.5 live_objects=259
+progress tick=175000 mean_ms=0.5 live_objects=259
+progress tick=175100 mean_ms=0.5 live_objects=259
+progress tick=175200 mean_ms=0.6 live_objects=259
+progress tick=175300 mean_ms=0.6 live_objects=259
+progress tick=175400 mean_ms=0.6 live_objects=259
+progress tick=175500 mean_ms=0.6 live_objects=259
+progress tick=175600 mean_ms=0.6 live_objects=259
+progress tick=175700 mean_ms=0.6 live_objects=259
+progress tick=175800 mean_ms=0.6 live_objects=259
+progress tick=175900 mean_ms=0.6 live_objects=259
+progress tick=176000 mean_ms=0.6 live_objects=259
+progress tick=176100 mean_ms=0.6 live_objects=259
+progress tick=176200 mean_ms=0.6 live_objects=259
+progress tick=176300 mean_ms=0.6 live_objects=259
+progress tick=176400 mean_ms=0.6 live_objects=259
+progress tick=176500 mean_ms=0.6 live_objects=259
+progress tick=176600 mean_ms=0.5 live_objects=259
+progress tick=176700 mean_ms=0.6 live_objects=259
+progress tick=176800 mean_ms=0.6 live_objects=259
+progress tick=176900 mean_ms=0.6 live_objects=259
+progress tick=177000 mean_ms=0.6 live_objects=259
+progress tick=177100 mean_ms=0.6 live_objects=259
+progress tick=177200 mean_ms=0.5 live_objects=259
+progress tick=177300 mean_ms=0.5 live_objects=259
+progress tick=177400 mean_ms=0.6 live_objects=259
+progress tick=177500 mean_ms=0.6 live_objects=259
+progress tick=177600 mean_ms=0.6 live_objects=259
+progress tick=177700 mean_ms=0.6 live_objects=259
+progress tick=177800 mean_ms=0.6 live_objects=259
+progress tick=177900 mean_ms=0.6 live_objects=259
+progress tick=178000 mean_ms=0.6 live_objects=259
+progress tick=178100 mean_ms=0.6 live_objects=259
+progress tick=178200 mean_ms=0.6 live_objects=259
+progress tick=178300 mean_ms=0.5 live_objects=259
+progress tick=178400 mean_ms=0.6 live_objects=259
+progress tick=178500 mean_ms=0.6 live_objects=259
+progress tick=178600 mean_ms=0.5 live_objects=259
+progress tick=178700 mean_ms=0.6 live_objects=259
+progress tick=178800 mean_ms=0.6 live_objects=259
+progress tick=178900 mean_ms=0.6 live_objects=259
+progress tick=179000 mean_ms=0.6 live_objects=259
+progress tick=179100 mean_ms=0.6 live_objects=259
+progress tick=179200 mean_ms=0.6 live_objects=259
+progress tick=179300 mean_ms=0.6 live_objects=259
+progress tick=179400 mean_ms=0.6 live_objects=259
+progress tick=179500 mean_ms=0.6 live_objects=259
+progress tick=179600 mean_ms=0.6 live_objects=259
+progress tick=179700 mean_ms=0.6 live_objects=259
+progress tick=179800 mean_ms=0.5 live_objects=259
+progress tick=179900 mean_ms=0.5 live_objects=259
+progress tick=180000 mean_ms=0.6 live_objects=259
+progress tick=180100 mean_ms=0.5 live_objects=259
+progress tick=180200 mean_ms=0.5 live_objects=259
+progress tick=180300 mean_ms=0.6 live_objects=259
+progress tick=180400 mean_ms=0.6 live_objects=259
+progress tick=180500 mean_ms=0.6 live_objects=259
+progress tick=180600 mean_ms=0.6 live_objects=259
+progress tick=180700 mean_ms=0.5 live_objects=259
+progress tick=180800 mean_ms=0.6 live_objects=259
+progress tick=180900 mean_ms=0.5 live_objects=259
+progress tick=181000 mean_ms=0.6 live_objects=259
+progress tick=181100 mean_ms=0.5 live_objects=259
+progress tick=181200 mean_ms=0.5 live_objects=259
+progress tick=181300 mean_ms=0.5 live_objects=259
+progress tick=181400 mean_ms=0.5 live_objects=259
+progress tick=181500 mean_ms=0.5 live_objects=259
+progress tick=181600 mean_ms=0.6 live_objects=259
+progress tick=181700 mean_ms=0.6 live_objects=259
+progress tick=181800 mean_ms=0.6 live_objects=259
+progress tick=181900 mean_ms=0.5 live_objects=259
+progress tick=182000 mean_ms=0.5 live_objects=259
+progress tick=182100 mean_ms=0.5 live_objects=259
+progress tick=182200 mean_ms=0.6 live_objects=259
+progress tick=182300 mean_ms=0.6 live_objects=259
+progress tick=182400 mean_ms=0.6 live_objects=259
+progress tick=182500 mean_ms=0.6 live_objects=259
+progress tick=182600 mean_ms=0.5 live_objects=259
+progress tick=182700 mean_ms=0.6 live_objects=259
+progress tick=182800 mean_ms=0.6 live_objects=259
+progress tick=182900 mean_ms=0.5 live_objects=259
+progress tick=183000 mean_ms=0.6 live_objects=259
+progress tick=183100 mean_ms=0.5 live_objects=259
+progress tick=183200 mean_ms=0.5 live_objects=259
+progress tick=183300 mean_ms=0.5 live_objects=259
+progress tick=183400 mean_ms=0.5 live_objects=259
+progress tick=183500 mean_ms=0.5 live_objects=259
+progress tick=183600 mean_ms=0.5 live_objects=259
+progress tick=183700 mean_ms=0.6 live_objects=259
+progress tick=183800 mean_ms=0.6 live_objects=259
+progress tick=183900 mean_ms=0.5 live_objects=259
+progress tick=184000 mean_ms=0.5 live_objects=259
+progress tick=184100 mean_ms=0.6 live_objects=259
+progress tick=184200 mean_ms=0.6 live_objects=259
+progress tick=184300 mean_ms=0.6 live_objects=259
+progress tick=184400 mean_ms=0.6 live_objects=259
+progress tick=184500 mean_ms=0.6 live_objects=259
+progress tick=184600 mean_ms=0.6 live_objects=259
+progress tick=184700 mean_ms=0.6 live_objects=259
+progress tick=184800 mean_ms=0.6 live_objects=259
+progress tick=184900 mean_ms=0.6 live_objects=259
+progress tick=185000 mean_ms=0.5 live_objects=259
+progress tick=185100 mean_ms=0.6 live_objects=259
+progress tick=185200 mean_ms=0.5 live_objects=259
+progress tick=185300 mean_ms=0.5 live_objects=259
+progress tick=185400 mean_ms=0.6 live_objects=259
+progress tick=185500 mean_ms=0.5 live_objects=259
+progress tick=185600 mean_ms=0.6 live_objects=259
+progress tick=185700 mean_ms=0.5 live_objects=259
+progress tick=185800 mean_ms=0.5 live_objects=259
+progress tick=185900 mean_ms=0.6 live_objects=259
+progress tick=186000 mean_ms=0.6 live_objects=259
+progress tick=186100 mean_ms=0.5 live_objects=259
+progress tick=186200 mean_ms=0.6 live_objects=259
+progress tick=186300 mean_ms=0.5 live_objects=259
+progress tick=186400 mean_ms=0.5 live_objects=259
+progress tick=186500 mean_ms=0.5 live_objects=259
+progress tick=186600 mean_ms=0.6 live_objects=259
+progress tick=186700 mean_ms=0.6 live_objects=259
+progress tick=186800 mean_ms=0.6 live_objects=259
+progress tick=186900 mean_ms=0.5 live_objects=259
+progress tick=187000 mean_ms=0.6 live_objects=259
+progress tick=187100 mean_ms=0.6 live_objects=259
+progress tick=187200 mean_ms=0.6 live_objects=259
+progress tick=187300 mean_ms=0.6 live_objects=259
+progress tick=187400 mean_ms=0.5 live_objects=259
+progress tick=187500 mean_ms=0.5 live_objects=259
+progress tick=187600 mean_ms=0.6 live_objects=259
+progress tick=187700 mean_ms=0.6 live_objects=259
+progress tick=187800 mean_ms=0.5 live_objects=259
+progress tick=187900 mean_ms=0.5 live_objects=259
+progress tick=188000 mean_ms=0.6 live_objects=259
+progress tick=188100 mean_ms=0.6 live_objects=259
+progress tick=188200 mean_ms=0.6 live_objects=259
+progress tick=188300 mean_ms=0.6 live_objects=259
+progress tick=188400 mean_ms=0.5 live_objects=259
+progress tick=188500 mean_ms=0.5 live_objects=259
+progress tick=188600 mean_ms=0.6 live_objects=259
+progress tick=188700 mean_ms=0.5 live_objects=259
+progress tick=188800 mean_ms=0.5 live_objects=259
+progress tick=188900 mean_ms=0.5 live_objects=259
+progress tick=189000 mean_ms=0.6 live_objects=259
+progress tick=189100 mean_ms=0.5 live_objects=259
+progress tick=189200 mean_ms=0.5 live_objects=259
+progress tick=189300 mean_ms=0.5 live_objects=259
+progress tick=189400 mean_ms=0.6 live_objects=259
+progress tick=189500 mean_ms=0.5 live_objects=259
+progress tick=189600 mean_ms=0.5 live_objects=259
+progress tick=189700 mean_ms=0.5 live_objects=259
+progress tick=189800 mean_ms=0.5 live_objects=259
+progress tick=189900 mean_ms=0.5 live_objects=259
+progress tick=190000 mean_ms=0.5 live_objects=259
+progress tick=190100 mean_ms=0.6 live_objects=259
+progress tick=190200 mean_ms=0.6 live_objects=259
+progress tick=190300 mean_ms=0.6 live_objects=259
+progress tick=190400 mean_ms=0.5 live_objects=259
+progress tick=190500 mean_ms=0.6 live_objects=259
+progress tick=190600 mean_ms=0.6 live_objects=259
+progress tick=190700 mean_ms=0.6 live_objects=259
+progress tick=190800 mean_ms=0.6 live_objects=259
+progress tick=190900 mean_ms=0.5 live_objects=259
+progress tick=191000 mean_ms=0.5 live_objects=259
+progress tick=191100 mean_ms=0.6 live_objects=259
+progress tick=191200 mean_ms=0.6 live_objects=259
+progress tick=191300 mean_ms=0.6 live_objects=259
+progress tick=191400 mean_ms=0.6 live_objects=259
+progress tick=191500 mean_ms=0.6 live_objects=259
+progress tick=191600 mean_ms=0.5 live_objects=259
+progress tick=191700 mean_ms=0.5 live_objects=259
+progress tick=191800 mean_ms=0.5 live_objects=259
+progress tick=191900 mean_ms=0.5 live_objects=259
+progress tick=192000 mean_ms=0.5 live_objects=259
+progress tick=192100 mean_ms=0.5 live_objects=259
+progress tick=192200 mean_ms=0.5 live_objects=259
+progress tick=192300 mean_ms=0.5 live_objects=259
+progress tick=192400 mean_ms=0.6 live_objects=259
+progress tick=192500 mean_ms=0.6 live_objects=259
+progress tick=192600 mean_ms=0.6 live_objects=259
+progress tick=192700 mean_ms=0.6 live_objects=259
+progress tick=192800 mean_ms=0.5 live_objects=259
+progress tick=192900 mean_ms=0.5 live_objects=259
+progress tick=193000 mean_ms=0.5 live_objects=259
+progress tick=193100 mean_ms=0.6 live_objects=259
+progress tick=193200 mean_ms=0.6 live_objects=259
+progress tick=193300 mean_ms=0.6 live_objects=259
+progress tick=193400 mean_ms=0.6 live_objects=259
+progress tick=193500 mean_ms=0.6 live_objects=259
+progress tick=193600 mean_ms=0.6 live_objects=259
+progress tick=193700 mean_ms=0.6 live_objects=259
+progress tick=193800 mean_ms=0.6 live_objects=259
+progress tick=193900 mean_ms=0.6 live_objects=259
+progress tick=194000 mean_ms=0.5 live_objects=259
+progress tick=194100 mean_ms=0.6 live_objects=259
+progress tick=194200 mean_ms=0.5 live_objects=259
+progress tick=194300 mean_ms=0.5 live_objects=259
+progress tick=194400 mean_ms=0.6 live_objects=259
+progress tick=194500 mean_ms=0.6 live_objects=259
+progress tick=194600 mean_ms=0.5 live_objects=259
+progress tick=194700 mean_ms=0.5 live_objects=259
+progress tick=194800 mean_ms=0.5 live_objects=259
+progress tick=194900 mean_ms=0.6 live_objects=259
+progress tick=195000 mean_ms=0.6 live_objects=259
+progress tick=195100 mean_ms=0.5 live_objects=259
+progress tick=195200 mean_ms=0.5 live_objects=259
+progress tick=195300 mean_ms=0.6 live_objects=259
+progress tick=195400 mean_ms=0.5 live_objects=259
+progress tick=195500 mean_ms=0.6 live_objects=259
+progress tick=195600 mean_ms=0.6 live_objects=259
+progress tick=195700 mean_ms=0.6 live_objects=259
+progress tick=195800 mean_ms=0.5 live_objects=259
+progress tick=195900 mean_ms=0.5 live_objects=259
+progress tick=196000 mean_ms=0.5 live_objects=259
+progress tick=196100 mean_ms=0.5 live_objects=259
+progress tick=196200 mean_ms=0.6 live_objects=259
+progress tick=196300 mean_ms=0.6 live_objects=259
+progress tick=196400 mean_ms=0.5 live_objects=259
+progress tick=196500 mean_ms=0.5 live_objects=259
+progress tick=196600 mean_ms=0.6 live_objects=259
+progress tick=196700 mean_ms=0.6 live_objects=259
+progress tick=196800 mean_ms=0.6 live_objects=259
+progress tick=196900 mean_ms=0.5 live_objects=259
+progress tick=197000 mean_ms=0.5 live_objects=259
+progress tick=197100 mean_ms=0.5 live_objects=259
+progress tick=197200 mean_ms=0.5 live_objects=259
+progress tick=197300 mean_ms=0.5 live_objects=259
+progress tick=197400 mean_ms=0.5 live_objects=259
+progress tick=197500 mean_ms=0.5 live_objects=259
+progress tick=197600 mean_ms=0.6 live_objects=259
+progress tick=197700 mean_ms=0.5 live_objects=259
+progress tick=197800 mean_ms=0.6 live_objects=259
+progress tick=197900 mean_ms=0.6 live_objects=259
+progress tick=198000 mean_ms=0.5 live_objects=259
+progress tick=198100 mean_ms=0.6 live_objects=259
+progress tick=198200 mean_ms=0.6 live_objects=259
+progress tick=198300 mean_ms=0.5 live_objects=259
+progress tick=198400 mean_ms=0.5 live_objects=259
+progress tick=198500 mean_ms=0.6 live_objects=259
+progress tick=198600 mean_ms=0.5 live_objects=259
+progress tick=198700 mean_ms=0.6 live_objects=259
+progress tick=198800 mean_ms=0.6 live_objects=259
+progress tick=198900 mean_ms=0.6 live_objects=259
+progress tick=199000 mean_ms=0.5 live_objects=259
+progress tick=199100 mean_ms=0.5 live_objects=259
+progress tick=199200 mean_ms=0.5 live_objects=259
+progress tick=199300 mean_ms=0.5 live_objects=259
+progress tick=199400 mean_ms=0.5 live_objects=259
+progress tick=199500 mean_ms=0.6 live_objects=259
+progress tick=199600 mean_ms=0.5 live_objects=259
+progress tick=199700 mean_ms=0.5 live_objects=259
+progress tick=199800 mean_ms=0.6 live_objects=259
+progress tick=199900 mean_ms=0.6 live_objects=259
+progress tick=200000 mean_ms=0.6 live_objects=259
+ticks=200000 total_s=111.31 mean_ms=0.56 p50_ms=0.55 p95_ms=0.65 max_ms=13.21
+after_orders_mean_ms=0.56 (ticks 1..=200000)
+measured ticks=200000 mean_ms=0.56 p50_ms=0.55 p95_ms=0.65 p99_ms=0.76 max_ms=13.21
+path_batch passes=200000 waiting=1261 answered=1261 left_out=0 left_out_passes=0 peak_left_out=0 capped=0 partial=0 handed_back=0 steps=114493 peak_steps=5081 peak_search=2658 urgency2_steps=251 urgency1_steps=10580 peak_pass_ms=1.38
+live_objects start=232 end=259
+ares=off
+bot seat=1 house=Computer1 launch_seat=2 file=skylyn_bot.loadable.wasm sha256=173296418fab0d7d9be1cddba25071bc77759ac8285e0031e079b80401d4ded2 stopped=no stop_tick=- frames=200000 ops_p50=66 ops_p99=66 ops_max=373774 domains=0xf domains_seen=0xf reason=-
+bot_audit seat=1 add_money=0 add_money_credits=0 ignore_prerequisites=0 instant_production=0 ignore_prerequisites_end=0 instant_production_end=0x0
+final_hash=988e8fab245ed9bb
+idle_sleep asleep_now=153 visits_counted=30572040 steady_ai_visits=13099448 locomotor_rests=4821458 steady_move_handlers=6100 steady_scans=5548 steady_recovers=1240 steady_target_checks=2562
+fire_answers offered=2871 reused=2855
+finished_loops planned=59212
+blocked_men planned=9042
+disguisers planned=0
+computer Computer1 (computer, bot) defeated=true buildings=0 objects=0 credits=3950 spent=12624 built=15 units_lost=26 buildings_lost=5
+computer Computer2 (computer, Original AI) defeated=false buildings=16 objects=47 credits=41848 spent=25152 built=48 units_lost=2 buildings_lost=0
+gattling_tails planned=0 charging=0

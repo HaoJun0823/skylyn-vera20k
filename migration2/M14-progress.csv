@@ -1,0 +1,22 @@
+﻿audit_id,M11_baseline_status,M11_priority,M14_source_progress,still_needed,closure
+CTL05,I,P0,InfantryPose(raw) scope；Guard/Evade 使用已有 lease,native 取消/准确因果；脱离身份复用,OPEN / S1-S3 NOT_RUN
+INF05,I,P0,姿态、Guard、Evade 分离提交和后验效果,原生实际射击/效应反馈,OPEN / S1-S3 NOT_RUN
+BAT01,P,P1,当前危险优先；普通步兵守备,攻击和真实反应延迟,OPEN / S1-S3 NOT_RUN
+BAT02,P,P1,standing deploy-fire 使用 primary；正匹配 deployed weapon,特殊威胁与击杀估计,OPEN / S1-S3 NOT_RUN
+BAT03,P,P1,可见规则危险短步撤离；非单枪部署者不推断风筝,原生追击、实际射击节拍,OPEN / S1-S3 NOT_RUN
+BAT04,M,P1,增加当前可见特殊来源规则包络；非真正即时躲炮,弹体事件/查询、超武撤离与原生作用,OPEN / S1-S3 NOT_RUN
+BAT05,P,P1,无完整新增；局部任务仍沿用既有战线,跨区推进、清场,OPEN / S1-S3 NOT_RUN
+BAT06,P,P1,短段与每个对角 corner 的危险/地形复核,全路径与长距离动态重派,OPEN / S1-S3 NOT_RUN
+BAT07,P,P1,精确既有任务卡顿/丢目标后的 Guard 或安全撤离,连续多任务恢复、原生验证,OPEN / S1-S3 NOT_RUN
+BAT08,P,P1,无完整新增,车队绑定、队形修复,OPEN / S1-S3 NOT_RUN
+BAT09,M,P1,识别规则中可能控制来源的危险，不执行解控,友军 controller 真实属性、解控链,OPEN / S1-S3 NOT_RUN
+BAT10,M,P1,规则风险撤离，不读取隐藏无敌状态,原生可观察无敌状态与重新接战,OPEN / S1-S3 NOT_RUN
+BAT11,P,P1,普通 deploy-fire 子集进展，非专职炮兵完整链,远程炮兵任务/屏卫,OPEN / S1-S3 NOT_RUN
+BAT12,M,P1,无完整新增,联合任务导演,OPEN / S1-S3 NOT_RUN
+BAT13,M,P1,无完整新增,终局/残局清场,OPEN / S1-S3 NOT_RUN
+BAT14,M,P2,无完整新增,箱子观察和风险路径,OPEN / S1-S3 NOT_RUN
+BAT15,P,P1,无完整新增,占领后定点保护、修复,OPEN / S1-S3 NOT_RUN
+BAT16,M,P1,普通步兵正匹配部署/安静收起；非幂等隔离,原生部署动画、GI/GGI 火力、重挂、mod,OPEN / S1-S3 NOT_RUN
+BAT17,P,P1,Guard(None) 真实 writer 及闲置/确认丢目标恢复,GuardAt、原生接受/实际行为,OPEN / S1-S3 NOT_RUN
+OPS01,I,P0,新姿态 pending 与 same-house detached/raw quarantine,取消、销毁、超时未知解隔离,OPEN / S1-S3 NOT_RUN
+OPS02,P,P0,四相中的专门 review，限 actor/contact,真实 fuel/交互周期与长局吞吐,OPEN / S1-S3 NOT_RUN

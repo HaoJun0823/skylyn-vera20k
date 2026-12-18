@@ -4,7 +4,8 @@ use skylyn::{
     core::{ActorId, Authority, CommandSink, Delegation, Domain, Fact},
     ra2::CellKey,
 };
-use std::cell::RefCell;
+use std::{cell::RefCell,collections::{BTreeMap,BTreeSet}};
+use skylyn::ra2::runtime::seat;
 use vera20k_sdk::{Category, Event, EventRecord, Find, NO_HANDLE, Op, Order, Trigger, prelude::*};
 #[path = "../../shared/host.rs"]
 mod host;
@@ -24,8 +25,7 @@ mod client {
 fn allowed_viewer() -> Option<House> {
     let h = House(client::get(Global, Prop::SeatHouse).ok()?);
     (h.0 != NO_HANDLE
-        && client::get(h, Prop::IsDefeated) == Ok(0)
-        && client::get(h, Prop::ControlDomains).is_ok_and(|bits| bits & 3 == 3))
+        && client::get(h, Prop::IsDefeated) == Ok(0))
     .then_some(h)
 }
 fn unselected(_: Techno) -> bool {
@@ -37,12 +37,21 @@ fn grouped(_: Techno) -> Option<bool> {
 fn announce(s: &str) {
     client::log(s)
 }
-fn send(h: House, order: &Order) -> bool {
-    if allowed_viewer() != Some(h) {
-        return false;
-    }
-    let ok = h.order(order).is_ok();
-    client::log(if ok { "skylyn sent" } else { "skylyn rejected" });
+fn native_grant(h:House)->Option<Delegation>{
+    if allowed_viewer()!=Some(h){return None;}
+    seat::delegation(client::get(h,Prop::ControlDomains).ok()?)
+}
+fn current_grant(h:House,planned:Delegation)->Option<Delegation>{
+    native_grant(h).filter(|live|*live==planned)
+}
+fn send(h:House,order:&Order,actor:Techno,domain:Domain,planned:Delegation,dual:bool)->bool{
+    // The host's seat gate is not a substitute for the guest's domain grant.
+    // Re-read at the last possible point, after all expensive preflight reads.
+    let live=native_grant(h);
+    if !seat::current(planned,live,domain,grouped(actor))
+        ||dual&&!planned.domain_enabled(Domain::Production){return false;}
+    let ok=h.order(order).is_ok();
+    client::log(if ok{"skylyn sent"}else{"skylyn rejected"});
     ok
 }
 #[derive(Default)]
@@ -51,16 +60,18 @@ struct State {
     epoch: u64,
     delegation: Delegation,
     run: Option<host::Session>,
-    suspended: Option<host::SuspendedOrders>,
+    suspended: BTreeMap<i64,host::SuspendedOrders>,
+    protected: seat::ManualHolds,
     last: Option<u64>,
-    subscribed: bool,
+    subscribed:BTreeSet<i64>,
+    event_flags:BTreeMap<i64,(bool,bool,bool)>,
     #[cfg(feature = "host-probes")]
     probe_events: u8,
 }
 impl State {
     fn cancel(&mut self) {
         if let Some(session) = self.run.take() {
-            self.suspended = Some(session.suspend());
+            self.suspended.insert(session.viewer,session.suspend());
         }
         self.epoch = self.epoch.saturating_add(1);
     }
@@ -68,6 +79,64 @@ impl State {
 thread_local! {static STATE:RefCell<State>=RefCell::new(State::default());}
 const REFUSED: i32 = 1;
 const ACCEPTED: i32 = 2;
+const ENTERED:i32=3;
+const EXITED:i32=4;
+const SPIED:i32=5;
+const LAUNCHED:i32=6;
+fn launched(e:&EventRecord){
+    let Ok(seat)=client::get(Global,Prop::SeatHouse)else{return;};
+    let me=House(seat);
+    let Ok(at)=u64::try_from(e.frame)else{return;};
+    if me.0==NO_HANDLE||e.kind!=Event::SUPER_WEAPON_LAUNCHED||e.house!=me.0{return;}
+    STATE.with(|cell|{
+        let mut st=cell.borrow_mut();
+        if st.last.is_some_and(|last|u64::try_from(client::frame()).is_ok_and(|now|now<last)){return;}
+        if let Some(s)=st.run.as_mut().filter(|s|s.viewer==me.0){
+            s.runtime.ability_event(at,e.id,e.cell);
+        }else if let Some(s)=st.suspended.get_mut(&me.0){
+            s.ability_event(me.0,at,e.id,e.cell);
+        }
+    });
+}
+// Event ingestion is observation only. Use the actual native SeatHouse
+// even if current write delegation has been revoked; exact pending pair
+// and house still gate attribution. Never issue new actions here.
+fn spied(e:&EventRecord){
+    let Ok(seat)=client::get(Global,Prop::SeatHouse)else{return;};
+    let me=House(seat);
+    let Ok(at)=u64::try_from(e.frame)else{return;};
+    // Native spy may already have been removed when the event is queued.
+    if me.0==NO_HANDLE||e.kind!=Event::SPIED_BY||e.house!=me.0{return;}
+    STATE.with(|cell|{
+        let mut st=cell.borrow_mut();
+        if st.last.is_some_and(|last|u64::try_from(client::frame()).is_ok_and(|now|now<last)){return;}
+        if let Some(s)=st.run.as_mut().filter(|s|s.viewer==me.0){
+            s.runtime.spy_event(at,e.subject,e.other);
+        }else if let Some(s)=st.suspended.get_mut(&me.0){
+            s.spy_event(me.0,at,e.subject,e.other);
+        }
+    });
+}
+fn transfer(e:&EventRecord){
+    use skylyn::ra2::runtime::specialist::{Transfer,TransferEvent};
+    let Ok(seat)=client::get(Global,Prop::SeatHouse)else{return;};
+    let me=House(seat);
+    let Ok(at)=u64::try_from(e.frame)else{return;};
+    let kind=match e.kind{Event::TRANSPORT_ENTERED=>Transfer::Entered,Event::TRANSPORT_EXITED=>Transfer::Exited,_=>return};
+    if (e.value2!=1&&(e.value2!=0||e.value!=1))||me.0==NO_HANDLE||e.house!=me.0
+        ||client::get(Techno(e.subject),Prop::Owner)!=Ok(me.0)
+        ||e.value2==0&&client::get(Techno(e.other),Prop::Owner)!=Ok(me.0){return;}
+    let event=TransferEvent{at,kind,passenger:e.subject,carrier:e.other,space:e.value,garrison:e.value2==1};
+    STATE.with(|cell|{
+        let mut st=cell.borrow_mut();
+        if st.last.is_some_and(|last|u64::try_from(client::frame()).is_ok_and(|now|now<last)){return;}
+        if let Some(s)=st.run.as_mut().filter(|s|s.viewer==me.0){
+            s.runtime.transport_event(event);
+        }else if let Some(s)=st.suspended.get_mut(&me.0){
+            s.transport_event(me.0,event);
+        }
+    });
+}
 fn receipt(e: &EventRecord) {
     STATE.with(|cell| {
         let mut st = cell.borrow_mut();
@@ -90,21 +159,35 @@ fn tick() {
     };
     STATE.with(|cell| {
         let mut st = cell.borrow_mut();
-        let Some(me) = allowed_viewer() else {
-            if st.run.is_some() {
-                st.cancel()
-            }
+        // Detect rewind even when all domains or the seat itself are unavailable.
+        if st.last.is_some_and(|t|t>now){
+            st.cancel();
+            st.suspended.clear();
+            st.subscribed.clear();
+            st.event_flags.clear();
+            st.protected.clear_match();
+            host::invalidate();
+        }
+        st.last=Some(now);
+        let Some(me)=allowed_viewer()else{
+            if st.run.is_some(){st.cancel();}
+            st.delegation=Delegation::default();
             return;
         };
-        if st.last.is_some_and(|t| t > now) || st.run.as_ref().is_some_and(|s| s.viewer != me.0) {
-            st.cancel();
+        let Some(grant)=native_grant(me)else{
+            if st.run.is_some(){st.cancel();}
+            st.delegation=Delegation::default();
+            return;
+        };
+        // Changes in *any* domain revoke the old proposal epoch. Retain only
+        // same-house observational obligations; no old task leases survive.
+        if st.run.as_ref().is_some_and(|s|s.viewer!=me.0)||st.delegation!=grant{
+            if st.run.is_some(){st.cancel();}
+            st.delegation=grant;
         }
-        if st.last.is_some_and(|t| t > now) {
-            st.suspended = None;
-        }
-        st.last = Some(now);
-        if !st.subscribed {
-            for (event, key) in [(Event::ORDER_REFUSED, 1), (Event::COMMANDED, 2)] {
+        if !(grant.production||grant.forces||grant.abilities){return;}
+        if st.subscribed.insert(me.0) {
+            for (event, key) in [(Event::ORDER_REFUSED, REFUSED), (Event::COMMANDED, ACCEPTED)] {
                 let registration = Trigger::on(event).house(me).enqueue(key).done();
                 #[cfg(feature = "host-probes")]
                 client::log(&format!(
@@ -113,16 +196,21 @@ fn tick() {
                 ));
                 let _ = registration;
             }
-            st.subscribed = true;
+        }
+        if !st.event_flags.contains_key(&me.0){
+            // The garrison may still be civilian at entry/ejection publication.
+            // Ordinary cargo still requires both owners in transfer(); the new
+            // garrison route accepts only exact pending passenger/site pairs.
+            let entered=Trigger::on(Event::TRANSPORT_ENTERED).house(me).where_prop(Prop::Owner,Op::Eq,me.0).enqueue(ENTERED).done().is_ok();
+            let exited=Trigger::on(Event::TRANSPORT_EXITED).house(me).where_prop(Prop::Owner,Op::Eq,me.0).enqueue(EXITED).done().is_ok();
+            let spy=Trigger::on(Event::SPIED_BY).house(me).where_other(Prop::Owner,Op::Eq,me.0).enqueue(SPIED).done().is_ok();
+            let ability=Trigger::on(Event::SUPER_WEAPON_LAUNCHED).house(me).enqueue(LAUNCHED).done().is_ok();
+            st.event_flags.insert(me.0,(entered&&exited,spy,ability));
         }
         if st.run.is_none() {
             host::invalidate();
-            st.session = st.session.saturating_add(1);
-            st.delegation = Delegation {
-                production: true,
-                forces: true,
-                ..Default::default()
-            };
+            st.session=st.session.saturating_add(1);
+            st.epoch=st.epoch.saturating_add(1);
             st.run = Some(host::Session {
                 identities: Default::default(),
                 skipped_snapshots: 0,
@@ -134,8 +222,12 @@ fn tick() {
                 next: now,
                 runtime: skylyn::ra2::runtime::Runtime::new(now, st.session, st.epoch),
             });
-            let suspended = st.suspended.take();
+            let suspended = st.suspended.remove(&me.0);
             st.run.as_mut().unwrap().restore(suspended);
+            let (events,spy_events,ability_events)=st.event_flags.get(&me.0).copied().unwrap_or_default();
+            st.run.as_mut().unwrap().runtime.set_transport_events(events);
+            st.run.as_mut().unwrap().runtime.set_spy_events(spy_events);
+            st.run.as_mut().unwrap().runtime.set_ability_events(ability_events);
             announce("skylyn seat active");
         }
         host::tick(&mut st, now);
@@ -144,6 +236,6 @@ fn tick() {
     });
 }
 vera20k_sdk::on_frame!(every = 5, tick);
-vera20k_sdk::on_events!(REFUSED => receipt,ACCEPTED => receipt);
+vera20k_sdk::on_events!(REFUSED => receipt,ACCEPTED => receipt,ENTERED => transfer,EXITED => transfer,SPIED => spied,LAUNCHED => launched);
 
 const AUTONOMOUS: bool = true;

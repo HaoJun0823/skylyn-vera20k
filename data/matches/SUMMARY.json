@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-16T09:33:57",
-  "note": "从归档 csv 的 outcome 字段统计；timeout=到达 tick 上限，wallclock=到达墙钟上限，均非胜负判定",
+  "generated": "2026-12-18T07:25:00",
+  "note": "legacy: \u4ece\u5f52\u6863 csv \u7684 outcome \u5b57\u6bb5\u7edf\u8ba1\uff08timeout=\u5230\u8fbe tick \u4e0a\u9650\uff0cwallclock=\u5230\u8fbe\u5899\u949f\u4e0a\u9650\uff0c\u5747\u975e\u80dc\u8d1f\u5224\u5b9a\uff09\uff1bskylyn: \u4e09\u8f6e\u8bca\u65ad\u6d4b\u8bd5\u5355\u72ec\u7edf\u8ba1\uff0c\u4e0d\u4e0e legacy \u6df7\u7b97",
   "total_matches": 2534,
   "overall_outcome": {
     "timeout": 50,
@@ -22,5 +22,39 @@
       }
     }
   },
-  "csv_files": 28
+  "csv_files": 28,
+  "by_round": {
+    "wasm120_final": {
+      "tool": "sim-bench + SkyLyn bot WASM (computer seat)",
+      "total": 120,
+      "outcomes": {
+        "lost": 89,
+        "launch_error": 29,
+        "bot_stopped": 1,
+        "timeout": 1
+      },
+      "decided_win_rate": 0.0,
+      "note": "\u8bca\u65ad\uff0c\u975e\u516c\u5e73\u914d\u5bf9"
+    },
+    "country_challenge_r12": {
+      "tool": "sim-bench + R12 WASM (seat 1) vs Original AI hard",
+      "total": 10,
+      "outcomes": {
+        "lost": 10
+      },
+      "decided": 10,
+      "win_rate": 0.0
+    },
+    "country_challenge_baseline": {
+      "tool": "native autoplay-match (original autoplay-v4 policy, seat 1) vs Original AI hard",
+      "total": 10,
+      "outcomes": {
+        "won": 9,
+        "crash": 1
+      },
+      "decided": 9,
+      "win_rate": 1.0,
+      "note": "iraq \u573a\u89e6\u53d1\u4e0a\u6e38\u5360\u7528\u65ad\u8a00\uff0c\u786e\u5b9a\u6027\u590d\u73b0\uff1b\u4f5c\u4e3a R12 \u5bf9\u7167\u57fa\u51c6"
+    }
+  }
 }

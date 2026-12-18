@@ -1,0 +1,27 @@
+{
+  "scope": "S0 static source and archived SDK/ACL only",
+  "sdk_properties": 243,
+  "foreign_current_visible_reads": [
+    "Cell",
+    "Health",
+    "OnBridge",
+    "OnMap",
+    "Type"
+  ],
+  "active_operation_kinds": [
+    "ordinary surface naval fire",
+    "witnessed local sail",
+    "fixed-wing launch / observation of native return and rearm",
+    "loaded amphibious ferry leg"
+  ],
+  "active_regional_refinery": "current separated owned yard, two local authorized miners, positive complete local stock, site and inherited financing guards",
+  "actor_sample_cap": 3,
+  "pair_sample_cap": 6,
+  "scan_candidate_cap": 32,
+  "enemy_scan_cap": 48,
+  "cargo_limit": 8,
+  "shared_tactical_attempt": "one with ground director",
+  "rust_contract_test_functions": 18,
+  "rust_compilation": "Not Run: cargo unavailable",
+  "native_effects_and_gameplay": "Not Run"
+}

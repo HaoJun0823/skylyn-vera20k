@@ -1,0 +1,1551 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -10,6 +10,7 @@
+     pub(super) observed_ground_ops:Option<&'a skylyn::ra2::runtime::ground_ops::Frame>,
+     pub(super) observed_economy:Option<&'a skylyn::ra2::runtime::economy_ops::Frame>,
+     pub(super) observed_hospital:Option<&'a skylyn::ra2::runtime::hospital::Frame>,
++    pub(super) observed_long_game:Option<&'a skylyn::ra2::runtime::long_game::Frame>,
+     pub(super) observed_ability:Option<&'a skylyn::ra2::runtime::ability::Frame>,
+     pub(super) ability_hazards:Vec<skylyn::ra2::runtime::ability::area::Hazard>,
+     pub(super) ability_protected:std::collections::BTreeSet<i64>,
+@@ -57,6 +58,8 @@
+ mod specialist;
+ #[path = "host/theater.rs"]
+ mod theater;
++#[path = "host/long_game.rs"]
++mod long_game;
+ #[path = "host/campaign.rs"]
+ mod campaign;
+ #[path = "host/hospital.rs"]
+@@ -429,6 +432,15 @@
+             ready,
+             radar: radar(TypeRef(ty), role),
+         });
++    }
++    if AUTONOMOUS&&session.combat{
++        for id in session.runtime.long_game_priority(){
++            if client::budget_left()<MIN_BUDGET+15_000{break;}
++            if own_types.iter().any(|(a,_)|*a==id)&&st.delegation.allows_entity(Domain::Forces,grouped(Techno(id.native)))
++                &&unselected(Techno(id.native))&&!st.protected.contains(me.0,id.native){
++                auth.allowed.insert((id,Domain::Forces));
++            }
++        }
+     }
+     if st.delegation.production && client::budget_left()>=230_000 && (line == Line::Empty && (st.run.as_ref()?.runtime.needs_offers(&assets)
+             || AUTONOMOUS && !tactical && st.run.as_ref()?.runtime.idle())
+@@ -559,16 +571,18 @@
+     };
+     // Alternate expensive tactical projections. The existing ground pass
+     // keeps its regular phase; operation duties have a separate bounded phase.
++    let mut theater_priority=session.runtime.theater_priority();
++    theater_priority.extend(session.runtime.long_game_priority());
+     let theater_frame=if AUTONOMOUS {
+         front_contacts.as_ref().map(|scan|theater::project(me,st.delegation,&assets,&own_types,&mut auth,scan,now,
+-            tactical&&(now/30)%4!=2&&((now/30)%4!=0||!assets.iter().any(|a|matches!(a.role,Role::Maker(_))))&&client::budget_left()>=360_000,&session.runtime.theater_priority(),session.runtime.theater_relief(now)))
++            tactical&&(now/30)%4!=2&&((now/30)%4!=0||!assets.iter().any(|a|matches!(a.role,Role::Maker(_))))&&client::budget_left()>=360_000,&theater_priority,session.runtime.theater_relief(now)))
+     }else{None};
+     let campaign_frame=if AUTONOMOUS{theater_frame.as_ref().map(|t|campaign::project(me,t,now))}else{None};
+     let ability_frame=if AUTONOMOUS{
+         let mut blocked=session.runtime.ability_protected();blocked.extend(st.protected.for_house(me.0));
+         ability::project(me,st.delegation,&assets,&mut auth,if tactical{theater_frame.as_ref()}else{None},&own_types,
+             session.runtime.ability_interest(),&session.runtime.ability_watches(),&blocked,&session.runtime.ability_hazards(now),
+-            session.runtime.ability_events_enabled(),now)
++            &session.runtime.long_game_ability_avoid(now),session.runtime.ability_events_enabled(),now)
+     }else{None};
+     let expansion_quote=if AUTONOMOUS&&tactical&&(now/30)%4==0&&cash>=7000
+         &&client::budget_left()>=550_000&&assets.iter().any(|a|matches!(a.role,Role::Maker(_))) {
+@@ -662,7 +676,21 @@
+     }else{None};
+     // Alternate expensive optional construction reviews. Ready collection
+     // is independent of this phase; the Defense grid remains cheap evidence.
++    let ore_pressure=session.runtime.long_game_ore_pressure(now);
++    // A separate 15-tick economy window; never displace already-paid
++    // collection or a current placement, M13 aggregate ore or composition.
++    let panel_phase=AUTONOMOUS&&!tactical&&session.economy&&(60..75).contains(&(now%120))
++        &&target.is_none()&&!matches!(auxiliary.defense,Line::Ready(_))
++        &&district.as_ref().is_none_or(|d|d.ore.is_none())
++        &&session.runtime.long_game_ore_probe(&assets,now).is_some();
++    let long_game_frame=if AUTONOMOUS&&client::budget_left()>=MIN_BUDGET+65_000{
++        Some(long_game::project(me,st.delegation,&assets,&own_types,&auth,
++            &session.runtime,front.as_ref(),theater_frame.as_ref(),operations.as_ref(),
++            ability_frame.as_ref(),panel_phase,now))
++    }else{None};
++    let panel_attempt=long_game_frame.as_ref().is_some_and(|f|f.ore_probe.is_some());
+     let aux_phase=!tactical && expansion_recruit.is_none() && !composition_review && (now/30)%2==0 && target.is_none()
++        && !panel_attempt && !(AUTONOMOUS&&ore_pressure&&cash>=6000&&(now/30)%4==0)
+         && !matches!(auxiliary.defense,Line::Ready(_));
+     let mut aux_production = if AUTONOMOUS && session.reinforce && client::budget_left()>=230_000 {
+         let contacts=session.runtime.sea_contacts(now);
+@@ -678,12 +706,13 @@
+     aux_production.specialists=specialists;
+     aux_production.theater=theater_frame;
+     aux_production.campaign=campaign_frame;
++    aux_production.long_game=long_game_frame;
+     aux_production.ability=ability_frame;
+     aux_production.hospital=hospital_frame;
+     aux_production.expansion=expansion_quote;
+     aux_production.initial_sites=assets.iter().filter_map(|a|initial_site(a,now)).collect();
+     aux_production.expansion_recruit=expansion_recruit;
+-    let region_phase=AUTONOMOUS&&!tactical&&aux_production.expansion_recruit.is_none()&&!aux_phase&&!composition_review&&target.is_none()
++    let region_phase=AUTONOMOUS&&!tactical&&!panel_attempt&&aux_production.expansion_recruit.is_none()&&!aux_phase&&!composition_review&&target.is_none()
+         &&line==Line::Empty&&cash>=6000&&!matches!(auxiliary.defense,Line::Ready(_))
+         &&district.as_ref().is_none_or(|d|d.ore.is_none())
+         &&client::budget_left()>=FIND_RESERVE.saturating_add(250_000);
+@@ -749,7 +778,7 @@
+                 | Request::Hospital{..} | Request::RepairVehicle{..}
+                 | Request::InfantryPose{..} | Request::EvadeGround{..} | Request::GuardGround{..}
+                 | Request::HospitalApproach{..}
+-                | Request::RegionalSupport { .. }
++                | Request::RegionalSupport { .. } | Request::Regroup{..}
+                 | Request::Specialist { .. }
+                 | Request::Mobility { .. }
+                 | Request::FallBack { .. }
+@@ -897,6 +926,10 @@
+                 &&ability::admit(me,self.delegation,q,self.observed_ability,self.observed_theater,&self.ability_protected)=>{
+                 Order::launch_super_weapon(TypeRef(q.ty),Cell(q.target.cell.0))
+             }
++            Request::Regroup{q} if AUTONOMOUS&&self.combat&&q.actor.id==id&&q.actor.ty==t
++                &&self.identities.is_some_and(|ledger|long_game::admit(me,self.delegation,ledger,q,self.observed_long_game,self.observed_theater))=>{
++                Order::move_to(&units,Cell(q.post.cell.0))
++            }
+             Request::RegionalSupport{s} if AUTONOMOUS&&self.combat&&s.actor.id==id&&s.actor.ty==t
+                 &&self.identities.is_some_and(|ledger|theater::admit(me,self.delegation,ledger,s,self.observed_theater))=>{
+                 Order::move_to(&units,Cell(s.post.cell.0))
+@@ -1218,6 +1251,7 @@
+         expansion_recruit:f.aux_production.expansion_recruit.as_ref(),
+         observed_expansion:f.aux_production.expansion.as_ref(),
+         initial_sites:&f.aux_production.initial_sites,
++        observed_long_game:f.aux_production.long_game.as_ref(),
+         observed_ability:f.aux_production.ability.as_ref(),
+         ability_hazards:session.runtime.ability_hazards(f.now),
+         ability_protected:{let mut b=session.runtime.ability_protected();b.extend(protected.iter().copied());b},
+@@ -1258,6 +1292,18 @@
+                 outcome.sent,outcome.launched,outcome.at,outcome.kind,outcome.center.cell.0,outcome.effect));
+         }
+     }
++    if AUTONOMOUS&&client::budget_left()>=MIN_BUDGET{
++        for o in session.runtime.long_game_regroup_outcomes().iter().filter(|o|o.at==now){
++            client::log(&format!("skylyn regroup-witness sent={} observed={} actor={:?} type={} post={} result={:?}",
++                o.sent,o.at,o.actor,o.ty,o.post.cell.0,o.result));
++        }
++    }
++    if AUTONOMOUS&&client::budget_left()>=MIN_BUDGET&&(now%600<15
++        ||f.aux_production.long_game.as_ref().is_some_and(|g|g.ore_probe.is_some())){
++        client::log(&format!("skylyn long-game tick={} posture={:?} ore-panels={:?} shared-sight={} regroup-active={} report={:?}",
++            now,session.runtime.long_game_posture(now),session.runtime.long_game_ore_status(now),
++            session.runtime.long_game_recent(now).len(),session.runtime.long_game_priority().len(),result));
++    }
+     if expansion_sample&&client::budget_left()>=MIN_BUDGET{
+         client::log(&format!("skylyn expansion-review tick={now} recruit={} plot={} before_writer={} after_writer={} report={result:?}",
+             f.aux_production.expansion_recruit.is_some(),f.aux_production.expansion.is_some(),review_fuel,client::budget_left()));
+--- a/adapters/shared/host/ability.rs
++++ b/adapters/shared/host/ability.rs
+@@ -94,7 +94,7 @@
+ }
+ pub(super) fn project(me:House,grant:Delegation,assets:&[Asset],auth:&mut Authority,theater:Option<&Theater>,
+     own:&[(ActorId,i64)],interest:Option<(i64,i64)>,watches:&[ar::WatchRequest],blocked:&BTreeSet<i64>,hazards:&[ar::Hazard],
+-    enabled:bool,now:u64)->Option<Frame>{
++    recon_avoid:&[Post],enabled:bool,now:u64)->Option<Frame>{
+     let mut f=Frame{at:now,..Default::default()};
+     let t=theater.filter(|t|t.at==now&&t.contacts_complete);
+     f.samples=area::samples(me,own,t,watches,now);
+@@ -114,6 +114,7 @@
+             let Some(a)=assets.iter().filter(|a|a.ready&&matches!(a.role,Role::Building(_))&&!blocked.contains(&a.id.native))
+                 .find(|a|provider(me,grant,a.id.native,a.ty,&n)&&unselected(Techno(a.id.native)))else{continue;};
+             if let Some((score,q,proof))=area::candidate(me,grant,t,own,blocked,&f.core_health,a,c,p,now){
++                if q.kind==Kind::Reveal&&!proof.unseen.iter().any(|&p|!skylyn::ra2::runtime::long_game::near(recon_avoid,p)){continue;}
+                 if hazards.iter().any(|h|m::distance(h.center,q.target)<=h.radius.saturating_add(if q.kind.destructive(){proof.profile.guard}else{0})){continue;}
+                 if best.as_ref().is_none_or(|(s,_,_,_)|score>*s){best=Some((score,q,c,Some(proof)));}
+             }
+@@ -145,13 +146,18 @@
+             }
+             if q.kind==Kind::Delivery&&f.arrival_baseline.is_none(){return Some(f);}
+         }
++        if q.kind==Kind::Recon{
++            f.reveal_probe=area::unseen(q.target,3);
++            if !f.reveal_probe.is_empty()&&f.reveal_probe.iter().all(|&p|skylyn::ra2::runtime::long_game::near(recon_avoid,p)){
++                f.reveal_probe.clear();return Some(f);
++            }
++        }
+         auth.allowed.insert((q.provider,Domain::Abilities));
+         if q.kind==Kind::Curtain{if let Some(p)=&proof{
+             for r in p.rows.iter().filter(|r|m::distance(r.at,q.target)<=1&&r.mech){
+                 if let Some(id)=r.own{auth.allowed.insert((id,Domain::Forces));}
+             }
+         }}
+-        if q.kind==Kind::Recon{f.reveal_probe=area::unseen(q.target,3);}
+         f.charge.push(c);f.quote=Some(q);f.proof=proof;
+     }
+     Some(f)
+@@ -208,6 +214,7 @@
+         Request::HospitalApproach{a}=>a.q.from,
+         Request::RepairVehicle{q}=>q.location,
+         Request::RegionalSupport{s}=>s.post,
++        Request::Regroup{q}=>q.post,
+         Request::Specialist{action,..}=>match action{
+             S::Stage{post,..}=>post,S::Capture{target}|S::Repair{target}|S::Infiltrate{target}=>{attack=true;target.at},
+             S::Board{anchor,..}|S::Unload{anchor,..}=>{attack=true;anchor.at},
+--- a/adapters/shared/host/front.rs
++++ b/adapters/shared/host/front.rs
+@@ -209,7 +209,8 @@
+     if AUTONOMOUS {
+         for cell in points.iter().map(|p|p.0).chain(recon_goals.iter().map(|p|p.cell)) {
+             if client::budget_left()<160_000{break;}
+-            if !scout_seen.contains(&cell) && client::get(Cell(cell.0),Prop::Obstructed).is_ok(){
++            if !scout_seen.contains(&cell) && client::get(Cell(cell.0),Prop::Revealed)==Ok(1)
++                && client::get(Cell(cell.0),Prop::Obstructed).is_ok(){
+                 scout_seen.push(cell);
+             }
+         }
+--- a/adapters/shared/host/theater.rs
++++ b/adapters/shared/host/theater.rs
+@@ -5,11 +5,11 @@
+ const FLOOR:i32=290_000;
+ const LIMIT:usize=96;
+ const TYPE_LIMIT:usize=48;
+-fn domain(ty:i64)->Option<TargetDomain>{
++pub(super) fn domain(ty:i64)->Option<TargetDomain>{
+     if reinforce::profile(TypeRef(ty)).is_some()&&front::ground(TypeRef(ty)).is_some(){return Some(TargetDomain::Land);}
+     match mobility::mode(ty)?{Kind::Sea=>Some(TargetDomain::Sea),Kind::Sortie=>Some(TargetDomain::Air),Kind::Ferry=>None}
+ }
+-fn fighter(me:House,id:ActorId,ty:i64,domain:TargetDomain)->Option<Fighter>{
++pub(super) fn fighter(me:House,id:ActorId,ty:i64,domain:TargetDomain)->Option<Fighter>{
+     let u=Techno(id.native);
+     if client::get(u,Prop::Owner)!=Ok(me.0)||client::get(u,Prop::Type)!=Ok(ty)||client::get(u,Prop::OnMap)!=Ok(1){return None;}
+     let hp=client::get(u,Prop::Health).ok()?;
+@@ -25,7 +25,7 @@
+     Some(Fighter{id,ty,at,domain,hp:(hp.saturating_mul(1000)/strength).clamp(1,1000) as u16,cost,
+         idle:free,attacking:unselected(u)&&(mission==Mission::Attack as i64||mission==Mission::AttackMove as i64)})
+ }
+-fn core_live(me:House,c:Core)->bool{
++pub(super) fn core_live(me:House,c:Core)->bool{
+     let u=Techno(c.id.native);
+     client::get(u,Prop::Owner)==Ok(me.0)&&client::get(u,Prop::Type)==Ok(c.ty)&&client::get(u,Prop::OnMap)==Ok(1)
+         &&client::get(u,Prop::UnderConstruction)==Ok(0)&&client::get(u,Prop::HealthPercent).is_ok_and(|h|h>0)
+@@ -46,7 +46,7 @@
+     let c=Cell(from.cell.0);let id=client::get(c,zone).ok()?;
+     (id>0&&client::get(c,Prop::BridgeDeck)==Ok(0)&&client::get(c,Prop::Revealed)==Ok(1)).then_some((zone,pass,id))
+ }
+-fn step(frame:&Frame,u:Fighter,d:Core,floor:i32)->Option<Post>{
++pub(super) fn step(frame:&Frame,u:Fighter,d:Core,floor:i32)->Option<Post>{
+     let facts=route(u.ty,u.at)?;let h=hazard_rows(frame,u.ty,floor)?;
+     let mut memo=BTreeMap::new(); let mut posts=vec![];
+     for (dx,dy) in [(-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1)]{
+--- a/adapters/vera20k-copilot/src/lib.rs
++++ b/adapters/vera20k-copilot/src/lib.rs
+@@ -531,6 +531,7 @@
+             expansion_recruit:None,
+             observed_expansion:None,
+             initial_sites:&[],
++            observed_long_game:None,
+             observed_ability:None,
+             ability_hazards:Vec::new(),
+             ability_protected:std::collections::BTreeSet::new(),
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -18,6 +18,7 @@
+ pub mod economy_ops;
+ pub mod maintenance;
+ pub mod ground_ops;
++pub mod long_game;
+ use super::CellKey;
+ use super::l0::plan_policy::{BUILD_PLAN_STEPS, BuildPlanItem as Item};
+ use crate::core::*;
+@@ -102,6 +103,7 @@
+ }
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum Order {
++    Regroup {q:long_game::Regroup},
+     RegionalSupport {s:theater::Support},
+     Ability {q:ability::Quote},
+     Hospital {q:hospital::Quote},
+@@ -233,6 +235,7 @@
+     specialist: specialist::State,
+     theater: theater::State,
+     campaign: campaign::State,
++    long_game: long_game::State,
+     ability: ability::State,
+     hospital: hospital::State,
+     expansion: expansion::State,
+@@ -256,6 +259,7 @@
+                 Order::EvadeGround{post,..}=>(0,actor.native,0,post.cell.0,None),
+                 Order::HospitalApproach{a}=>(0,actor.native,0,a.q.from.cell.0,None),
+                 Order::Ability{..}=>return false, // only a launch event and charge transition
++                Order::Regroup{q} => (0,actor.native,0,q.post.cell.0,None),
+                 Order::RegionalSupport{s} => (0,actor.native,0,s.post.cell.0,None),
+                 Order::Specialist { action,.. } => match action {
+                     specialist::Action::Stage{post,..}=>(0,actor.native,0,post.cell.0,None),
+@@ -321,6 +325,7 @@
+             specialist: Default::default(),
+             theater: Default::default(),
+             campaign: Default::default(),
++            long_game: Default::default(),
+             ability: Default::default(),
+             hospital: Default::default(),
+             expansion: Default::default(),
+@@ -601,6 +606,7 @@
+             && f.assets.iter().all(|a| a.id.session == self.session)
+         {
+             self.campaign.observe(f,self.strategy.protecting_base()||alarm,self.strategy.rebuilding_force());
++            self.observe_long_game(f);
+             self.refresh_joint(f);
+             self.recovered.observe(f);
+             detached_observed=self.observe_repair(f);
+@@ -702,7 +708,15 @@
+             (Report::Observed,_)|(_,Report::Observed)=>Report::Observed,
+             (prior,_)=>prior,
+         };
+-        let theater_attempted=theater_attempted||expansion_attempted;
++        let (regroup_report,regroup_attempted)=if f.autonomous&&!matches!(result,Report::Stopped(_)|Report::Complete){
++            self.long_game_step(f,!specialist_attempted&&!theater_attempted&&!expansion_attempted,sink)
++        }else{(Report::Waiting,false)};
++        let result=match(result,regroup_report){
++            (Report::Submitted,_)|(_,Report::Submitted)=>Report::Submitted,
++            (Report::Observed,_)|(_,Report::Observed)=>Report::Observed,
++            (prior,_)=>prior,
++        };
++        let theater_attempted=theater_attempted||expansion_attempted||regroup_attempted;
+         let (mobility_report,mobility_attempted)=if let Some(operations)=&f.aux_production.operations
+             && !specialist_attempted && !theater_attempted && f.autonomous && !matches!(result, Report::Stopped(_) | Report::Complete)
+         {self.mobility_step(f,operations,sink)}else if let Some(operations)=&f.aux_production.operations
+@@ -822,7 +836,7 @@
+                 | Order::Hospital{..} | Order::RepairVehicle{..}
+                 | Order::InfantryPose{..} | Order::GuardGround{..} | Order::EvadeGround{..}
+                 | Order::HospitalApproach{..}
+-                | Order::RegionalSupport { .. }
++                | Order::RegionalSupport { .. } | Order::Regroup{..}
+                 | Order::Specialist { .. }
+                 | Order::Mobility { .. }
+                 | Order::FallBack { .. }
+--- a/src/ra2/runtime/aux_production.rs
++++ b/src/ra2/runtime/aux_production.rs
+@@ -62,6 +62,7 @@
+     pub theater:Option<super::theater::Frame>,
+     pub campaign:Option<super::campaign::Frame>,
+     pub regional:Option<super::mobility::RegionalOre>,
++    pub long_game:Option<super::long_game::Frame>,
+ }
+ #[derive(Default)]
+ pub(super) struct State {
+--- a/src/ra2/runtime/campaign.rs
++++ b/src/ra2/runtime/campaign.rs
+@@ -13,6 +13,10 @@
+ const FORCE_AGE:Tick=300;
+ const CLEANUP_DWELL:Tick=180;
+ const REGION:u16=24;
++const RECHECK_AGE:Tick=1200;
++const MAX_RECHECK:usize=64;
++#[derive(Clone,Copy)]
++struct Recheck{post:Post,source_seen:Tick,checked:Tick}
+ 
+ #[derive(Clone,Copy,Debug,PartialEq,Eq)]
+ pub enum Kind { Production, StaticThreat, Miner, Passive, Combat, Unknown }
+@@ -97,6 +101,7 @@
+     memory:BTreeMap<i64,Memory>,
+     marks:BTreeMap<CellKey,(Tick,(u16,u16))>,
+     production_seen:BTreeMap<i64,Tick>,
++    rechecks:BTreeMap<CellKey,Recheck>,
+     regions:BTreeMap<(u16,u16),Region>,
+     campaign:Campaign,
+     force_at:Option<Tick>,
+@@ -109,6 +114,7 @@
+     fn expire(&mut self,f:&HostSnapshot){
+         self.memory.retain(|raw,m|f.now>=m.seen&&f.now-m.seen<m.sight.age()&&!f.own_handles.contains(raw));
+         self.production_seen.retain(|_,t|f.now>=*t&&f.now-*t<STATIC_AGE);
++        self.rechecks.retain(|_,s|f.now>=s.source_seen&&f.now-s.source_seen<STATIC_AGE);
+         self.marks.retain(|_,(t,_)|f.now>=*t&&f.now-*t<STATIC_AGE);
+     }
+     fn pressure_near(&self,at:(u16,u16),now:Tick)->u32{
+@@ -117,6 +123,25 @@
+     }
+     fn observe_memory(&mut self,f:&HostSnapshot,frame:&Frame,complete:bool){
+         let present=frame.sightings.iter().map(|s|s.contact.id).collect::<BTreeSet<_>>();
++        // M19 joins exact current shared sight with the complete visible
++        // contact list. Missing contact is only a local origin recheck.
++        let shared=f.aux_production.long_game.as_ref().filter(|g|g.at==f.now)
++            .map_or(&[][..],|g|g.sight.as_slice());
++        let mut checked:BTreeSet<_>=shared.iter().take(48).map(|p|p.cell).collect();
++        if let Some(front)=&f.front{checked.extend(front.scout_seen.iter().copied());}
++        for &p in shared.iter().take(48).filter(|p|p.cell.0!=0){
++            self.marks.insert(p.cell,(f.now,p.xy));
++        }
++        if complete{
++            for m in self.memory.values().filter(|m|m.sight.contact.building
++                &&matches!(m.sight.kind,Kind::Production|Kind::StaticThreat)
++                &&!present.contains(&m.sight.contact.id)&&checked.contains(&m.sight.contact.at.cell)){
++                let post=m.sight.contact.at;
++                self.rechecks.insert(post.cell,Recheck{post,source_seen:m.seen,checked:f.now});
++            }
++            for s in self.rechecks.values_mut().filter(|s|checked.contains(&s.post.cell)){s.checked=f.now;}
++        }
++
+         if let Some(front)=&f.front{
+             // Only a positive sight-gated Obstructed read counts as checking
+             // a cell. A missing target in fog or a partial scan proves nothing.
+@@ -130,7 +155,16 @@
+                 // A rechecked origin no longer has this visible contact; no kill credit.
+             }
+         }
++        if complete{
++            self.memory.retain(|raw,m|!m.sight.contact.building||present.contains(raw)
++                ||!shared.iter().take(48).any(|p|*p==m.sight.contact.at));
++        }
++        while self.rechecks.len()>MAX_RECHECK{
++            let Some(cell)=self.rechecks.iter().min_by_key(|(c,s)|(s.source_seen,**c)).map(|(c,_)|*c)else{break;};
++            self.rechecks.remove(&cell);
++        }
+         for &s in &frame.sightings{
++            if s.contact.building{self.rechecks.remove(&s.contact.at.cell);}
+             if s.kind==Kind::Production{self.production_seen.insert(s.owner,f.now);}
+             self.memory.insert(s.contact.id,Memory{sight:s,seen:f.now});
+         }
+@@ -293,11 +327,26 @@
+         let mut sites=self.memory.values().filter(|m|m.sight.contact.building&&now>=m.seen&&now-m.seen>=300)
+             .map(|m|(m.seen,m.sight.contact.at)).collect::<Vec<_>>();
+         sites.sort_by_key(|(seen,p)|(*seen,p.cell));
+-        sites.into_iter().take(8).map(|(_,p)|p).collect()
++        // After a cooldown, revisit a previous production/defence coordinate
++        // even if the earlier local origin was empty. No old object handle;
++        // a newly visible building starts an ordinary current campaign again.
++        let mut out=sites.into_iter().take(8).map(|(_,p)|p).collect::<Vec<_>>();
++        let mut rechecks=self.rechecks.values().filter(|s|now>=s.checked&&now-s.checked>=RECHECK_AGE
++            &&now>=s.source_seen&&now-s.source_seen<STATIC_AGE).collect::<Vec<_>>();
++        rechecks.sort_by_key(|s|(s.checked,s.post.cell));
++        for s in rechecks{
++            if out.len()>=8{break;}
++            if !out.contains(&s.post){out.push(s.post);}
++        }
++        out
+     }
+ }
+ impl Runtime{
+     pub fn campaign_directive(&self,now:Tick)->Option<Directive>{self.campaign.directive(now)}
+     pub fn campaign_regions(&self)->&BTreeMap<(u16,u16),Region>{&self.campaign.regions}
+-    pub fn campaign_recon_sites(&self,now:Tick)->Vec<Post>{self.campaign.recon_sites(now)}
+-}
++    pub fn campaign_recon_sites(&self,now:Tick)->Vec<Post>{
++        let recent=self.long_game_recent(now);let peers=self.long_game_land_peers(now);
++        self.campaign.recon_sites(now).into_iter().filter(|&p|
++            !super::long_game::near(&recent,p)&&!super::long_game::near(&peers,p)).collect()
++    }
++}
+--- a/src/ra2/runtime/economy_ops.rs
++++ b/src/ra2/runtime/economy_ops.rs
+@@ -79,7 +79,12 @@
+ impl Runtime{
+     pub fn wallet_net_delta(&self,now:Tick)->Option<i64>{self.economy_ops.wallet.net_delta(now)}
+     pub(super) fn cash_cushion(&self,f:&HostSnapshot)->i64{
+-        if !f.autonomous||self.strategy.recovery_spending(){0}else{self.economy_ops.wallet.cushion(f.now)}
++        if !f.autonomous||self.strategy.recovery_spending(){0}else{
++            let base=self.economy_ops.wallet.cushion(f.now);
++            if self.conserve_extra_miner(f)&&self.wallet_net_delta(f.now).is_some_and(|d|d<0){
++                base.max((f.cash.max(0)/8).min(1000))
++            }else{base}
++        }
+     }
+     pub fn stalled_miners(&self,now:Tick)->Vec<ActorId>{
+         self.economy_ops.stalled.values().filter(|p|now>=p.last&&now-p.last<=SAMPLE_GAP
+--- a/src/ra2/runtime/front/engagement.rs
++++ b/src/ra2/runtime/front/engagement.rs
+@@ -106,7 +106,10 @@
+             if d.targets.is_empty(){d.mode=crate::ra2::runtime::campaign::Mode::Hold;}
+         }
+         let ground=f.aux_production.ground_ops.as_ref().filter(|g|g.at==now&&f.stamp.tick==now&&f.own_pages>0);
++        let shared_sight=self.long_game_recent(now);
++        let peer_claims=self.long_game_land_peers(now);
+         let state = &mut self.director.engagement;
++        state.board.shared_recon(shared_sight,peer_claims);
+         let owned = |u: &Unit| u.id.session == session
+             && f.own_types.contains(&(u.id, u.ty)) && f.auth.permits(u.id, Domain::Forces);
+         state.cooldown.retain(|_, until| now < *until);
+--- a/src/ra2/runtime/front/formation.rs
++++ b/src/ra2/runtime/front/formation.rs
+@@ -108,9 +108,12 @@
+     memory:BTreeMap<Target,Site>,
+     coverage:BTreeMap<CellKey,Tick>,
+     recon_blocked:BTreeMap<CellKey,Tick>,
++    shared_sight:Vec<Post>,
++    peer_claims:Vec<Post>,
+     pub raided:bool,
+ }
+ impl Board {
++    pub(super) fn shared_recon(&mut self,sight:Vec<Post>,peers:Vec<Post>){self.shared_sight=sight;self.peer_claims=peers;}
+     pub fn objective_hints(&self)->Vec<(ActorId,i64)>{
+         self.assignments.iter().map(|(&id,a)|(id,a.target.handle)).collect()
+     }
+@@ -270,7 +273,7 @@
+         }
+         let prior=std::mem::take(&mut self.recon);
+         for (id,mut r) in prior{
+-            if self.coverage.contains_key(&r.post.cell){continue;}
++            if self.coverage.contains_key(&r.post.cell)||self.shared_sight.iter().any(|p|p.cell==r.post.cell){continue;}
+             if self.raided||protect||self.assignments.contains_key(&id)||!eligible.contains(&id){continue;}
+             let Some(u)=front.units.iter().find(|u|u.id==id)else{continue;};
+             let d=dist(u.xy,r.post.xy);
+@@ -297,6 +300,8 @@
+             for &u in &spare{
+                 for &(kind,post) in &goals{
+                     if self.coverage.contains_key(&post.cell)||self.recon_blocked.contains_key(&post.cell)
++                        ||crate::ra2::runtime::long_game::near(&self.shared_sight,post)
++                        ||crate::ra2::runtime::long_game::near(&self.peer_claims,post)
+                         ||!recon_policy::separated(post.xy,&occupied)
+                         ||front.bases.iter().any(|&home|dist(home,post.xy)<=24){continue;}
+                     let k=(kind,dist(u.xy,post.xy),u.id,post.cell);
+--- a/src/ra2/runtime/mobility.rs
++++ b/src/ra2/runtime/mobility.rs
+@@ -202,7 +202,8 @@
+             .map(|(&id,p)|(id,p.goal)).collect()
+     }
+     pub fn mobility_patrol_recent(&self,now:Tick)->Vec<Post>{
+-        self.mobility.visited.values().filter(|(_,until)|now<*until).map(|(p,_)|*p).collect()
++        self.mobility.visited.values().filter(|(_,until)|now<*until).map(|(p,_)|*p)
++            .chain(self.long_game_sea_avoid(now)).collect()
+     }
+     /// One non-paying tactical attempt shared with the M05 ground director.
+     /// An unobserved unit in a bounded review is Unknown, not dead or idle.
+--- a/src/ra2/runtime/recovery.rs
++++ b/src/ra2/runtime/recovery.rs
+@@ -165,6 +165,7 @@
+     ability:super::ability::Recovery,
+     hospital:super::hospital::Recovery,
+     specialist:super::specialist::Recovery,
++    long_game_coverage:super::long_game::Coverage,
+ }
+ impl SuspendedProduction{
+     pub fn ability_event(&mut self,at:Tick,type_id:i32,cell:i64)->bool{self.ability.event(at,type_id,cell)}
+@@ -299,6 +300,7 @@
+         for p in self.recovered.poses.values_mut(){p.detached=true;}
+         SuspendedProduction {
+             expansion,ability,hospital,specialist,
++            long_game_coverage:std::mem::take(&mut self.long_game.coverage),
+             gateway: self.take_pending_orders(),
+             ledger: std::mem::take(&mut self.recovered),
+         }
+@@ -311,6 +313,7 @@
+         self.ability.restore(suspended.ability);
+         self.hospital.restore(suspended.hospital);
+         self.specialist.restore(suspended.specialist);
++        self.long_game.coverage=suspended.long_game_coverage;
+         self.restore_pending_orders(suspended.gateway);
+     }
+ }
+--- a/src/ra2/runtime/service.rs
++++ b/src/ra2/runtime/service.rs
+@@ -332,6 +332,10 @@
+         let target = self.ore_evidence(f).map_or(fallback, |s| {
+             s.targets(bays).harvesters.max(fallback)
+         });
++        // Keep two miners globally for the existing regional-ore expansion
++        // proof, plus one per operating bay. The last-miner branch below
++        // remains independent of this optional long-game ceiling.
++        let target=if self.conserve_extra_miner(f){target.min(bays.max(2))}else{target};
+         if (miners().next().is_none()
+             || f.autonomous && miners().count() < target && f.cash >= 2500)
+             && self.service.retry_due(CommandScope::Vehicle, f.now)
+--- /dev/null
++++ b/adapters/shared/host/long_game.rs
+@@ -0,0 +1,165 @@
++//! Native M19 projections. Every dynamic mineral/sight fact is current;
++//! previous panels and peer claims are coordinate-only scheduling inputs.
++use super::*;
++use skylyn::ra2::{l0::plan_policy::BuildPlanItem as Item,runtime::{
++    long_game::{self as lg,OrePanel,OreProbe,OreRow,Regroup,Frame,Posture},
++    front::{self as f,rotation::Post},theater as t,mobility as m,ability as ab}};
++const FLOOR:i32=180_000;
++
++fn visible(p:Post)->bool{
++    p.cell.0!=NO_HANDLE&&mobility::post(Cell(p.cell.0))==p
++        &&client::get(Cell(p.cell.0),Prop::Revealed)==Ok(1)
++        &&client::get(Cell(p.cell.0),Prop::Obstructed).is_ok()
++}
++fn row(p:Post,zone:Prop,pass:Prop,z:i64)->Option<OreRow>{
++    let c=Cell(p.cell.0);
++    if client::budget_left()<FLOOR||!visible(p)
++        ||client::get(c,zone)!=Ok(z)||client::get(c,pass)!=Ok(1)
++        ||client::get(c,Prop::BridgeDeck)!=Ok(0)||client::get(c,Prop::Obstructed)!=Ok(0){return None;}
++    let amount=client::get(c,Prop::Ore).ok()?;
++    (amount>=0).then_some(OreRow{at:p,amount})
++}
++fn panel(me:House,assets:&[Asset],probe:&OreProbe,now:u64)->Option<OrePanel>{
++    let bay=probe.bay;let base=mobility::post(Cell(bay.cell.0));let b=Techno(bay.id.native);
++    if !assets.iter().any(|a|a.id==bay.id&&a.ty==bay.ty&&a.ready&&a.cell==bay.cell&&a.role==Role::Building(Item::Refinery))
++        ||client::get(b,Prop::Owner)!=Ok(me.0)||client::get(b,Prop::Type)!=Ok(bay.ty)
++        ||client::get(b,Prop::Cell)!=Ok(bay.cell.0)||client::get(b,Prop::UnderConstruction)!=Ok(0){return None;}
++    // Seed: a positive own miner witnesses a compatible ground component
++    // near this bay. Review: the exact recorded cells must still have that
++    // component, even if the miner has since migrated to another region.
++    let (miner_ty,zone,pass,z)=if let Some((ty,z))=probe.context{
++        if !assets.iter().filter(|a|a.role==Role::Truck&&a.ty==ty).take(8).any(|a|
++            client::budget_left()>=FLOOR&&client::get(Techno(a.id.native),Prop::Owner)==Ok(me.0)
++                &&client::get(Techno(a.id.native),Prop::Type)==Ok(ty)){return None;}
++        let zone=service::zone(TypeRef(ty))?;let (_,pass)=front::ground(TypeRef(ty))?;
++        (ty,zone,pass,z)
++    }else{
++        let mut miners=assets.iter().filter(|a|a.role==Role::Truck
++            &&m::distance(mobility::post(Cell(a.cell.0)),base)<=32).collect::<Vec<_>>();
++        miners.sort_by_key(|a|(m::distance(mobility::post(Cell(a.cell.0)),base),a.id));
++        miners.into_iter().take(8).find_map(|a|{
++            let u=Techno(a.id.native);let c=Cell(a.cell.0);
++            if client::budget_left()<FLOOR||client::get(u,Prop::Owner)!=Ok(me.0)
++                ||client::get(u,Prop::Type)!=Ok(a.ty)||client::get(u,Prop::Cell)!=Ok(c.0)
++                ||client::get(u,Prop::OnMap)!=Ok(1)||client::get(u,Prop::OnBridge)!=Ok(0){return None;}
++            let zone=service::zone(TypeRef(a.ty))?;
++            let (_,pass)=front::ground(TypeRef(a.ty))?;
++            let z=client::get(c,zone).ok()?;
++            (z>0).then_some((a.ty,zone,pass,z))
++        })?
++    };
++    let rows=if probe.context.is_some(){
++        // Never replace a disappeared, hidden, occupied or unreadable tile
++        // with zero. Abort all comparison if even one panel cell is unknown.
++        probe.points.iter().map(|&p|{
++            if m::distance(base,p)>24{return None;}row(p,zone,pass,z)
++        }).collect::<Option<Vec<_>>>()?
++    }else{
++        let scan=pages::<128>(Find::cells().near(Cell(bay.cell.0),24*256).seen_by(me)
++            .where_prop(Prop::Ore,Op::Gt,0),1);
++        if scan.incomplete.is_some_and(|v|v!=Incomplete::PageLimit){return None;}
++        let mut points=scan.handles.into_iter().map(|raw|mobility::post(Cell(raw))).collect::<Vec<_>>();
++        points.sort_by_key(|&p|(m::distance(p,base),p.cell.0));points.dedup_by_key(|p|p.cell);
++        let mut rows=vec![];
++        for p in points{
++            if client::budget_left()<FLOOR||rows.len()>=24{break;}
++            if m::distance(p,base)>24||probe.excluded.contains(&p.cell){continue;}
++            // Initial panels partition overlapping positive cells by nearest
++            // live refinery (deterministic tie). No double-counted stock.
++            if assets.iter().filter(|a|a.ready&&a.role==Role::Building(Item::Refinery))
++                .min_by_key(|a|(m::distance(p,mobility::post(Cell(a.cell.0))),a.id)).is_none_or(|a|a.id!=bay.id){continue;}
++            if let Some(r)=row(p,zone,pass,z).filter(|r|r.amount>0){rows.push(r);}
++        }
++        if rows.len()<8{return None;}rows
++    };
++    Some(OrePanel{at:now,bay,center:base,miner_ty,zone:z,complete:true,rows})
++}
++fn regroup(me:House,grant:Delegation,auth:&Authority,r:&Runtime,t:&t::Frame,now:u64)->Option<Regroup>{
++    if t.at!=now||!t.contacts_complete||t.force().is_none()||t.defense().is_some(){return None;}
++    let posture=r.long_game_posture(now);
++    if matches!(posture,Posture::Campaign|Posture::Recovery){return None;}
++    let mut excluded=r.combat_priority();excluded.extend(r.theater_priority());
++    excluded.extend(r.mobility_priority());excluded.extend(r.long_game_priority());
++    let blocked=r.specialist_blocked();let mut choices=vec![];
++    for &u in &t.fighters{
++        if u.domain!=m::TargetDomain::Land||!u.idle||u.attacking||u.hp<400
++            ||excluded.contains(&u.id)||blocked.contains(&u.id.native)||!auth.permits(u.id,Domain::Forces)
++            ||t.cores.iter().filter(|c|c.important()).any(|c|m::distance(u.at,c.at)<=18){continue;}
++        for &home in &t.cores{
++            if !home.important()||!(19..=64).contains(&m::distance(u.at,home.at)){continue;}
++            let reserves=lg::reserves(t,home,auth);
++            if posture!=Posture::Refit&&(reserves>=2||u.hp<800){continue;}
++            if !t.contacts.iter().all(|c|m::distance(c.at,u.at)>28&&m::distance(c.at,home.at)>24){continue;}
++            choices.push(((reserves>=2,reserves,u.hp,m::distance(u.at,home.at),u.id,home.id),u,home));
++        }
++    }
++    choices.sort_by_key(|x|x.0);
++    for (_,u,home) in choices.into_iter().take(3){
++        if client::budget_left()<FLOOR+40_000{break;}
++        if !grant.allows_entity(Domain::Forces,grouped(Techno(u.id.native)))||!theater::core_live(me,home){continue;}
++        if let Some(post)=theater::step(t,u,home,FLOOR){
++            let q=Regroup{at:now,actor:u,home,post};
++            if q.admits(t){return Some(q);}
++        }
++    }
++    None
++}
++pub(super) fn project(me:House,grant:Delegation,assets:&[Asset],own:&[(ActorId,i64)],auth:&Authority,r:&Runtime,
++    front:Option<&f::Front>,theater:Option<&t::Frame>,operations:Option<&m::Frame>,ability:Option<&ab::Frame>,
++    ore_due:bool,now:u64)->Frame{
++    let mut frame=Frame{at:now,..Default::default()};
++    let mut coords=vec![];
++    let land_goals=r.combat_recon_goals();
++    if let Some(f)=front{
++        coords.extend(f.points.iter().filter(|(cell,_)|f.scout_seen.contains(cell)).map(|&(cell,xy)|Post{cell,xy}));
++        coords.extend(land_goals.iter().copied().filter(|p|f.scout_seen.contains(&p.cell)));
++    }
++    // M18 samples are matched to an actual Recon/Reveal watch, not merely
++    // a native accepted launch. Sight is valid regardless of causal source.
++    if let Some(a)=ability.filter(|a|a.at==now){
++        let watches=r.ability_watches();
++        for s in a.samples.iter().filter(|s|s.at==now){
++            for w in watches.iter().filter(|w|w.sent==s.sent&&matches!(w.kind,ab::Kind::Reveal|ab::Kind::Recon)){
++                coords.extend(s.visible_cells.iter().copied().filter(|p|w.cells.contains(p)));
++            }
++        }
++    }
++    if let Some(o)=operations.filter(|o|o.observed_at==now){
++        // The naval goal may be visible *before* sailing. Only a positively
++        // present own hull at the actual goal contributes shared coverage.
++        for (id,p) in r.mobility_patrol_goals(now){
++            if o.units.iter().any(|u|u.id==id&&u.kind==m::Kind::Sea&&u.at==p&&own.contains(&(id,u.ty))){coords.push(p);}
++        }
++    }
++    for p in coords.into_iter().take(96){
++        if frame.sight.len()>=48||client::budget_left()<FLOOR{break;}
++        if !frame.sight.contains(&p)&&visible(p){frame.sight.push(p);}
++    }
++    if ore_due&&client::budget_left()>=FIND_RESERVE+180_000{
++        if let Some(probe)=r.long_game_ore_probe(assets,now){
++            frame.ore=panel(me,assets,&probe,now);
++            frame.ore_probe=Some(probe);
++        }
++    }
++    if client::budget_left()>=FLOOR+40_000{
++        frame.regroup=theater.and_then(|t|regroup(me,grant,auth,r,t,now));
++    }
++    frame
++}
++pub(super) fn admit(me:House,grant:Delegation,ledger:&IdentityLedger,q:Regroup,
++    frame:Option<&Frame>,theater:Option<&t::Frame>)->bool{
++    let Some(f)=frame.filter(|f|f.at==q.at&&f.regroup==Some(q)&&u64::try_from(client::frame()).ok()==Some(f.at))else{return false;};
++    let Some(t)=theater.filter(|t|t.at==f.at&&q.admits(t))else{return false;};
++    let a=q.actor;let u=Techno(a.id.native);
++    if !ledger.own(a.id.native).is_some_and(|v|v.id==a.id&&v.ty==a.ty)
++        ||!ledger.own(q.home.id.native).is_some_and(|v|v.id==q.home.id&&v.ty==q.home.ty)
++        ||!theater::core_live(me,q.home)||!grant.allows_entity(Domain::Forces,grouped(u))
++        ||theater::domain(a.ty)!=Some(m::TargetDomain::Land)
++        ||theater::fighter(me,a.id,a.ty,m::TargetDomain::Land)!=Some(a)
++        ||engagement::native_basic(u).is_none_or(|n|n.mission!=f::tactical::Mission::Idle||n.target!=0||n.destination!=0){return false;}
++    let Some(facts)=theater::route(a.ty,a.at)else{return false;};
++    let floor=MIN_BUDGET+20_000;
++    let Some(h)=theater::hazard_rows(t,a.ty,floor)else{return false;};
++    mobility::risk_clear(a.at,q.post,&h)
++        &&engagement::clear_segment(facts,Cell(a.at.cell.0),Cell(q.post.cell.0),&mut BTreeMap::new(),floor)
++}
+--- /dev/null
++++ b/src/ra2/runtime/long_game.rs
+@@ -0,0 +1,311 @@
++//! M19: bounded long-game evidence and reversible reserve recovery.
++//! Ore panels measure the same visible mineral cells, not map-wide ore or income.
++//! Coordinate coverage is separate from active claims and failed attempts.
++use super::{Asset,HostSnapshot,Order,Report,Role,Runtime,front::rotation::Post,
++    mobility::{self as m,TargetDomain},theater::{self as t,Core,Fighter}};
++use crate::{core::*,ra2::{CellKey,l0::{plan_policy::BuildPlanItem as Item,campaign_policy::Phase}}};
++use std::collections::{BTreeMap,BTreeSet};
++
++const SAMPLE_GAP:Tick=300;
++const RETRY:Tick=120;
++const FRESH:Tick=900;
++const RESEED:Tick=3600;
++const MAX_BAYS:usize=8;
++const MAX_COVERAGE:usize=256;
++
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Bay{pub id:ActorId,pub ty:i64,pub cell:CellKey}
++impl Bay{
++    fn from_asset(a:&Asset)->Option<Self>{
++        (a.ready&&a.role==Role::Building(Item::Refinery)).then_some(Self{id:a.id,ty:a.ty,cell:a.cell})
++    }
++}
++#[derive(Clone,Debug,PartialEq,Eq)]
++pub struct OreProbe{
++    pub bay:Bay,
++    /// None on seed; otherwise exact same native movement component.
++    pub context:Option<(i64,i64)>, // miner type, zone id
++    pub points:Vec<Post>,
++    /// Other live panels' exact cells are unavailable to a new seed.
++    pub excluded:Vec<CellKey>,
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct OreRow{pub at:Post,pub amount:i64}
++#[derive(Clone,Debug)]
++pub struct OrePanel{
++    pub at:Tick,pub bay:Bay,pub center:Post,pub miner_ty:i64,pub zone:i64,
++    /// True only if every selected cell has a positive current-sight read.
++    /// A complete panel is not a complete ore census.
++    pub complete:bool,pub rows:Vec<OreRow>,
++}
++impl OrePanel{
++    fn valid(&self,now:Tick,probe:&OreProbe)->bool{
++        self.at==now&&self.bay==probe.bay&&self.center.cell==self.bay.cell&&self.complete&&self.miner_ty!=0&&self.zone>0
++            &&(8..=24).contains(&self.rows.len())
++            &&self.rows.iter().all(|r|r.at.cell.0!=0&&m::distance(r.at,self.center)<=24&&(0..=1_000_000).contains(&r.amount))
++            &&self.rows.iter().map(|r|r.at.cell).collect::<BTreeSet<_>>().len()==self.rows.len()
++            &&self.rows.iter().map(|r|r.at.xy).collect::<BTreeSet<_>>().len()==self.rows.len()
++            &&match probe.context{
++                None=>probe.points.is_empty()&&self.rows.iter().all(|r|r.amount>0&&!probe.excluded.contains(&r.at.cell)),
++                Some(ctx)=>ctx==(self.miner_ty,self.zone)&&self.rows.iter().map(|r|r.at).eq(probe.points.iter().copied()),
++            }
++    }
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub enum OreStatus{Unknown,Stable,Declining,Depleted}
++#[derive(Clone,Debug)]
++struct Panel{
++    bay:Bay,context:(i64,i64),points:Vec<Post>,next_seed:Tick,last:Tick,baseline:i64,amount:i64,low:u8,
++}
++impl Panel{
++    fn status(&self,now:Tick)->OreStatus{
++        if now<self.last||now-self.last>FRESH{return OreStatus::Unknown;}
++        if self.low>=2&&self.amount.saturating_mul(4)<=self.baseline{OreStatus::Depleted}
++        else if self.amount.saturating_mul(2)<=self.baseline{OreStatus::Declining}
++        else{OreStatus::Stable}
++    }
++}
++#[derive(Default)]
++pub struct OreLedger{
++    live:Vec<Bay>,panels:BTreeMap<ActorId,Panel>,attempts:BTreeMap<ActorId,Tick>,
++}
++impl OreLedger{
++    pub fn sync(&mut self,assets:&[Asset]){
++        let before=std::mem::take(&mut self.live);
++        self.live=assets.iter().filter_map(Bay::from_asset).collect();
++        self.live.sort_by_key(|b|b.id);
++        self.panels.retain(|_,p|self.live.contains(&p.bay));
++        self.attempts.retain(|id,_|self.live.iter().any(|b|b.id==*id&&before.contains(b)));
++        // A new incarnation/type/location never inherits an old baseline.
++    }
++    pub fn probe(&self,now:Tick)->Option<OreProbe>{
++        let bay=*self.live.iter().take(MAX_BAYS).filter(|b|{
++            self.attempts.get(&b.id).is_none_or(|t|now>=*t&&now-*t>=RETRY)
++                &&self.panels.get(&b.id).is_none_or(|p|now>=p.last&&now-p.last>=SAMPLE_GAP)
++        }).min_by_key(|b|(self.attempts.get(&b.id).copied().unwrap_or(0),
++            self.panels.get(&b.id).map_or(0,|p|p.last),b.id))?;
++        let old=self.panels.get(&bay.id).filter(|p|now<p.next_seed);
++        let excluded=if old.is_none(){self.panels.values().filter(|p|p.bay.id!=bay.id)
++            .flat_map(|p|p.points.iter().map(|p|p.cell)).collect()}else{vec![]};
++        Some(OreProbe{bay,context:old.map(|p|p.context),points:old.map_or_else(Vec::new,|p|p.points.clone()),excluded})
++    }
++    /// A missing/partial response consumes only a scheduling attempt.
++    /// It neither extends freshness nor increments depletion confidence.
++    pub fn observe(&mut self,now:Tick,probe:&OreProbe,panel:Option<&OrePanel>)->bool{
++        if self.probe(now).as_ref()!=Some(probe){return false;}
++        self.attempts.insert(probe.bay.id,now);
++        // A failed reseed must not permanently prevent reviewing the old
++        // exact panel. Try a new positive sample again after a bounded gap.
++        if probe.context.is_none(){if let Some(p)=self.panels.get_mut(&probe.bay.id){p.next_seed=now.saturating_add(FRESH);}}
++        let Some(q)=panel.filter(|q|q.valid(now,probe))else{return false;};
++        let amount=q.rows.iter().map(|r|r.amount).sum::<i64>();
++        if probe.context.is_none(){
++            self.panels.insert(q.bay.id,Panel{bay:q.bay,context:(q.miner_ty,q.zone),
++                points:q.rows.iter().map(|r|r.at).collect(),next_seed:now.saturating_add(RESEED),last:now,baseline:amount,amount,low:0});
++        }else if let Some(p)=self.panels.get_mut(&q.bay.id){
++            // Two spaced successful low readings, not a single empty query.
++            if amount.saturating_mul(4)<=p.baseline{
++                p.low=if now.saturating_sub(p.last)>FRESH{1}else{p.low.saturating_add(1)};
++            }else{p.low=0;}
++            p.last=now;p.amount=amount;
++        }else{return false;}
++        true
++    }
++    pub fn status(&self,now:Tick)->Vec<(Bay,OreStatus)>{
++        self.live.iter().map(|b|(*b,self.panels.get(&b.id).map_or(OreStatus::Unknown,|p|p.status(now)))).collect()
++    }
++    pub fn depleted(&self,now:Tick)->bool{
++        !self.live.is_empty()&&self.live.len()<=MAX_BAYS&&self.live.iter().all(|b|
++            self.panels.get(&b.id).is_some_and(|p|p.status(now)==OreStatus::Depleted))
++    }
++}
++
++#[derive(Default)]
++pub struct Coverage{rows:BTreeMap<CellKey,(Post,Tick)>}
++impl Coverage{
++    pub fn observe(&mut self,now:Tick,sight:&[Post]){
++        self.rows.retain(|_,(_,at)|now>=*at&&now-*at<=FRESH);
++        for &p in sight.iter().take(48).filter(|p|p.cell.0!=0){
++            self.rows.insert(p.cell,(p,now));
++        }
++        while self.rows.len()>MAX_COVERAGE{
++            if let Some(k)=self.rows.iter().min_by_key(|(cell,(_,at))|(*at,**cell)).map(|(k,_)|*k){
++                self.rows.remove(&k);
++            }else{break;}
++        }
++    }
++    pub fn recent(&self,now:Tick)->Vec<Post>{
++        self.rows.values().filter(|(_,at)|now>=*at&&now-*at<=FRESH).map(|(p,_)|*p).collect()
++    }
++}
++/// Radius is a scheduling exclusion only. It never marks surrounding fog visible.
++pub fn near(points:&[Post],p:Post)->bool{points.iter().any(|&q|m::distance(q,p)<=3)}
++
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct Regroup{pub at:Tick,pub actor:Fighter,pub home:Core,pub post:Post}
++impl Regroup{
++    pub fn admits(self,t:&t::Frame)->bool{
++        let u=self.actor;
++        self.at==t.at&&t.contacts_complete&&t.force().is_some()&&t.cores.contains(&self.home)
++            &&self.home.important()&&t.fighters.contains(&u)&&u.domain==TargetDomain::Land
++            &&u.idle&&!u.attacking&&u.hp>=400&&u.hp<=1000
++            &&t.cores.iter().filter(|c|c.important()).all(|c|m::distance(u.at,c.at)>18)
++            &&(19..=64).contains(&m::distance(u.at,self.home.at))
++            &&(1..=4).contains(&m::distance(u.at,self.post))
++            &&m::distance(self.post,self.home.at)<m::distance(u.at,self.home.at)
++            &&t.contacts.iter().all(|c|c.hp>0&&c.id!=0&&c.ty!=0
++                &&[u.at,self.post,self.home.at].into_iter().all(|p|m::distance(p,c.at)>24))
++            &&t.defense().is_none()
++    }
++}
++pub fn reserves(t:&t::Frame,home:Core,auth:&Authority)->usize{
++    t.fighters.iter().filter(|u|u.domain==TargetDomain::Land&&u.hp>=800&&u.idle
++        &&!u.attacking&&auth.permits(u.id,Domain::Forces)&&m::distance(u.at,home.at)<=18).count()
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub enum Posture{Hold,Recovery,Refit,Rally,Campaign,Search,Conserve}
++#[derive(Clone,Debug,Default)]
++pub struct Frame{
++    pub at:Tick,
++    pub ore_probe:Option<OreProbe>,pub ore:Option<OrePanel>,
++    /// Only native-positive current coordinates, not attempted objectives.
++    pub sight:Vec<Post>,
++    pub regroup:Option<Regroup>,
++}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub enum RegroupResult{Arrived,AuthorityOrIdentityLost,Threatened,TimedOutUnknown,NotSubmitted}
++#[derive(Clone,Copy,Debug,PartialEq,Eq)]
++pub struct RegroupOutcome{pub sent:Tick,pub at:Tick,pub actor:ActorId,pub ty:i64,pub post:Post,pub result:RegroupResult}
++#[derive(Clone,Copy)]
++struct Leg{q:Regroup,task:TaskId,sent:Tick}
++#[derive(Default)]
++pub(super) struct State{
++    ore:OreLedger,pub(super) coverage:Coverage,posture:Option<(Tick,Posture)>,
++    active:Option<Leg>,retry:BTreeMap<ActorId,Tick>,outcomes:Vec<RegroupOutcome>,
++}
++impl State{
++    fn outcome(&mut self,q:Regroup,sent:Tick,at:Tick,result:RegroupResult){
++        self.outcomes.push(RegroupOutcome{sent,at,actor:q.actor.id,ty:q.actor.ty,post:q.post,result});
++        if self.outcomes.len()>16{self.outcomes.remove(0);}
++    }
++}
++impl Runtime{
++    pub fn long_game_regroup_outcomes(&self)->&[RegroupOutcome]{&self.long_game.outcomes}
++    pub fn long_game_ore_probe(&self,assets:&[Asset],now:Tick)->Option<OreProbe>{
++        // Read-only host scheduling sees the *current* ready bay set.
++        let mut view=OreLedger{live:self.long_game.ore.live.clone(),panels:self.long_game.ore.panels.clone(),attempts:self.long_game.ore.attempts.clone()};
++        view.sync(assets);view.probe(now)
++    }
++    pub fn long_game_ore_status(&self,now:Tick)->Vec<(Bay,OreStatus)>{self.long_game.ore.status(now)}
++    pub fn long_game_ore_pressure(&self,now:Tick)->bool{self.long_game.ore.depleted(now)}
++    pub(super) fn conserve_extra_miner(&self,f:&HostSnapshot)->bool{
++        f.autonomous&&self.long_game.ore.depleted(f.now)
++            // Fresh positive alternate stock defeats a depleted local sample.
++            &&!self.ore_evidence(f).is_some_and(|e|e.lower_stock>=16)
++            &&!f.aux_production.regional.as_ref().is_some_and(|r|r.valid(f)&&r.lower_stock>=16)
++    }
++    pub fn long_game_recent(&self,now:Tick)->Vec<Post>{self.long_game.coverage.recent(now)}
++    fn ability_recon_claims(&self,now:Tick)->Vec<Post>{
++        self.ability_watches().into_iter().filter(|w|now>=w.sent&&now-w.sent<=FRESH&&matches!(w.kind,super::ability::Kind::Recon|super::ability::Kind::Reveal))
++            .flat_map(|w|w.cells.into_iter().chain(std::iter::once(w.center))).take(64).collect()
++    }
++    pub fn long_game_land_peers(&self,now:Tick)->Vec<Post>{
++        self.mobility_patrol_goals(now).into_iter().map(|(_,p)|p).chain(self.ability_recon_claims(now)).collect()
++    }
++    pub fn long_game_sea_avoid(&self,now:Tick)->Vec<Post>{
++        self.long_game_recent(now).into_iter().chain(self.combat_recon_goals()).chain(self.ability_recon_claims(now)).collect()
++    }
++    pub fn long_game_ability_avoid(&self,now:Tick)->Vec<Post>{
++        self.long_game_recent(now).into_iter().chain(self.combat_recon_goals())
++            .chain(self.mobility_patrol_goals(now).into_iter().map(|(_,p)|p)).collect()
++    }
++    pub fn long_game_priority(&self)->Vec<ActorId>{self.long_game.active.iter().map(|p|p.q.actor.id).collect()}
++    pub fn long_game_posture(&self,now:Tick)->Posture{
++        self.long_game.posture.filter(|(at,_)|now>=*at&&now-*at<=FRESH).map_or(Posture::Hold,|(_,p)|p)
++    }
++    pub(super) fn observe_long_game(&mut self,f:&HostSnapshot){
++        if f.stamp.tick!=f.now||f.own_pages==0||!f.autonomous{return;}
++        self.long_game.ore.sync(&f.assets);
++        let frame=f.aux_production.long_game.as_ref().filter(|q|q.at==f.now);
++        if let Some(q)=frame{
++            if let Some(probe)=q.ore_probe.as_ref().filter(|p|f.own_types.contains(&(p.bay.id,p.bay.ty))){
++                let panel=q.ore.as_ref().filter(|p|f.assets.iter().any(|a|a.role==Role::Truck&&a.ty==p.miner_ty
++                    &&f.own_types.contains(&(a.id,a.ty))));
++                self.long_game.ore.observe(f.now,probe,panel);
++            }
++            self.long_game.coverage.observe(f.now,&q.sight);
++        }
++        let t=f.aux_production.theater.as_ref().filter(|t|t.at==f.now&&t.contacts_complete&&t.force().is_some()
++            &&t.cores.iter().all(|c|c.live(f))&&t.fighters.iter().all(|u|f.own_types.contains(&(u.id,u.ty))));
++        let Some(t)=t else{return;}; // no strategic transition from a partial scene
++        let directive=self.campaign_directive(f.now);
++        let safe_home=t.cores.iter().any(|c|c.important())&&t.defense().is_none();
++        let mode=if self.strategy.recovery_spending()||self.strategy.protecting_base()||!safe_home{Posture::Recovery}
++        else if self.strategy.rebuilding_force()||directive.as_ref().is_some_and(|d|d.phase==Phase::Refit){Posture::Refit}
++        else if directive.as_ref().is_some_and(|d|matches!(d.mode,super::campaign::Mode::Stage|super::campaign::Mode::Commit|super::campaign::Mode::Cleanup)){Posture::Campaign}
++        else if t.cores.iter().any(|&c|c.important()&&reserves(t,c,&f.auth)<2)
++            &&t.fighters.iter().any(|u|u.domain==TargetDomain::Land&&u.idle&&u.hp>=800
++                &&t.cores.iter().filter(|c|c.important()).all(|c|m::distance(u.at,c.at)>18)){Posture::Rally}
++        else if self.conserve_extra_miner(f){Posture::Conserve}
++        else if t.contacts.is_empty(){Posture::Search}else{Posture::Hold};
++        self.long_game.posture=Some((f.now,mode));
++    }
++    pub(super) fn long_game_step(&mut self,f:&HostSnapshot,allow:bool,sink:&mut impl CommandSink<Order>)->(Report,bool){
++        let now=f.now;
++        if f.stamp.tick!=now||f.own_pages==0||!f.autonomous{return(Report::Waiting,false);}
++        let t=f.aux_production.theater.as_ref().filter(|t|t.at==now);
++        self.long_game.retry.retain(|id,until|now<*until&&f.own_types.iter().any(|(a,_)|a==id));
++        let mut report=Report::Waiting;
++        if let Some(leg)=self.long_game.active{
++            let q=leg.q;let id=q.actor.id;
++            let current=t.and_then(|t|t.fighters.iter().find(|u|u.id==id&&u.ty==q.actor.ty));
++            let permitted=self.l2.permits_revision(leg.task,1,id,Domain::Forces,&f.auth,now);
++            let present=f.own_types.contains(&(id,q.actor.ty));
++            let arrived=permitted&&present&&q.home.live(f)&&now>leg.sent&&current.is_some_and(|u|u.at==q.post&&u.idle)
++                &&self.gateway.observe_reversible(id,leg.task,1,&Order::Regroup{q},now);
++            let threatened=t.is_some_and(|t|t.defense().is_some()||t.contacts.iter().any(|c|c.hp>0
++                &&[current.map_or(q.actor.at,|u|u.at),q.post,q.home.at].into_iter().any(|p|m::distance(p,c.at)<=24)));
++            let mut end=None;
++            if arrived{
++                self.l2.observe(leg.task,Evidence::Satisfied,now);report=Report::Observed;end=Some(RegroupResult::Arrived);
++            }else if !present||!q.home.live(f)||!f.auth.permits(id,Domain::Forces){
++                self.l2.cancel(leg.task);end=Some(RegroupResult::AuthorityOrIdentityLost);
++            }else if threatened{
++                self.l2.cancel(leg.task);end=Some(RegroupResult::Threatened);
++            }else if !permitted{
++                self.l2.cancel(leg.task);
++            }else{
++                let evidence=current.map_or(Evidence::Unknown,|u|Evidence::Remaining(u64::from(m::distance(u.at,q.post))));
++                self.l2.observe(leg.task,evidence,now);
++            }
++            if !self.l2.task(leg.task).is_some_and(|task|task.state.active()){
++                self.l2.cancel(leg.task);self.long_game.active=None;
++                self.long_game.outcome(q,leg.sent,now,end.unwrap_or(RegroupResult::TimedOutUnknown));
++                self.long_game.retry.insert(id,now.saturating_add(if arrived{30}else{180}));
++            }
++        }
++        if !allow||self.long_game.active.is_some()||self.long_game.posture.is_none_or(|(at,_)|at!=now)
++            ||!matches!(self.long_game_posture(now),Posture::Refit|Posture::Rally){return(report,false);}
++        let Some(t)=t else{return(report,false);};
++        let Some(q)=f.aux_production.long_game.as_ref().filter(|f|f.at==now).and_then(|f|f.regroup)else{return(report,false);};
++        let id=q.actor.id;
++        if !q.admits(t)||!q.home.live(f)||!f.own_types.contains(&(id,q.actor.ty))
++            ||id.session!=self.session||!f.auth.permits(id,Domain::Forces)
++            ||self.specialist_blocked().contains(&id.native)||self.combat_priority().contains(&id)
++            ||self.theater_priority().contains(&id)||self.mobility_priority().contains(&id)
++            ||self.l2.holder(&Resource::Actor(id)).is_some()||self.long_game.retry.contains_key(&id)
++            ||self.ability_hazards(now).iter().any(|h|h.conflicts(q.actor.at,q.post))
++            ||self.long_game_posture(now)==Posture::Rally&&(q.actor.hp<800||reserves(t,q.home,&f.auth)>=2){return(report,false);}
++        let order=Order::Regroup{q};
++        let Ok(task)=self.l2.assign(TaskSpec{actor:id,domain:Domain::Forces,goal:order,
++            claims:vec![Resource::Shared(format!("combat.post:{}",q.post.cell.0))],
++            deadline:now.saturating_add(240),no_progress_limit:180},&f.auth,now)else{return(report,false);};
++        let p=Proposal{task,revision:1,actor:id,domain:Domain::Forces,action:order};
++        if self.gateway.submit(&self.l2,&f.auth,now,p,sink)==Submit::Submitted{
++            self.long_game.active=Some(Leg{q,task,sent:now});(Report::Submitted,true)
++        }else{
++            self.l2.cancel(task);self.long_game.outcome(q,now,now,RegroupResult::NotSubmitted);
++            self.long_game.retry.insert(id,now.saturating_add(90));(report,true)
++        }
++    }
++}
+--- /dev/null
++++ b/tests/runtime_m19.rs
+@@ -0,0 +1,278 @@
++//! M19 offline witnesses. Mock commands do not establish native movement,
++//! earnings, map-wide ore, destruction, capture, or victory.
++use skylyn::{core::*,ra2::{CellKey,l0::plan_policy::BuildPlanItem as Item,runtime::{
++    Asset,AuxiliaryLines,HostSnapshot,Line,Order,Report,Role,Runtime,
++    long_game::{self as lg,Coverage,Frame,OreLedger,OrePanel,OreProbe,OreRow,OreStatus,Posture,Regroup},
++    campaign::{self,Kind,Sight,Mode},theater::{self as t,Core,Fighter},
++    mobility::{Contact,TargetDomain},front::rotation::Post,service::District,reinforce::{Product,Roster},
++}}};
++use std::collections::BTreeMap;
++fn id(n:i64)->ActorId{ActorId{session:1,native:n,incarnation:n as u64}}
++fn p(x:u16,y:u16)->Post{Post{cell:CellKey(1+i64::from(x)+512*i64::from(y)),xy:(x,y)}}
++fn asset(n:i64,role:Role,at:Post)->Asset{Asset{id:id(n),ty:n+100,role,cell:at.cell,ready:true,radar:false}}
++fn bay(n:i64,x:u16)->Asset{asset(n,Role::Building(Item::Refinery),p(x,10))}
++fn seed(probe:&OreProbe,now:Tick,center:Post,amount:i64)->OrePanel{
++    OrePanel{at:now,bay:probe.bay,center,miner_ty:106,zone:5,complete:true,
++        rows:(1..=8).map(|d|OreRow{at:p(center.xy.0+d,center.xy.1),amount}).collect()}
++}
++fn review(probe:&OreProbe,now:Tick,center:Post,amount:i64)->OrePanel{
++    OrePanel{at:now,bay:probe.bay,center,miner_ty:106,zone:5,complete:true,
++        rows:probe.points.iter().copied().map(|at|OreRow{at,amount}).collect()}
++}
++fn seeded()->(OreLedger,Asset){
++    let a=bay(4,10);let mut l=OreLedger::default();l.sync(&[a]);
++    let q=l.probe(1).unwrap();assert!(l.observe(1,&q,Some(&seed(&q,1,p(10,10),100))));(l,a)
++}
++fn low(l:&mut OreLedger,now:Tick,amount:i64)->bool{
++    let q=l.probe(now).unwrap();let row=review(&q,now,p(10,10),amount);
++    l.observe(now,&q,Some(&row))
++}
++#[test]fn same_cells_two_spaced_low_samples_trigger_local_pressure(){
++    let (mut l,_)=seeded();
++    assert_eq!(l.status(1)[0].1,OreStatus::Stable);
++    assert!(l.probe(300).is_none());
++    assert!(low(&mut l,301,20));assert_eq!(l.status(301)[0].1,OreStatus::Declining);
++    assert!(!l.depleted(301));assert!(low(&mut l,601,10));assert!(l.depleted(601));
++}
++#[test]fn incomplete_or_missing_panel_never_becomes_zero(){
++    let (mut l,_)=seeded();assert!(low(&mut l,301,0));
++    let q=l.probe(601).unwrap();let mut r=review(&q,601,p(10,10),0);r.complete=false;
++    assert!(!l.observe(601,&q,Some(&r)));assert_eq!(l.status(601)[0].1,OreStatus::Declining);
++    assert!(l.probe(720).is_none());let q=l.probe(721).unwrap();
++    assert!(!l.observe(721,&q,None));assert_eq!(l.status(1202)[0].1,OreStatus::Unknown);
++}
++#[test]fn panel_requires_exact_same_order_cells_component_and_type(){
++    for mutation in 0..5{
++        let (mut l,_)=seeded();let q=l.probe(301).unwrap();let mut r=review(&q,301,p(10,10),0);
++        match mutation{0=>r.rows.pop().map(|_|()).unwrap(),1=>r.rows.swap(0,1),2=>r.rows[0].at=p(20,20),
++            3=>r.zone+=1,_=>r.miner_ty+=1}
++        assert!(!l.observe(301,&q,Some(&r)));assert_eq!(l.status(301)[0].1,OreStatus::Stable);
++    }
++}
++#[test]fn seed_rejects_duplicates_zero_and_outside_radius(){
++    for mutation in 0..3{
++        let a=bay(4,10);let mut l=OreLedger::default();l.sync(&[a]);let q=l.probe(1).unwrap();
++        let mut r=seed(&q,1,p(10,10),100);
++        match mutation{0=>r.rows[1]=r.rows[0],1=>r.rows[0].amount=0,_=>r.rows[0].at=p(60,60)}
++        assert!(!l.observe(1,&q,Some(&r)));assert_eq!(l.status(1)[0].1,OreStatus::Unknown);
++    }
++}
++#[test]fn positive_rebound_resets_depletion_dwell(){
++    let(mut l,_)=seeded();assert!(low(&mut l,301,5));assert!(low(&mut l,601,5));assert!(l.depleted(601));
++    assert!(low(&mut l,901,60));assert!(!l.depleted(901));assert_eq!(l.status(901)[0].1,OreStatus::Stable);
++    assert!(low(&mut l,1201,10));assert!(!l.depleted(1201));
++}
++#[test]fn stale_low_observations_do_not_bridge_long_gap(){
++    let(mut l,_)=seeded();assert!(low(&mut l,301,5));assert!(low(&mut l,1501,5));
++    assert!(!l.depleted(1501));assert!(low(&mut l,1801,5));assert!(l.depleted(1801));
++}
++#[test]fn fair_rotation_and_new_bay_unknown_prevent_global_pressure(){
++    let(mut l,a)=seeded();let b=bay(5,40);l.sync(&[a,b]);
++    let q=l.probe(2).unwrap();assert_eq!(q.bay.id,b.id);assert!(!l.observe(2,&q,None));
++    let q=l.probe(122).unwrap();assert_eq!(q.bay.id,b.id);
++    assert!(l.observe(122,&q,Some(&seed(&q,122,p(40,10),100))));
++    assert!(low(&mut l,301,0));
++    let q=l.probe(422).unwrap();assert_eq!(q.bay.id,b.id);
++    assert!(l.observe(422,&q,Some(&review(&q,422,p(40,10),100))));
++    assert!(low(&mut l,601,0));
++    assert!(!l.depleted(601)); // the second bay is not proved depleted
++}
++#[test]fn new_incarnation_or_relocated_bay_drops_old_history(){
++    let(mut l,mut a)=seeded();assert!(low(&mut l,301,0));assert!(low(&mut l,601,0));
++    a.id.incarnation+=1;l.sync(&[a]);assert!(!l.depleted(601));assert!(l.probe(601).unwrap().context.is_none());
++    let q=l.probe(601).unwrap();assert!(l.observe(601,&q,Some(&seed(&q,601,p(10,10),100))));
++    a.cell=p(13,10).cell;l.sync(&[a]);assert_eq!(l.status(601)[0].1,OreStatus::Unknown);
++}
++#[test]fn failed_reseed_resumes_exact_review_instead_of_forgetting_depletion(){
++    let(mut l,_)=seeded();for now in (301..=3301).step_by(300){assert!(low(&mut l,now,0));}
++    let q=l.probe(3601).unwrap();assert!(q.context.is_none());assert!(!l.observe(3601,&q,None));
++    let q=l.probe(3721).unwrap();assert_eq!(q.context,Some((106,5)));
++    assert!(l.observe(3721,&q,Some(&review(&q,3721,p(10,10),0))));assert!(l.depleted(3721));
++}
++#[test]fn excessive_bays_remain_unknown_and_are_not_declared_depleted(){
++    let mut l=OreLedger::default();let rows=(0..12).map(|n|bay(n+1,10+n as u16*10)).collect::<Vec<_>>();
++    l.sync(&rows);assert_eq!(l.status(1).len(),12);assert!(!l.depleted(1));
++}
++#[test]fn current_sight_is_exact_bounded_and_does_not_refresh_from_read(){
++    let mut c=Coverage::default();c.observe(1,&[p(10,10),p(10,10)]);
++    assert_eq!(c.recent(1),vec![p(10,10)]);assert!(lg::near(&c.recent(1),p(12,11)));
++    assert!(!c.recent(1).contains(&p(12,11)));assert!(c.recent(902).is_empty());
++    for tick in 2..=9{let points=(0..48).map(|x|p(x,tick as u16)).collect::<Vec<_>>();c.observe(tick,&points);}
++    assert_eq!(c.recent(9).len(),256);
++}
++#[test]fn coordinate_coverage_expires_and_future_reads_are_not_current(){
++    let mut c=Coverage::default();c.observe(100,&[p(7,7)]);
++    assert!(c.recent(99).is_empty());assert_eq!(c.recent(1000),vec![p(7,7)]);
++    assert!(c.recent(1001).is_empty());
++}
++
++fn fixture(now:Tick,actor_hp:u16)->HostSnapshot{
++    let assets=[asset(1,Role::Yard,p(10,10)),asset(2,Role::Building(Item::Power),p(11,10)),
++        asset(3,Role::Building(Item::Barracks),p(11,11)),bay(4,12),asset(5,Role::Building(Item::Weapons),p(12,11)),
++        asset(6,Role::Truck,p(14,10))].to_vec();
++    let actor=Fighter{id:id(20),ty:220,at:p(40,10),domain:TargetDomain::Land,hp:actor_hp,cost:1200,idle:true,attacking:false};
++    let home=Core{id:id(1),ty:101,at:p(10,10),role:Role::Yard};
++    let mut own_types=assets.iter().map(|a|(a.id,a.ty)).collect::<Vec<_>>();own_types.push((actor.id,actor.ty));
++    let auth=Authority{epoch:1,allowed:own_types.iter().flat_map(|(id,_)|[(*id,Domain::Forces),(*id,Domain::Production)]).collect()};
++    let mut f=HostSnapshot{stamp:snapshot::SnapshotStamp{tick:now,revision:now,host_generation:Fact::Unknown},
++        own_handles:own_types.iter().map(|(a,_)|a.native).collect(),own_types,own_pages:1,auxiliary:AuxiliaryLines::default(),
++        native_land:None,defense:Default::default(),aux_production:Default::default(),autonomous:true,power:Some(100),
++        now,auth,assets,offers:vec![],cash:8000,line:Line::Empty,site:None,front:None,district:None};
++    f.aux_production.theater=Some(t::Frame{at:now,contacts_complete:true,fighters_complete:true,
++        cores:vec![home],fighters:vec![actor],..Default::default()});
++    f.aux_production.campaign=Some(campaign::Frame{at:now,complete:true,sightings:vec![]});
++    f.aux_production.long_game=Some(Frame{at:now,regroup:Some(Regroup{at:now,actor,home,post:p(36,10)}),..Default::default()});
++    f
++}
++fn g(f:&HostSnapshot)->&Frame{f.aux_production.long_game.as_ref().unwrap()}
++fn t(f:&HostSnapshot)->&t::Frame{f.aux_production.theater.as_ref().unwrap()}
++fn tm(f:&mut HostSnapshot)->&mut t::Frame{f.aux_production.theater.as_mut().unwrap()}
++fn gm(f:&mut HostSnapshot)->&mut Frame{f.aux_production.long_game.as_mut().unwrap()}
++fn tick(f:&mut HostSnapshot,now:Tick){
++    f.now=now;f.stamp.tick=now;f.stamp.revision=now;tm(f).at=now;
++    f.aux_production.campaign.as_mut().unwrap().at=now;gm(f).at=now;
++    if let Some(q)=gm(f).regroup.as_mut(){q.at=now;}
++}
++fn contact(n:i64,at:Post)->Sight{
++    Sight{contact:Contact{id:n,ty:n+1000,at,hp:600,domain:TargetDomain::Land,building:true},owner:99,kind:Kind::Production}
++}
++fn visible(f:&mut HostSnapshot,s:Vec<Sight>,complete:bool){
++    tm(f).contacts=s.iter().map(|s|s.contact).collect();tm(f).contacts_complete=complete;
++    let c=f.aux_production.campaign.as_mut().unwrap();c.sightings=s;c.complete=complete;
++}
++#[derive(Default)]struct Sink(Vec<Order>);
++impl CommandSink<Order> for Sink{fn submit(&mut self,_:ActorId,o:&Order)->bool{self.0.push(*o);true}}
++fn rally_fixture()->(HostSnapshot,Runtime,Sink){
++    let mut f=fixture(1,1000);let q=g(&f).regroup.unwrap();gm(&mut f).regroup=None;
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);
++    tick(&mut f,301);gm(&mut f).regroup=Some(Regroup{at:301,..q});(f,r,s)
++}
++
++#[test]fn regroup_requires_current_complete_and_ordinary_idle_safe_actor(){
++    let f=fixture(1,1000);let q=g(&f).regroup.unwrap();assert!(q.admits(t(&f)));
++    let mut f=fixture(1,1000);tm(&mut f).contacts_complete=false;assert!(!q.admits(t(&f)));
++    let mut f=fixture(1,1000);tm(&mut f).fighters_complete=false;assert!(!q.admits(t(&f)));
++    let mut f=fixture(1,1000);tm(&mut f).fighters[0].idle=false;assert!(!q.admits(t(&f)));
++    let mut f=fixture(1,1000);tm(&mut f).fighters[0].domain=TargetDomain::Sea;assert!(!q.admits(t(&f)));
++    assert!(!(Regroup{post:p(35,10),..q}).admits(t(&fixture(1,1000))));
++    assert!(!(Regroup{post:p(42,10),..q}).admits(t(&fixture(1,1000))));
++}
++#[test]fn regroup_never_strips_any_current_core_reserve(){
++    let mut f=fixture(1,1000);let q=g(&f).regroup.unwrap();
++    tm(&mut f).cores.push(Core{id:id(9),ty:109,at:p(41,10),role:Role::Building(Item::Weapons)});
++    assert!(!q.admits(t(&f)));
++}
++#[test]fn contact_near_actor_home_or_post_refuses_regroup(){
++    for at in [p(42,10),p(11,10),p(34,20)]{
++        let mut f=fixture(1,1000);let q=g(&f).regroup.unwrap();visible(&mut f,vec![contact(91,at)],true);assert!(!q.admits(t(&f)));
++    }
++}
++#[test]fn runtime_rally_leg_then_exact_later_arrival(){
++    let (mut f,mut r,mut s)=rally_fixture();
++    assert_eq!(r.advance(&f,&mut s),Report::Submitted);assert_eq!(r.long_game_posture(301),Posture::Rally);
++    assert!(s.0.iter().any(|o|matches!(o,Order::Regroup{..})));assert_eq!(r.long_game_priority(),vec![id(20)]);
++    // A same-tick duplicate cannot submit or prove effect.
++    r.advance(&f,&mut s);assert_eq!(s.0.len(),1);
++    tick(&mut f,331);gm(&mut f).regroup=None;tm(&mut f).fighters[0].at=p(36,10);
++    assert_eq!(r.advance(&f,&mut s),Report::Observed);assert!(r.long_game_priority().is_empty());
++    assert_eq!(r.long_game_regroup_outcomes().last().unwrap().result,lg::RegroupResult::Arrived);
++}
++#[test]fn runtime_regroup_missing_or_wrong_identity_is_not_success(){
++    let (mut f,mut r,mut s)=rally_fixture();r.advance(&f,&mut s);
++    tick(&mut f,331);gm(&mut f).regroup=None;tm(&mut f).fighters[0].at=p(36,10);
++    tm(&mut f).fighters[0].id.incarnation+=1;f.own_types.retain(|(a,_)|*a!=id(20));
++    assert_ne!(r.advance(&f,&mut s),Report::Observed);assert!(r.long_game_priority().is_empty());
++    assert_eq!(r.long_game_regroup_outcomes().last().unwrap().result,lg::RegroupResult::AuthorityOrIdentityLost);
++}
++#[test]fn partial_reconciliation_and_timeout_no_false_arrival(){
++    let (mut f,mut r,mut s)=rally_fixture();r.advance(&f,&mut s);
++    tick(&mut f,331);gm(&mut f).regroup=None;tm(&mut f).fighters.clear();tm(&mut f).fighters_complete=false;
++    assert_ne!(r.advance(&f,&mut s),Report::Observed);assert_eq!(r.long_game_priority(),vec![id(20)]);
++    tick(&mut f,541);assert_ne!(r.advance(&f,&mut s),Report::Observed);assert!(r.long_game_priority().is_empty());
++    assert_eq!(r.long_game_regroup_outcomes().last().unwrap().result,lg::RegroupResult::TimedOutUnknown);
++}
++#[test]fn runtime_denies_non_delegated_actor_and_stale_quote(){
++    for bad in 0..2{
++        let (mut f,mut r,mut s)=rally_fixture();
++        if bad==0{f.auth.allowed.remove(&(id(20),Domain::Forces));}else{gm(&mut f).regroup.as_mut().unwrap().at=0;}
++        r.advance(&f,&mut s);
++        assert!(!s.0.iter().any(|o|matches!(o,Order::Regroup{..})));
++    }
++}
++#[test]fn no_regroup_under_base_alarm(){
++    let mut f=fixture(1,1000);visible(&mut f,vec![contact(90,p(13,10))],true);
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);
++    assert_eq!(r.long_game_posture(1),Posture::Recovery);assert!(!s.0.iter().any(|o|matches!(o,Order::Regroup{..})));
++}
++#[test]fn exact_origin_rechecked_by_shared_sight_then_revisit_not_victory(){
++    let mut f=fixture(1,1000);gm(&mut f).regroup=None;let e=contact(90,p(100,10));visible(&mut f,vec![e],true);
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);
++    tick(&mut f,301);visible(&mut f,vec![],true);gm(&mut f).sight=vec![e.contact.at];r.advance(&f,&mut s);
++    assert_eq!(r.campaign_regions().get(&(4,0)).unwrap().hostile_assets,0);
++    assert!(r.campaign_recon_sites(301).is_empty());
++    assert!(r.campaign_recon_sites(1501).contains(&e.contact.at));
++    assert_eq!(r.campaign_directive(1501).unwrap().mode,Mode::Hold);
++    tick(&mut f,1531);gm(&mut f).sight.clear();visible(&mut f,vec![e],true);r.advance(&f,&mut s);
++    assert_eq!(r.campaign_regions().get(&(4,0)).unwrap().hostile_assets,1);
++}
++#[test]fn shared_sight_without_complete_contact_list_does_not_clear_memory(){
++    let mut f=fixture(1,1000);gm(&mut f).regroup=None;let e=contact(90,p(100,10));visible(&mut f,vec![e],true);
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);
++    tick(&mut f,301);visible(&mut f,vec![],false);gm(&mut f).sight=vec![e.contact.at];r.advance(&f,&mut s);
++    assert_eq!(r.campaign_regions().get(&(4,0)).unwrap().hostile_assets,1);
++}
++#[test]fn rehang_only_restores_coordinate_coverage_not_regroup_lease(){
++    let (mut f,mut r,mut s)=rally_fixture();gm(&mut f).sight=vec![p(50,50)];
++    r.advance(&f,&mut s);assert_eq!(r.long_game_priority(),vec![id(20)]);
++    let old=r.suspend_production();let mut next=Runtime::new(331,2,2);next.restore_production(old);
++    assert_eq!(next.long_game_recent(331),vec![p(50,50)]);assert!(next.long_game_priority().is_empty());
++    assert!(next.long_game_ore_status(331).is_empty());
++}
++#[test]fn stale_m19_frame_does_not_refresh_coverage(){
++    let mut f=fixture(1,1000);gm(&mut f).at=0;gm(&mut f).sight=vec![p(50,50)];
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();r.advance(&f,&mut s);
++    assert!(r.long_game_recent(1).is_empty());
++}
++
++fn depleted_runtime()->(HostSnapshot,Runtime,Sink){
++    let mut f=fixture(1,1000);gm(&mut f).regroup=None;
++    for a in [bay(9,70),Asset{ty:106,..asset(10,Role::Truck,p(72,10))}]{
++        f.assets.push(a);f.own_handles.push(a.id.native);f.own_types.push((a.id,a.ty));
++        f.auth.allowed.insert((a.id,Domain::Forces));f.auth.allowed.insert((a.id,Domain::Production));
++    }
++    let mut r=Runtime::new(1,1,1);let mut s=Sink::default();
++    for now in [1,31,301,331,601,631]{
++        tick(&mut f,now);
++        let q=r.long_game_ore_probe(&f.assets,now).unwrap();
++        let center=if q.bay.id==id(4){p(12,10)}else{p(70,10)};
++        let panel=if q.context.is_none(){seed(&q,now,center,100)}else{review(&q,now,center,0)};
++        gm(&mut f).ore=Some(panel);gm(&mut f).ore_probe=Some(q);r.advance(&f,&mut s);
++    }
++    assert!(r.long_game_ore_pressure(631));(f,r,s)
++}
++fn miner_district()->District{
++    District{vehicle:Line::Empty,roster:Some(Roster{infantry:Line::Empty,reserve:Some(1400),mobile:vec![],choices:vec![],
++        matchup:None,held_tiers:None,native_products:vec![]}),truck:Some((106,1400)),fields:BTreeMap::new(),working:vec![],ore:None,bay_waiting:None}
++}
++#[test]fn measured_panel_pressure_restrains_optional_truck_but_not_last_miner(){
++    let(mut f,mut r,mut s)=depleted_runtime();tick(&mut f,661);gm(&mut f).ore_probe=None;gm(&mut f).ore=None;
++    f.district=Some(miner_district());r.advance(&f,&mut s);
++    assert!(!s.0.iter().any(|o|matches!(o,Order::Train(_,Product::Miner))));
++    tick(&mut f,691);f.assets.retain(|a|a.role!=Role::Truck);f.own_handles.retain(|n|*n!=6&&*n!=10);
++    f.own_types.retain(|(a,_)|*a!=id(6)&&*a!=id(10));r.advance(&f,&mut s);
++    assert!(s.0.iter().any(|o|matches!(o,Order::Train(106,Product::Miner))));
++}
++#[test]fn fresh_positive_stock_overrides_local_panel_pressure(){
++    let(mut f,mut r,mut s)=depleted_runtime();tick(&mut f,661);gm(&mut f).ore_probe=None;gm(&mut f).ore=None;
++    let mut d=miner_district();
++    d.ore=Some(skylyn::ra2::runtime::service::OreEvidence{at:661,bays:vec![id(4),id(9)],lower_stock:32,mean_distance:10,complete:false});
++    f.district=Some(d);r.advance(&f,&mut s);
++    assert!(s.0.iter().any(|o|matches!(o,Order::Train(106,Product::Miner))));
++}
++
++#[test]fn newly_added_bay_cannot_seed_over_existing_panel(){
++    let(mut l,a)=seeded();let b=bay(5,11);l.sync(&[a,b]);
++    let q=l.probe(2).unwrap();assert_eq!(q.bay.id,b.id);assert_eq!(q.excluded.len(),8);
++    let overlapping=seed(&q,2,p(11,10),100);
++    assert!(!l.observe(2,&q,Some(&overlapping)));assert_eq!(l.status(2)[1].1,OreStatus::Unknown);
++}
+--- /dev/null
++++ b/tools/m19_acceptance.py
+@@ -0,0 +1,125 @@
++#!/usr/bin/env python3
++"""Cumulative M19 S0/S1 gates; S2 native effects and S3 parity never inferred."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import sys
++import time
++
++ROOT = Path(__file__).resolve().parents[1]
++SDK = ROOT / "migration2/reference/sdk/src/sys.rs"
++def sha(path):
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++from m12_wasm_abi import inspect_full
++
++class Gates:
++    def __init__(self, output):
++        output.mkdir(parents=True, exist_ok=False)
++        self.output = output
++        self.rows = {}
++    def record(self, name, status, command=None, code=None, detail="", log=""):
++        path = self.output / (name + ".log")
++        with path.open("x", encoding="utf-8") as f:
++            f.write(log)
++        self.rows[name] = {"status":status, "command":command, "exit_code":code,
++                           "detail":detail, "log":path.name, "log_sha256":sha(path)}
++    def run(self, name, cmd, *, cwd=ROOT, env=None):
++        cmd = list(map(str, cmd))
++        try:
++            p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
++                               stderr=subprocess.STDOUT, text=True, errors="replace",
++                               timeout=1800, check=False)
++            status = "PASS" if p.returncode == 0 else "FAIL"
++            self.record(name,status,cmd,p.returncode,log=p.stdout)
++        except FileNotFoundError as e:
++            self.record(name,"BLOCKED",cmd,detail=str(e),log=str(e)+"\n")
++        except subprocess.TimeoutExpired as e:
++            log=e.stdout or b""
++            if isinstance(log, bytes):
++                log=log.decode("utf-8",errors="replace")
++            self.record(name,"FAIL",cmd,detail="timeout (1800 s)",log=log)
++        except OSError as e:
++            self.record(name,"BLOCKED",cmd,detail=str(e),log=str(e)+"\n")
++        print(f"{name}: {self.rows[name]['status']}", flush=True)
++        return self.rows[name]["status"]
++    def wasm(self,name,path,world,exports):
++        try:
++            result=inspect_full(path.read_bytes(),world,exports)
++            result.update(path=str(path),sha256=sha(path),bytes=path.stat().st_size)
++            self.record(name,"PASS",detail="WASM32 import and exported callback signature/index checks; not native execution",
++                        log=json.dumps(result,indent=2)+"\n")
++        except (OSError,ValueError) as e:
++            self.record(name,"FAIL",detail=str(e),log=str(e)+"\n")
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--sdk",required=True,type=Path)
++    p.add_argument("--engine",required=True,type=Path)
++    p.add_argument("--output",required=True,type=Path,help="new directory; never overwrite evidence")
++    p.add_argument("--stage",choices=("s0","s1"),default="s0")
++    p.add_argument("--offline",action="store_true",help="add --offline to Cargo commands")
++    a=p.parse_args()
++    sdk,engine=a.sdk.resolve(),a.engine.resolve()
++    if not sdk.is_file() or not engine.is_file():
++        p.error("both exact reference ZIPs must exist")
++    g=Gates(a.output.resolve())
++    py=[sys.executable,"-B"]
++    g.run("archive_boundary",py+["tools/verify_extraction.py"])
++    g.run("python_regressions",py+["-m","unittest","discover","-s","tools","-p","test_*.py","-v"])
++    for tag in ("m03c","m03d","m03e"):
++        g.run(tag,py+[f"tools/verify_{tag}_native_contract.py",engine,sdk])
++    for tag in ("m03f","m03g","m04","m05","m06"):
++        g.run(tag,py+[f"tools/verify_{tag}_source.py"])
++    for tag in ("m07","m08","m09","m10","m12","m13","m14","m15","m16","m17","m18","m19"):
++        g.run(tag,py+[f"tools/verify_{tag}_source.py","--sdk",sdk,"--engine",engine])
++    s0_names=list(g.rows)
++    env=os.environ.copy()
++    env["CARGO_TARGET_DIR"]=str(g.output/"cargo-target")
++    cargo_extra=["--offline"] if a.offline else []
++    s1_names=["cargo_version","rustc_version","installed_targets","core_check","core_tests",
++              "bot_build","bot_wasm_abi","copilot_build","copilot_wasm_abi"]
++    if a.stage=="s1":
++        g.run("cargo_version",["cargo","--version"],env=env)
++        g.run("rustc_version",["rustc","--version"],env=env)
++        # Informational: rustup may be absent on a valid system Rust install.
++        g.run("installed_targets",["rustup","target","list","--installed"],env=env)
++        g.run("core_check",["cargo","check","--locked","--tests"]+cargo_extra,env=env)
++        g.run("core_tests",["cargo","test","--locked","--no-fail-fast"]+cargo_extra,env=env)
++        guests=[
++            ("bot","vera20k-bot","skylyn_bot","vera:sim@1.0",["on_frame","on_events"]),
++            ("copilot","vera20k-copilot","skylyn_ra2_copilot","vera:client@1.0",
++             ["client_on_start","client_on_render","client_on_events"]),
++        ]
++        for name,folder,stem,world,exports in guests:
++            status=g.run(name+"_build",["cargo","build","--locked","--target","wasm32-unknown-unknown","--release"]+cargo_extra,
++                         cwd=ROOT/"adapters"/folder,env=env)
++            if status=="PASS":
++                g.wasm(name+"_wasm_abi",g.output/"cargo-target/wasm32-unknown-unknown/release"/(stem+".wasm"),world,exports)
++            else:
++                g.record(name+"_wasm_abi","NOT_RUN",detail="no successful current build")
++    else:
++        for name in s1_names:
++            g.record(name,"NOT_RUN",detail="S0 requested")
++    g.record("native_gameplay","NOT_RUN",detail="S2 requires actual engine/load/maps/receipts/effects")
++    g.record("autoplay_v4_parity","NOT_RUN",detail="M11 analysis and later S3 comparative scenario runs")
++    required_s1=[n for n in s1_names if n!="installed_targets"]
++    s0_ok=all(g.rows[n]["status"]=="PASS" for n in s0_names)
++    s1_ok=a.stage=="s1" and all(g.rows[n]["status"]=="PASS" for n in required_s1)
++    report={"format":"skylyn-m19-gate-v1","created_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
++            "sdk_sha256":sha(sdk),"engine_sha256":sha(engine),"requested":a.stage,
++            "s0":"PASS" if s0_ok else "FAIL",
++            "s1":"PASS" if s1_ok else ("NOT_RUN" if a.stage=="s0" else
++                 ("BLOCKED" if any(g.rows[n]["status"]=="BLOCKED" for n in required_s1) else "FAIL")),
++            "s2":"NOT_RUN","s3":"NOT_RUN","steps":g.rows}
++    with (g.output/"results.json").open("x",encoding="utf-8") as f:
++        json.dump(report,f,indent=2);f.write("\n")
++    print(json.dumps({k:report[k] for k in ["s0","s1","s2","s3"]}),flush=True)
++    return 0 if s0_ok and (a.stage=="s0" or s1_ok) else 1
++
++if __name__=="__main__":
++    raise SystemExit(main())
+--- /dev/null
++++ b/tools/verify_m19_source.py
+@@ -0,0 +1,113 @@
++#!/usr/bin/env python3
++"""M19 S0 source/provenance audit only. No Rust or native execution claim."""
++import argparse,hashlib,json,re,zipfile
++from pathlib import Path
++ROOT=Path(__file__).resolve().parents[1]
++def read(p):return (ROOT/p).read_text(encoding='utf-8')
++def sha(b):return hashlib.sha256(b).hexdigest()
++def require(s,terms):
++    for v in terms:assert v in s,v
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument('--sdk',type=Path,required=True);p.add_argument('--engine',type=Path,required=True)
++    a=p.parse_args()
++    policy=read('src/ra2/runtime/long_game.rs');host=read('adapters/shared/host/long_game.rs')
++    writer=read('adapters/shared/host.rs');runtime=read('src/ra2/runtime.rs')
++    require(policy,[
++        'const SAMPLE_GAP:Tick=300','const RETRY:Tick=120','const FRESH:Tick=900','const RESEED:Tick=3600',
++        'const MAX_BAYS:usize=8','const MAX_COVERAGE:usize=256',
++        'self.at==now&&self.bay==probe.bay&&self.center.cell==self.bay.cell&&self.complete',
++        '(8..=24).contains(&self.rows.len())','m::distance(r.at,self.center)<=24',
++        'ctx==(self.miner_ty,self.zone)','eq(probe.points.iter().copied())',
++        'self.rows.iter().all(|r|r.amount>0&&!probe.excluded.contains(&r.at.cell))','now-self.last>FRESH',
++        'self.low>=2&&self.amount.saturating_mul(4)<=self.baseline',
++        'self.panels.retain(|_,p|self.live.contains(&p.bay))','self.probe(now).as_ref()!=Some(probe)',
++        'p.next_seed=now.saturating_add(FRESH)','self.attempts.insert(probe.bay.id,now)',
++        'self.live.len()<=MAX_BAYS','self.long_game.coverage.recent(now)',
++        'self.mobility_patrol_goals(now)','self.combat_recon_goals()','self.ability_watches()',
++        'now-w.sent<=FRESH','m::distance(q,p)<=3','t.contacts_complete&&t.force().is_some()',
++        'u.idle&&!u.attacking&&u.hp>=400','m::distance(u.at,c.at)>18',
++        '(1..=4).contains(&m::distance(u.at,self.post))',
++        'm::distance(self.post,self.home.at)<m::distance(u.at,self.home.at)',
++        'self.strategy.recovery_spending()','self.strategy.rebuilding_force()','Phase::Refit',
++        'Posture::Rally','Posture::Search','t.contacts.is_empty()','self.ore_evidence(f).is_some_and(|e|e.lower_stock>=16)',
++        'f.own_types.contains(&(p.bay.id,p.bay.ty))','f.auth.permits(id,Domain::Forces)',
++        'self.l2.permits_revision(leg.task,1,id,Domain::Forces',
++        'now>leg.sent&&current.is_some_and(|u|u.at==q.post&&u.idle)',
++        'self.gateway.observe_reversible(id,leg.task,1,&Order::Regroup{q},now)',
++        'self.specialist_blocked().contains(&id.native)','self.combat_priority().contains(&id)',
++        'self.l2.holder(&Resource::Actor(id)).is_some()','h.conflicts(q.actor.at,q.post)',
++        'combat.post:{}','self.gateway.submit(&self.l2,&f.auth,now,p,sink)',
++        'deadline:now.saturating_add(240),no_progress_limit:180','self.outcomes.len()>16','RegroupResult::TimedOutUnknown'])
++    assert not re.search(r'\b(client::|vera20k_sdk::|Command::)',policy)
++    require(host,['Prop::Revealed)==Ok(1)','Prop::Obstructed).is_ok()','Prop::Ore).ok()?',
++        'Prop::BridgeDeck)!=Ok(0)','client::get(c,zone)!=Ok(z)','client::get(c,pass)!=Ok(1)',
++        'client::get(b,Prop::Owner)!=Ok(me.0)','client::get(u,Prop::Owner)!=Ok(me.0)','Prop::OnMap)!=Ok(1)',
++        'Find::cells().near(Cell(bay.cell.0),24*256).seen_by(me)',
++        'where_prop(Prop::Ore,Op::Gt,0)','scan.incomplete.is_some_and(|v|v!=Incomplete::PageLimit)',
++        'collect::<Option<Vec<_>>>()?','rows.len()<8','rows.len()>=24','probe.excluded.contains(&p.cell)',
++        'min_by_key(|a|(m::distance(p,mobility::post(Cell(a.cell.0))),a.id))',
++        'f.scout_seen.contains','s.at==now','w.cells.contains(p)','u.kind==m::Kind::Sea&&u.at==p&&own.contains(&(id,u.ty))',
++        'frame.sight.len()>=48','if !frame.sight.contains(&p)&&visible(p)',
++        'theater::step(t,u,home,FLOOR)','f.regroup==Some(q)','ledger.own(a.id.native)',
++        'ledger.own(q.home.id.native)','theater::fighter(me,a.id,a.ty,m::TargetDomain::Land)!=Some(a)',
++        'n.mission!=f::tactical::Mission::Idle||n.target!=0||n.destination!=0',
++        'theater::hazard_rows(t,a.ty,floor)','mobility::risk_clear(a.at,q.post,&h)','engagement::clear_segment'])
++    assert not re.search(r'\b(client::send|Order::attack|Find::objects\(|Command::)',host)
++    require(runtime,['pub mod long_game','self.observe_long_game(f)','self.long_game_step(f,!specialist_attempted&&!theater_attempted&&!expansion_attempted,sink)',
++        'theater_attempted||expansion_attempted||regroup_attempted','Order::Regroup{q} => (0,actor.native,0,q.post.cell.0,None)'])
++    require(writer,['long_game::project(me,st.delegation','long_game::admit(me,self.delegation,ledger,q',
++        'Request::Regroup{q} if AUTONOMOUS&&self.combat&&q.actor.id==id&&q.actor.ty==t',
++        'self.observed_long_game,self.observed_theater','Order::move_to(&units,Cell(q.post.cell.0))',
++        'let panel_phase=AUTONOMOUS&&!tactical','!matches!(auxiliary.defense,Line::Ready(_))',
++        '!panel_attempt','&session.runtime.long_game_ability_avoid(now)',
++        'theater_priority.extend(session.runtime.long_game_priority())','for id in session.runtime.long_game_priority()',
++        'ability::avoids(&self.ability_hazards,u,*cmd)','skylyn long-game tick=','skylyn regroup-witness sent='])
++    require(read('src/ra2/runtime/aux_production.rs'),['pub long_game:Option<super::long_game::Frame>'])
++    require(read('src/ra2/runtime/service.rs'),['let target=if self.conserve_extra_miner(f){target.min(bays.max(2))}else{target}',
++        'if (miners().next().is_none()','self.recover_miner(f,d,sink)'])
++    require(read('src/ra2/runtime/economy_ops.rs'),['self.wallet_net_delta(f.now).is_some_and(|d|d<0)','base.max((f.cash.max(0)/8).min(1000))'])
++    require(read('src/ra2/runtime/campaign.rs'),['const RECHECK_AGE:Tick=1200','const MAX_RECHECK:usize=64',
++        'self.rechecks.insert(post.cell,Recheck','source_seen:m.seen','if complete{','!shared.iter().take(48).any(|p|*p==m.sight.contact.at)',
++        'now-s.checked>=RECHECK_AGE','now-s.source_seen<STATIC_AGE','self.rechecks.remove(&s.contact.at.cell)',
++        '!super::long_game::near(&recent,p)&&!super::long_game::near(&peers,p)'])
++    require(read('src/ra2/runtime/front/formation.rs'),['self.shared_sight.iter().any(|p|p.cell==r.post.cell)',
++        'long_game::near(&self.shared_sight,post)','long_game::near(&self.peer_claims,post)'])
++    require(read('src/ra2/runtime/front/engagement.rs'),['state.board.shared_recon(shared_sight,peer_claims)'])
++    require(read('adapters/shared/host/front.rs'),['client::get(Cell(cell.0),Prop::Revealed)==Ok(1)','client::get(Cell(cell.0),Prop::Obstructed).is_ok()'])
++    require(read('src/ra2/runtime/mobility.rs'),['.chain(self.long_game_sea_avoid(now)).collect()'])
++    require(read('adapters/shared/host/ability.rs'),['q.kind==Kind::Reveal&&!proof.unseen.iter().any','!f.reveal_probe.is_empty()&&f.reveal_probe.iter().all',
++        'Request::Regroup{q}=>q.post'])
++    require(read('src/ra2/runtime/recovery.rs'),['std::mem::take(&mut self.long_game.coverage)','self.long_game.coverage=suspended.long_game_coverage'])
++    require(read('adapters/vera20k-copilot/src/lib.rs'),['observed_long_game:None'])
++
++    props=set(re.findall(r'pub const (\w+): Prop = Prop\(',read('migration2/reference/sdk/src/props.rs')))
++    used=set(re.findall(r'Prop::(\w+)',host));assert used<=props,used-props
++    tests=re.findall(r'#\[test\]\s*fn\s+(\w+)',read('tests/runtime_m19.rs'));assert len(tests)==27,tests
++    assert sha(a.sdk.read_bytes())=='394ed9b14a49e972b302f8c11f923cdd1c07d8f867e4b1ea0c9995598726b394'
++    assert sha(a.engine.read_bytes())=='57921799dd2f3633ec79bf5ec007cc4eb9f3f4dd4da4023a9f8b69080ad0e6e8'
++    with zipfile.ZipFile(a.sdk) as z:
++        for x in ['src/props.rs','src/lib.rs','src/sys.rs','src/triggers.rs','src/client.rs','Cargo.toml']:
++            assert z.read('wasm-sdk-main/rust/vera20k-sdk/'+x)==(ROOT/'migration2/reference/sdk'/x).read_bytes()
++    refs={
++        'src/sim/ext_modules/cells.rs':['"Ore" =>','crate::map::tiberium_cell::tiberium_value','"Revealed" => match self.viewpoint(view)',
++            'self.fog.shows_objects_to(house, x, y, false, Some(terrain))','"Obstructed" =>','"BridgeDeck" =>','get_zone_id_native'],
++        'src/sim/ext_modules/client_reads.rs':['const OWN_CELL: &[&str] = &["Revealed", "Placeable"]','fn cell_read(',
++            'name.starts_with("Zone.")','view.cell_in_sight(x, y)','Ok(HIDDEN)'],
++        'src/sim/ext_modules/orders.rs':['(0, Target::Cell(x, y), _) => C::Move(x, y)','C::Move(x, y) => each'],
++        'src/sim/ext_modules/props.rs':['"Destination" => match entity.navigation.nav_com()','"Target" => match self.entities.attack_target_of(id)','"PassengerCount" =>'],
++    }
++    witnesses={}
++    with zipfile.ZipFile(a.engine) as z:
++        for name,terms in refs.items():
++            raw=z.read('vera20k-main/'+name);lines=raw.decode().splitlines()
++            require('\n'.join(lines),terms)
++            witnesses[name]={'sha256':sha(raw),'anchors':{k:[i for i,v in enumerate(lines,1) if k in v] for k in terms}}
++    print(json.dumps({'scope':'S0 only','sdk_sha256':sha(a.sdk.read_bytes()),'engine_sha256':sha(a.engine.read_bytes()),
++        'native_witnesses':witnesses,'new_rust_fixtures_not_executed':tests,
++        'caps':{'bays':8,'ore_panel_cells':[8,24],'positive_shared_sight':256,'shared_sight_per_callback':48,
++            'old_site_rechecks':64,'regroup_active':1,'regroup_leg_cells':4},
++        'limits':['not global ore, not earned income','not map-wide sight or kill/defeat attribution',
++            'not full pathfinding or mandatory retreat of moving actors','reversible coordinate coverage only on seat suspension',
++            'no Rust compilation or native gameplay'],'s1':'NOT_RUN','s2':'NOT_RUN','s3':'NOT_RUN'},ensure_ascii=False,indent=2))
++if __name__=='__main__':main()

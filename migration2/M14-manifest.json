@@ -1,0 +1,322 @@
+{
+  "round": "M14",
+  "base_file": "skylyn-migration-II-M13-source.zip",
+  "base_sha256": "c67bef7d8fec9a72b7d6919e574de7b5f23b5606df28593d9092f8e0fc714dfe",
+  "base_files": 3742,
+  "delivery_files_including_manifest": 3780,
+  "added_including_manifest": 38,
+  "modified": 10,
+  "deleted": 0,
+  "unchanged": 3732,
+  "rust_tests_added_not_executed": 9,
+  "python_tests_executed": 29,
+  "s0_pass_steps": 17,
+  "s1": "NOT_RUN",
+  "s2": "NOT_RUN",
+  "s3": "NOT_RUN",
+  "changes": [
+    {
+      "path": "adapters/shared/host.rs",
+      "status": "modified",
+      "after_sha256": "cdaa52e73dddbf4a28bd9bdfb488892956430e8c8ac682f035c9f4e391d85463",
+      "after_size": 61777,
+      "before_sha256": "5067e2083a5ff1028c6d38292579d2dd8ef2afc50ca38917b6f32e22fa31d8c4",
+      "before_size": 59975
+    },
+    {
+      "path": "adapters/shared/host/engagement.rs",
+      "status": "modified",
+      "after_sha256": "bcf56e5b0a23921fa19ce39df56384854b0183e7faf0b140cda299711cab4415",
+      "after_size": 21885,
+      "before_sha256": "05edd175de6c4d43f35fc7ebe072ba082243fc82f0d1197d3aaf36ba7087f50c",
+      "before_size": 21370
+    },
+    {
+      "path": "adapters/shared/host/front.rs",
+      "status": "modified",
+      "after_sha256": "32eef5757a32d6e84a07c5a44aab80a74434dd7c5af263a761f0ab999b0d4ce5",
+      "after_size": 12326,
+      "before_sha256": "1f42552c063ffe6ad92c723b409e922ffefa14b6bc5eb0cf340cb545bc686cef",
+      "before_size": 12293
+    },
+    {
+      "path": "adapters/vera20k-copilot/src/lib.rs",
+      "status": "modified",
+      "after_sha256": "c3a53d08cdd2fedfd5eef2a6456d4ea1b07b6bea349e8bf6b97489e8ecaba749",
+      "after_size": 21678,
+      "before_sha256": "2b535b82688092979ec757fe0cb50f6a7cd82780afae776d40c20ec03af3e0f7",
+      "before_size": 21639
+    },
+    {
+      "path": "src/core/gateway.rs",
+      "status": "modified",
+      "after_sha256": "596a2220da1245f29c9b889124ca9093ba40ea8b4e668480f23efc088004e5ec",
+      "after_size": 10746,
+      "before_sha256": "da64d9c7b482916045c69fae04f62ef71c78c6148ad2f0f4522e90bcc650ed7b",
+      "before_size": 10692
+    },
+    {
+      "path": "src/ra2/runtime.rs",
+      "status": "modified",
+      "after_sha256": "404f5567007f4500e4915367c1f93be1b0c751b8bf9af894060b979755871dea",
+      "after_size": 58655,
+      "before_sha256": "82c1f4015b0aa22f9c2ba1c6e8619666283e79b6ef82e7abc1b45e0dee407dec",
+      "before_size": 57689
+    },
+    {
+      "path": "src/ra2/runtime/aux_production.rs",
+      "status": "modified",
+      "after_sha256": "18eab65f842bab663c7c0aeb5284292c81d587194d73244c59c4f52691fa0189",
+      "after_size": 8633,
+      "before_sha256": "3c2217d2df5ce5c2104b666050eb8fb1151ba940296b32e49493a1e4c2ce51cc",
+      "before_size": 8580
+    },
+    {
+      "path": "src/ra2/runtime/front/engagement.rs",
+      "status": "modified",
+      "after_sha256": "adc9a75e82600a6fa1dbf7ee48ea836ee8b1b6b4beb1f72142da982e6bb2ae5c",
+      "after_size": 26218,
+      "before_sha256": "71eff4374aa34120b338b873f60ba09c2e44dd85823ccc73927509bff16413e5",
+      "before_size": 23146
+    },
+    {
+      "path": "src/ra2/runtime/recovery.rs",
+      "status": "modified",
+      "after_sha256": "799d08d5adcedb70878a9c33b1eed66bf382651789537750889dd339d5229414",
+      "after_size": 15214,
+      "before_sha256": "33474b315a42a134bcac852824900d4653dd8b56925e74d8cc13ff8230c00b4c",
+      "before_size": 15078
+    },
+    {
+      "path": "src/ra2/runtime/specialist.rs",
+      "status": "modified",
+      "after_sha256": "ef62a93945772f5c05ba38da1609373121d3d6829dc75faa67c020dfd46be2c6",
+      "after_size": 27484,
+      "before_sha256": "6dd58a457d03d7a530ab5a67fc2b6eb38d0ac2100d439293e006c5a153d10d8b",
+      "before_size": 27416
+    },
+    {
+      "path": "adapters/shared/host/ground_ops.rs",
+      "status": "added",
+      "after_sha256": "13b835049f2ad82e059582adb6858adee96d1e9b6a78964ce511484b24e7838b",
+      "after_size": 13285
+    },
+    {
+      "path": "migration2/M14-progress.csv",
+      "status": "added",
+      "after_sha256": "53d965dcd94d96a942f28c8d28c1793f0fc948b5883bb18965f03b152685ad9b",
+      "after_size": 2479
+    },
+    {
+      "path": "migration2/M14.md",
+      "status": "added",
+      "after_sha256": "881e845b2613f3332679446c3d0e0fa6720beac9e1b57eec886c55999556cad7",
+      "after_size": 10087
+    },
+    {
+      "path": "migration2/M14.patch",
+      "status": "added",
+      "after_sha256": "74d94d69e6f0ffead47e1e3fd7858567bc0ad3d889f2b4f93c9c3d67c25460da",
+      "after_size": 75659
+    },
+    {
+      "path": "migration2/evidence/M14-gates/archive_boundary.log",
+      "status": "added",
+      "after_sha256": "2e4a308815f632e8109d38007ffcdc16054bbd148319372da0863e4d5e4b2228",
+      "after_size": 206
+    },
+    {
+      "path": "migration2/evidence/M14-gates/autoplay_v4_parity.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/bot_build.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/bot_wasm_abi.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/cargo_version.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/copilot_build.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/copilot_wasm_abi.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/core_check.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/core_tests.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/installed_targets.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m03c.log",
+      "status": "added",
+      "after_sha256": "3263786b277aa2d7f5b54a42cf8577471febc0e747e9939856d7707cc4ed2ae2",
+      "after_size": 1280
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m03d.log",
+      "status": "added",
+      "after_sha256": "33bf28bde08cd6979f2d4331cd3bb9a868c93cda15a643244a709b3e1d61449f",
+      "after_size": 697
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m03e.log",
+      "status": "added",
+      "after_sha256": "493a9ad95ddc57ebe70dfce20e73fc62ddb4a80bd64a5934033953321d473e49",
+      "after_size": 879
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m03f.log",
+      "status": "added",
+      "after_sha256": "6d9775023df0af8f0848dee01cc07136a25de612854ec28f3cddc3dab66e5c65",
+      "after_size": 435
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m03g.log",
+      "status": "added",
+      "after_sha256": "6d17f5e51e303050fef93d3ca6c55171c6df57a24bfb49d2b9c989a8e8971fd0",
+      "after_size": 634
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m04.log",
+      "status": "added",
+      "after_sha256": "6f4f541d01e155b6c6b91918684de7eaa75e324184157dce1eb1a53866273413",
+      "after_size": 793
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m05.log",
+      "status": "added",
+      "after_sha256": "c50bd7181fa3174f13ee640d67e6178ebe71fcf52a60cb3abc9f9db138e1ce55",
+      "after_size": 712
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m06.log",
+      "status": "added",
+      "after_sha256": "074f102096966deff542b580e919d5d5685ceee29de48d02038651689e086e56",
+      "after_size": 862
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m07.log",
+      "status": "added",
+      "after_sha256": "ff45f9bccdc1fd4aa4e06005af32eee1a65acdf639f64edeb1585cb37b0785f8",
+      "after_size": 3592
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m08.log",
+      "status": "added",
+      "after_sha256": "72b9586c6e95000abc47ff3619c8dce73f5edde2ffb4161908b2a2a26220385c",
+      "after_size": 3258
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m09.log",
+      "status": "added",
+      "after_sha256": "42316219e02802f3f1be88296b0d2b262ee54cdd59cf9b91c78dcb803e6ae2d6",
+      "after_size": 5831
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m10.log",
+      "status": "added",
+      "after_sha256": "04477674037abfa64f9cad8f5a1f0e78aedf454753d0df0d39bbf65bf19fc7ea",
+      "after_size": 5033
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m12.log",
+      "status": "added",
+      "after_sha256": "bb16363c74feb5584b4f83fdb595ba1c68a93db71c53f21cabe9f425f8bab820",
+      "after_size": 2549
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m13.log",
+      "status": "added",
+      "after_sha256": "fcc0b9101a31b32687a419680b34332243fbcee1de25c20e475368ceec38dbeb",
+      "after_size": 3922
+    },
+    {
+      "path": "migration2/evidence/M14-gates/m14.log",
+      "status": "added",
+      "after_sha256": "efe88ba15613ecfccb35294357ec58f0f6ee65842b22f3c8491719db173cff8b",
+      "after_size": 3767
+    },
+    {
+      "path": "migration2/evidence/M14-gates/native_gameplay.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "migration2/evidence/M14-gates/python_regressions.log",
+      "status": "added",
+      "after_sha256": "d7807dd2eefee0d819e3ca33928f12c9e52dbb71e8204a60fbe1f3969c662b2d",
+      "after_size": 2927
+    },
+    {
+      "path": "migration2/evidence/M14-gates/results.json",
+      "status": "added",
+      "after_sha256": "470ccfc9697cd3ecab938c2f39d6332bc675fe72a50024419cc02315637b3ad1",
+      "after_size": 11326
+    },
+    {
+      "path": "migration2/evidence/M14-gates/rustc_version.log",
+      "status": "added",
+      "after_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "after_size": 0
+    },
+    {
+      "path": "src/ra2/runtime/ground_ops.rs",
+      "status": "added",
+      "after_sha256": "8d9b646867060dccd215cc7d889089422c5fd38e61b47b19f6c817a5d3951fe3",
+      "after_size": 9870
+    },
+    {
+      "path": "tests/runtime_m14.rs",
+      "status": "added",
+      "after_sha256": "02eda58269447d2222ea39e9571ce10bcc3dd8b9893f9dabf568b4afeb70eb40",
+      "after_size": 11113
+    },
+    {
+      "path": "tools/m14_acceptance.py",
+      "status": "added",
+      "after_sha256": "4d51d42d5d428a412516e703c072cce07da67271b75e6a753e1936689863115c",
+      "after_size": 6570
+    },
+    {
+      "path": "tools/verify_m14_source.py",
+      "status": "added",
+      "after_sha256": "a4e07d4f37b0a222318a8ce6713878dbe6b0deaf4019a527000c387315c8094a",
+      "after_size": 6784
+    }
+  ],
+  "manifest_excludes_its_own_hash": true
+}

@@ -1,0 +1,14 @@
+{
+  "scope": "S0 source sentinels / archived SDK declaration check only",
+  "sdk_property_count": 243,
+  "shared_adapter_distinct_property_references": 92,
+  "all_referenced_properties_declared": true,
+  "layer_values": {
+    "Surface": 1,
+    "Ground": 2,
+    "Air": 3
+  },
+  "visible_query_and_production_wiring": "pass",
+  "native_engine_semantics": "not revalidated; engine ZIP not in current input",
+  "rust_compile": "not run"
+}

@@ -1,0 +1,168 @@
+{
+  "stage": "M02",
+  "baseline": "skylyn-vera20k-full-20261218-071736.zip",
+  "baseline_sha256": "483527ec225561436483f730a7a12cb62abc4109d782666b73fc4d9bc93cf348",
+  "reference_revision": "cd3087b954f2bd07f415af6eff7e91a181e0ca73",
+  "sdk_snapshot": "wasm-sdk-main(1).zip",
+  "sdk_sha256": "394ed9b14a49e972b302f8c11f923cdd1c07d8f867e4b1ea0c9995598726b394",
+  "sdk_pin_verified": false,
+  "modified": [
+    {
+      "path": "Cargo.toml",
+      "before": "aa745ee17d1100c3420d47fb5b15bf0006810bbe98e7d073daaf82acb9e93a27",
+      "after": "86fdc5b2d2f8ec54a62838b4449450116819f9113f43f6f73c18fc265d02a522"
+    },
+    {
+      "path": "src/core/mod.rs",
+      "before": "75cad2fc25c4315d01ce1c14eee36234c07bc9eb1f9a18568d74845408758eef",
+      "after": "2a49113fc4f281f66e873bf174744c438fb015aa0de6526b45ecf338d23279ff"
+    },
+    {
+      "path": "src/ra2/runtime.rs",
+      "before": "7979e9ae3613d3c53518a1e0666e601e8b6eabdd89db9637996d32b6c793e58e",
+      "after": "7f8c7af8ff192b01154197d6632f25ce2c38a9845f2f6fcfe295f9cdb3b7b36b"
+    }
+  ],
+  "added": [
+    {
+      "path": "migration2/M02.md",
+      "sha256": "0c29d668a38c2d09fec93c28b6023800e38f7a061d59cece45c74c08276291f0"
+    },
+    {
+      "path": "migration2/evidence/M01/M01-audit-report.md",
+      "sha256": "1152b58eb64ef50f241e0f345f2b0792b20421af89de4f0290fd646336fb8dfe"
+    },
+    {
+      "path": "migration2/evidence/M01/M01-behavior-matrix.csv",
+      "sha256": "6bff89c24cdaf786d0b14c3489e704cc284846a0e178cdb960249637074dd373"
+    },
+    {
+      "path": "migration2/evidence/M01/M01-pass-order.csv",
+      "sha256": "04b8127c29e3e6855e99e6d7ccbdf2c5b79ae16c170acc61f21fee8d959025f5"
+    },
+    {
+      "path": "migration2/evidence/M01/M01-provenance.csv",
+      "sha256": "c11b60869bceb34a10e2f776689b219f5e191da43d2a4fde8a61e40fecec50bc"
+    },
+    {
+      "path": "migration2/evidence/M01/M01-source-index.csv",
+      "sha256": "e085a66030b29aa4f65b9df78e709b1cb3c20b832f17bd04d4d1f0429c5026a4"
+    },
+    {
+      "path": "migration2/evidence/benchmarks/country-challenge-baseline/results.csv",
+      "sha256": "b91d0ecc089ffa90bcc7384bb821485dd989ec427095ba069bd81b866594906d"
+    },
+    {
+      "path": "migration2/evidence/benchmarks/country-challenge-baseline/run.json",
+      "sha256": "8f2ca6c1de6ed1eed1efaeabec285ed50d1c154b3cbd264c60c7a7e633292065"
+    },
+    {
+      "path": "migration2/evidence/benchmarks/country-challenge-baseline/summary.json",
+      "sha256": "5749f11952b4580dd4294a28b3f5951c132d2243f8d42713634143ed8f1de496"
+    },
+    {
+      "path": "migration2/evidence/benchmarks/country-challenge-r12/results.csv",
+      "sha256": "a899c9f88c37e0929e62fe07dc74c93bba564df1aec8d086f25313e9f43e2f43"
+    },
+    {
+      "path": "migration2/evidence/benchmarks/country-challenge-r12/run.json",
+      "sha256": "58c035992f62f89f432b98bf05e75ce0a41f893631e06fd0f008e35c7ff78ca1"
+    },
+    {
+      "path": "migration2/evidence/benchmarks/country-challenge-r12/summary.json",
+      "sha256": "f462b7cff1299905ec7cc334e1df623d7e9fd47e5ca5e6b6da15dafcbedf99a3"
+    },
+    {
+      "path": "migration2/evidence/input-provenance.json",
+      "sha256": "f0a6eec6da5d2ee3d4a32cfdeffb7de6d79bfcb590eaba379fef842fff394986"
+    },
+    {
+      "path": "migration2/evidence/native-goal-intent-map.csv",
+      "sha256": "db9828656b8b361107de31d63c53efde3f6b21d348432f7af7600ae9a0b87c68"
+    },
+    {
+      "path": "migration2/evidence/sdk-command-contract.csv",
+      "sha256": "38df4d0cd8a3277ef43c096b3971517880e7d03ac815136ed873ae781a6e919a"
+    },
+    {
+      "path": "migration2/evidence/sdk-order-uses.csv",
+      "sha256": "d86aeafc72367b8e5ad3dc85160b1514c85c9a6456720ab15e301135ca729ddc"
+    },
+    {
+      "path": "migration2/evidence/sdk-properties.csv",
+      "sha256": "a85b42203c5c3a7b5042ed4867e69994604076ebf43e58ace6820c22f9b5654b"
+    },
+    {
+      "path": "migration2/native-reference-trace.patch",
+      "sha256": "81d9ab4ccb084fa904698440159740ec1ad3ccc8ce36baad1d2a5d0bf7916dd1"
+    },
+    {
+      "path": "migration2/reference/sdk/Cargo.toml",
+      "sha256": "8a907d14ca2a5ac2202985f817f307f8586d779698abd17f0970343e33962b36"
+    },
+    {
+      "path": "migration2/reference/sdk/LICENSE",
+      "sha256": "d387d6bc054d69e9775320658c4d821cc74b144ba5a6681977a7b6f63b63d22a"
+    },
+    {
+      "path": "migration2/reference/sdk/src/client.rs",
+      "sha256": "b4efa73a3f6fe58dac6bea60308ff77e73cf4d8941d223fbd07f67a38d49720a"
+    },
+    {
+      "path": "migration2/reference/sdk/src/decide.rs",
+      "sha256": "10b34dbbae2c67b93c8899fc8dc2467faef229cae644f6746c51c3bb3f9b7c1b"
+    },
+    {
+      "path": "migration2/reference/sdk/src/ini.rs",
+      "sha256": "8a89d3856b0ac085cea964a3f7da3af9bc564edaa9c36c8de01215bc688592e5"
+    },
+    {
+      "path": "migration2/reference/sdk/src/lib.rs",
+      "sha256": "4c8d0e49e9bbae59d71b6c65c3977e21e8f7045f8e3165f75c929fbe72de4f0b"
+    },
+    {
+      "path": "migration2/reference/sdk/src/notify.rs",
+      "sha256": "caebe9971facea0340def40d32c33db9ee76af5273edf943b7240dd5b8a94871"
+    },
+    {
+      "path": "migration2/reference/sdk/src/props.rs",
+      "sha256": "7d8b370c357829a4d91ed18f153c461f817feacb006f764c4fc4bcbfaa1e798d"
+    },
+    {
+      "path": "migration2/reference/sdk/src/sys.rs",
+      "sha256": "553fe05de2d208a7d17bc668daccb6d3c3116366cfea14e905028105472a5915"
+    },
+    {
+      "path": "migration2/reference/sdk/src/triggers.rs",
+      "sha256": "421b5d3fd5f5f477404409fef2a62042fa931f9480bc4177681fb93d91de17b8"
+    },
+    {
+      "path": "migration2/reference/sdk/src/vars.rs",
+      "sha256": "41b5ba5e04e67876a38e9ed8c3b514d94a7a448ca2674cc6b56c80249559b802"
+    },
+    {
+      "path": "src/core/migration_trace.rs",
+      "sha256": "41062dbb02ac3bbf968930f8dbb42cd5985289797ca38e3278d65b54bb7a52d8"
+    },
+    {
+      "path": "tools/migration2_native_trace.py",
+      "sha256": "6fac94849e7180ffd35a9611217e41bd29f7f1149fa00278f99a7b0820d5cf65"
+    },
+    {
+      "path": "tools/migration2_trace_compare.py",
+      "sha256": "cb59faed4d5472ea2a4ac5c57c191fb16a41231d03d4fce2e37fdfef9df1214e"
+    },
+    {
+      "path": "tools/test_migration2.py",
+      "sha256": "f55101952e6bd64fb44bfa4a2920519013c28e9e9df01db6be8940036b2e8aab"
+    }
+  ],
+  "python_tests": {
+    "passed": 6,
+    "failed": 0
+  },
+  "rust_build": "not run",
+  "wasm_build": "not run",
+  "game_tests": "not run",
+  "excluded": ".git history; transient __pycache__"
+}

@@ -40,6 +40,19 @@ pub(super) fn sample(seat: House, now: u64) {
         .into_iter()
         .find(|&id| id != NO_HANDLE && client::get(Techno(id), Prop::Owner) == Ok(seat.0));
     if let Some(shooter) = shooter {
+        // M20: a direct sim get has no viewpoint. Query one OWN cell
+        // with the correct seat, never use a hidden dynamic map value.
+        if let Ok(raw) = client::get(Techno(shooter), Prop::Cell) {
+            if raw != NO_HANDLE {
+                let point = vera20k_sdk::Cell(raw);
+                let direct = client::get(point, Prop::Revealed);
+                let mut visible = Find::cells().within(point, 1, 1).seen_by(seat)
+                    .where_prop(Prop::Revealed, Op::Eq, 1);
+                let mut page = [NO_HANDLE; 1];
+                let shown = visible.page(&mut page, 0);
+                log(&format!("m20 viewpoint own_cell direct={direct:?} explicit={shown:?} same={}", page[0] == raw));
+            }
+        }
         let mut house_view =
             Find::objects()
                 .owned_by(seat)

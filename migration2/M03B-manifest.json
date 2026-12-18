@@ -1,0 +1,15 @@
+{
+  "stage": "M03B-partial",
+  "baseline": "skylyn-migration-II-M03-source.zip",
+  "baseline_sha256": "38a9af39acfa160c160edc3ff42155af8bfe8f14070763639f953920c91fc77f",
+  "modified": {
+    "adapters/shared/host.rs": "8190788ff79b184b6dcffab0fe37e14973a064df977812a80d34fa1c82b88558",
+    "src/ra2/l0/opening.rs": "defd78cad6859e5f7838e536f58ff5657aee9f33daf4adad7573df693ff6a270",
+    "src/ra2/runtime/service.rs": "ec46d96eb705447ee853fa641d39a34360ffd41a2efef861c4361bb02eef6f73",
+    "src/ra2/runtime.rs": "54ad71b95607916f3998c6e347c99c645215f894a1bd741556c3ce62393bce4c",
+    "tests/runtime_production_lanes.rs": "a59a7dd9b6ec241b21cb84d93cc8f928b012814f398e8d8d1327e958534eddbe"
+  },
+  "python_tests": 6,
+  "rust": "not run",
+  "game": "not run"
+}

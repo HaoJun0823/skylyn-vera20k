@@ -1,5 +1,8 @@
 //! Limited ground response: the objective is a rally area, never a kill claim.
 pub mod rotation;
+pub mod tactical;
+mod engagement;
+mod formation;
 use super::{HostSnapshot, Order, Report, Runtime};
 use crate::core::*;
 use crate::ra2::{
@@ -22,10 +25,16 @@ pub struct Unit {
     pub hp: u16,
     pub interruptible: bool,
     pub posts: Vec<rotation::Post>,
+    pub cell: CellKey,
+    pub native: Option<tactical::NativeIntent>,
+    pub tactical: Option<tactical::Slice>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Contact {
     pub target: i64,
+    /// Current visible type and absolute HP; zero is unknown (Copilot).
+    pub ty: i64,
+    pub hp: i64,
     pub cell: CellKey,
     pub xy: Point,
     pub building: bool,
@@ -36,6 +45,8 @@ pub struct Front {
     pub bases: Vec<Point>,
     pub contacts: Vec<Contact>,
     pub complete: bool,
+    /// Positive current-sight reads of known coordinate objectives.
+    pub scout_seen: Vec<CellKey>,
 }
 struct March {
     task: TaskId,
@@ -51,6 +62,7 @@ pub(super) struct Director {
     active: BTreeMap<ActorId, March>,
     cooldown: BTreeMap<ActorId, Tick>,
     wave: Option<(Contact, BTreeSet<ActorId>, Tick)>,
+    engagement: engagement::State,
 }
 impl Unit {
     fn proposal(&self, goal: Contact) -> Order {
@@ -74,6 +86,9 @@ impl Runtime {
         available: bool,
         sink: &mut impl CommandSink<Order>,
     ) -> Report {
+        if f.autonomous {
+            return self.respond_bot(f, front, available, sink);
+        }
         let now = f.now;
         let outcome = self.rotate(f, front, available, sink);
         let d = &mut self.director;

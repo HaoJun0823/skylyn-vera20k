@@ -1,0 +1,51 @@
+{
+  "note": {
+    "mode": "diagnostic (bot WASM in computer seat; not a fair V41 pair)",
+    "sim_bench": "E:/Projects/vera20k/target/owned-worktrees/1cd1e4a5ab9c9602/fast/sim-bench.exe",
+    "wasm": "E:\\Projects\\skylyn-vera20k\\adapters\\vera20k-bot\\target\\wasm32-unknown-unknown\\release\\skylyn_bot.wasm",
+    "ra2_dir": "I:\\SteamLibrary\\steamapps\\common\\Command & Conquer Red Alert II",
+    "ticks": 200000,
+    "difficulty": "hard",
+    "opponent_ai": "Original AI (seat 2)",
+    "seat1_country_from": "v41 case.local",
+    "seat2_country_from": "v41 case.opponent",
+    "cases": 12,
+    "started": "2026-12-18 00:05:22"
+  },
+  "total": 12,
+  "outcomes": {
+    "lost": 11,
+    "unresolved": 1
+  },
+  "v41_baseline_outcomes": {
+    "wallclock": 3,
+    "lost": 6,
+    "won": 3
+  },
+  "bot_stopped": {
+    "no": 11,
+    "None": 1
+  },
+  "bot_stop_reasons": {
+    "-": 11,
+    "None": 1
+  },
+  "exit_codes": {
+    "0": 11,
+    "timeout": 1
+  },
+  "wall_s": {
+    "total": 3050.0,
+    "mean": 254.2,
+    "max": 900.1
+  },
+  "c1_built_total": 653,
+  "c1_units_lost_total": 850,
+  "errors": [
+    {
+      "seed": 20607,
+      "exit_code": "timeout",
+      "error": "wall timeout 900s"
+    }
+  ]
+}

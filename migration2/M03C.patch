@@ -1,0 +1,1611 @@
+--- a/adapters/shared/host.rs
++++ b/adapters/shared/host.rs
+@@ -23,7 +23,7 @@
+ use skylyn::core::{Gateway, NativeReceipt};
+ use skylyn::ra2::runtime::reinforce::Product;
+ use skylyn::ra2::runtime::{
+-    Asset, HostSnapshot, Line, Offer, Order as Request, Report, Role, Runtime,
++    Asset, AuxiliaryLines, HostSnapshot, Line, Offer, Order as Request, Report, Role, Runtime,
+ };
+ use std::collections::BTreeMap;
+ use vera20k_sdk::{CommandIssuer, Event, EventRecord};
+@@ -92,10 +92,12 @@
+ thread_local! {
+  static ROLES:std::cell::RefCell<BTreeMap<i64,Role>>=Default::default();
+  static ARMY:std::cell::RefCell<BTreeMap<i64,Option<(Product,i64)>>>=Default::default();
++ static AIR_RADAR:std::cell::RefCell<BTreeMap<i64,bool>>=Default::default();
+ }
+ pub(super) fn invalidate() {
+     ROLES.with(|c| c.borrow_mut().clear());
+     ARMY.with(|c| c.borrow_mut().clear());
++    AIR_RADAR.with(|c| c.borrow_mut().clear());
+ }
+ fn rule(sec: &str, key: &str) -> Option<String> {
+     let mut buf = [0; 128];
+@@ -138,19 +140,30 @@
+     })
+ }
+ fn line(me: House) -> Option<Line> {
+-    let t = client::get(me, Prop::Factory_Building_Type).ok()?;
+-    Some(
+-        match (
+-            client::get(me, Prop::Factory_Building_Queued).ok()?,
+-            client::get(me, Prop::Factory_Building_Ready).ok()?,
+-            t,
+-        ) {
+-            (0, 0, 0) => Line::Empty,
+-            (1, 0, t) if t != 0 => Line::Busy(t),
+-            (1, 1, t) if t != 0 => Line::Ready(t),
+-            _ => Line::Contested,
+-        },
+-    )
++    service::read_line(me, Prop::Factory_Building_Type,
++        Prop::Factory_Building_Queued, Prop::Factory_Building_Ready)
++}
++fn radar(t: TypeRef, role: Role) -> bool {
++    use skylyn::ra2::l0::plan_policy::BuildPlanItem as Item;
++    if role == Role::Building(Item::Radar) { return true; }
++    if role != Role::Building(Item::Aircraft) { return false; }
++    if let Some(v) = AIR_RADAR.with(|c| c.borrow().get(&t.0).copied()) { return v; }
++    let mut buf = [0; 128];
++    let Ok(name) = client::name_of(NameKind::TechnoType, t.id(), &mut buf) else { return false; };
++    let (Some(flag), Some(configured)) = (rule(name, "Radar"), rule("AI", "BuildRadar"))
++    else { return false; };
++    let v = matches!(flag.to_ascii_lowercase().as_str(), "yes" | "true" | "1")
++        || configured.split(',').any(|n| n.trim().eq_ignore_ascii_case(name));
++    AIR_RADAR.with(|c| { let mut c = c.borrow_mut(); if c.len() < 1024 { c.insert(t.0, v); } });
++    v
++}
++/// The engine routes BuildCat=Combat to Defense regardless of IsBaseDefense.
++fn building_line_type(t: TypeRef) -> bool {
++    if client::get(t, Prop::Category) != Ok(Category::Building as i64) { return false; }
++    let mut buf = [0; 128];
++    client::name_of(NameKind::TechnoType, t.id(), &mut buf).ok()
++        .and_then(|name| rule(name, "BuildCat"))
++        .is_some_and(|cat| !cat.eq_ignore_ascii_case("combat"))
+ }
+ /// Each cursor is valid only during this call. The SDK does not expose a host generation.
+ // Bot find may use half of the callback allowance for a single scan, plus
+@@ -280,11 +293,13 @@
+         )
+         .ok()?;
+     let mut objects = vec![];
++    let mut own_types = Vec::with_capacity(rows.len());
+     for &(raw, ty) in &rows {
+         if client::budget_left() < MIN_BUDGET {
+             return None;
+         }
+         let id = identities.own(raw)?.id;
++        own_types.push((id, ty));
+         if session.reinforce {
+             objects.push((id, ty));
+         }
+@@ -314,6 +329,7 @@
+             role,
+             cell,
+             ready,
++            radar: radar(TypeRef(ty), role),
+         });
+     }
+     if line == Line::Empty
+@@ -346,7 +362,11 @@
+     let mut target = None;
+     if let Some((id, ty)) = st.run.as_ref()?.runtime.placing()
+         && line == Line::Ready(ty)
+-        && let Some(a) = assets.iter().find(|a| a.id == id)
++        && let Some(a) = assets.iter().find(|a| a.id == id && a.ready
++            && auth.permits(a.id, Domain::Production)).or_else(|| {
++                if AUTONOMOUS { assets.iter().filter(|a| a.role == Role::Yard && a.ready
++                    && auth.permits(a.id, Domain::Production)).min_by_key(|a| a.id) } else { None }
++            })
+         && client::budget_left() >= MIN_BUDGET
+     {
+         target = site(me, ty, Cell(a.cell.0));
+@@ -359,9 +379,11 @@
+     };
+     let cash = client::get(me, Prop::Money).ok()?;
+     let district = if session.economy {
+-        let mut d = service::district(me, &assets, &auth, cash, !tactical)?;
+-        if st.run.as_ref()?.reinforce {
+-            d.roster = Some(reinforce::roster(
++        let shared_truck_quote = AUTONOMOUS && session.reinforce
++            && assets.iter().any(|a| a.role == Role::Truck);
++        let mut d = service::district(me, &assets, &auth, cash, !tactical, shared_truck_quote)?;
++        if session.reinforce {
++            let (roster, truck) = reinforce::roster(
+                 me,
+                 &objects,
+                 !tactical
+@@ -374,7 +396,16 @@
+                     })
+                     && (d.vehicle == Line::Empty || AUTONOMOUS)
+                     && assets.iter().any(|a| a.role == Role::Truck),
+-            )?)
++                cash,
++            )?;
++            if shared_truck_quote && d.vehicle == Line::Empty { d.truck = truck; }
++            d.roster = Some(roster);
++        }
++        if AUTONOMOUS && !tactical && target.is_none()
++            && session.runtime.needs_ore_survey(&assets, now)
++            && client::budget_left() >= FIND_RESERVE.saturating_add(250_000)
++        {
++            d.ore = service::ore_evidence(me, &assets, now);
+         }
+         Some(d)
+     } else {
+@@ -401,6 +432,8 @@
+         stamp,
+         own_handles: rows.into_iter().map(|(handle, _)| handle).collect(),
+         own_pages: page_count,
++        own_types,
++        auxiliary: if AUTONOMOUS { service::auxiliary(me) } else { AuxiliaryLines::default() },
+         autonomous: AUTONOMOUS,
+         power: if AUTONOMOUS {
+             client::get(me, Prop::PowerOutput)
+@@ -468,6 +501,7 @@
+             return false;
+         }
+         if product.is_some_and(|kind| {
++            if !AUTONOMOUS && matches!(kind, Product::Naval | Product::Aircraft) { return true; }
+             if kind == Product::Miner {
+                 !self.economy
+             } else {
+@@ -477,18 +511,25 @@
+             return false;
+         }
+         let expected = product.map_or(Role::Yard, |p| Role::Building(p.factory()));
+-        let mobile_line = |kind| {
+-            if kind == Product::Infantry {
+-                reinforce::infantry(me)
+-            } else {
+-                service::vehicle(me)
+-            }
++        let mobile_line = |kind| match kind {
++            Product::Infantry => reinforce::infantry(me),
++            Product::Miner | Product::Armor => service::vehicle(me),
++            Product::Naval => service::naval(me),
++            Product::Aircraft => service::aircraft(me),
+         };
+         let matches_product = |ty, kind| {
+-            if kind == Product::Miner {
+-                classify(TypeRef(ty)) == Some(Role::Truck)
+-            } else {
+-                reinforce::profile(TypeRef(ty)).is_some_and(|p| p.0 == kind)
++            match kind {
++                Product::Miner => classify(TypeRef(ty)) == Some(Role::Truck),
++                Product::Infantry | Product::Armor => reinforce::profile(TypeRef(ty)).is_some_and(|p| p.0 == kind),
++                Product::Aircraft => client::get(TypeRef(ty), Prop::Category) == Ok(Category::Aircraft as i64),
++                Product::Naval => {
++                    let t = TypeRef(ty);
++                    let mut buf = [0; 128];
++                    client::get(t, Prop::Category) == Ok(Category::Vehicle as i64)
++                        && client::name_of(NameKind::TechnoType, t.id(), &mut buf).ok()
++                            .and_then(|name| rule(name, "Naval"))
++                            .is_some_and(|s| matches!(s.to_ascii_lowercase().as_str(), "yes" | "true" | "1"))
++                }
+             }
+         };
+         if domain == Domain::Production
+@@ -549,10 +590,12 @@
+             Request::Collect(ty, kind)
+                 if mobile_line(kind) == Some(Line::Ready(ty)) && matches_product(ty, kind) =>
+             {
+-                Order::take_product(if kind == Product::Infantry { 2 } else { 3 })
++                Order::take_product(kind.native_take_index())
+             }
+             Request::Queue(ty) | Request::Train(ty, _)
+                 if (AUTONOMOUS && product.is_some() || line(me) == Some(Line::Empty))
++                    && product.is_none_or(|kind| !matches!(kind, Product::Naval | Product::Aircraft))
++                    && (product.is_some() || building_line_type(TypeRef(ty)))
+                     && product.is_none_or(|kind| {
+                         mobile_line(kind) == Some(Line::Empty) && matches_product(ty, kind)
+                     })
+@@ -578,7 +621,7 @@
+                 Order::queue_production(TypeRef(ty))
+             }
+             Request::Place(ty, c)
+-                if line(me) == Some(Line::Ready(ty))
++                if building_line_type(TypeRef(ty)) && line(me) == Some(Line::Ready(ty))
+                     && client::get(u, Prop::Cell).is_ok_and(|base| {
+                         if AUTONOMOUS {
+                             placeable(me, ty, c)
+@@ -594,7 +637,18 @@
+         if AUTONOMOUS {
+             client::log(&format!("proposal {} {:?}", id.native, cmd));
+         }
+-        client::budget_left() >= MIN_BUDGET && send(me, &order)
++        // Snapshot commitment was captured before Runtime::advance; accepted
++        // purchases in this callback must also be reserved at the native gate.
++        let new_commitment = match *cmd {
++            Request::Queue(ty) | Request::Train(ty, _) => match client::get(TypeRef(ty), Prop::Cost) {
++                Ok(cost) if cost > 0 => cost,
++                _ => return false,
++            },
++            _ => 0,
++        };
++        let accepted = client::budget_left() >= MIN_BUDGET && send(me, &order);
++        if accepted { self.committed = self.committed.saturating_add(new_commitment); }
++        accepted
+     }
+ }
+ pub(super) fn tick(st: &mut State, now: u64) {
+@@ -663,7 +717,7 @@
+     }
+     let mut writer = Port {
+         observed_front: f.front.as_ref(),
+-        committed: session.runtime.committed(),
++        committed: if AUTONOMOUS { session.runtime.committed_for(&f) } else { session.runtime.committed() },
+         identities: Some(&identities),
+         economy: session.economy,
+         combat: session.combat,
+--- a/adapters/shared/host/reinforce.rs
++++ b/adapters/shared/host/reinforce.rs
+@@ -82,11 +82,16 @@
+     };
+     (army(&u) == Fact::Known(true)).then_some((kind, range))
+ }
+-pub(super) fn roster(me: House, objects: &[(ActorId, i64)], select: bool) -> Option<Roster> {
++/// Return the first affordable legal harvester quote from the *same* native
++/// vehicle scan used for reinforcement. The old separate scan remains for
++/// Copilot and last-miner recovery, which can run without a roster.
++pub(super) fn roster(me: House, objects: &[(ActorId, i64)], select: bool, cash: i64)
++    -> Option<(Roster, Option<(i64, i64)>)> {
+     let infantry = infantry(me)?;
+     let mut mobile = vec![];
+     let mut choices = vec![];
+     let mut reserve = None;
++    let mut truck = None;
+     let mut cache = BTreeMap::new();
+     for &(id, ty) in objects {
+         if client::budget_left() < MIN_BUDGET {
+@@ -120,6 +125,9 @@
+                 }
+                 if classify(t) == Some(Role::Truck) {
+                     reserve = Some(reserve.map_or(cost, |r: i64| r.min(cost)));
++                    if cat == Category::Vehicle && cost <= cash && truck.is_none() {
++                        truck = Some((raw, cost));
++                    }
+                     continue;
+                 }
+                 if let Some((kind, range)) = *cache.entry(raw).or_insert_with(|| profile(t)) {
+@@ -133,10 +141,5 @@
+             }
+         }
+     }
+-    Some(Roster {
+-        infantry,
+-        reserve,
+-        mobile,
+-        choices,
+-    })
++    Some((Roster { infantry, reserve, mobile, choices }, truck))
+ }
+--- a/adapters/shared/host/service.rs
++++ b/adapters/shared/host/service.rs
+@@ -4,7 +4,7 @@
+         plan_policy::BuildPlanItem as Item,
+         special_buildings::{Buildability, HarvesterCandidate, harvester},
+     },
+-    runtime::service::{District, Field},
++    runtime::service::{District, Field, OreEvidence},
+ };
+ pub(super) fn vehicle(me: House) -> Option<Line> {
+     read_line(
+@@ -15,19 +15,22 @@
+     )
+ }
+ pub(super) fn read_line(me: House, product: Prop, queued: Prop, ready: Prop) -> Option<Line> {
+-    let ty = client::get(me, product).ok()?;
+-    Some(
+-        match (
+-            client::get(me, queued).ok()?,
+-            client::get(me, ready).ok()?,
+-            ty,
+-        ) {
+-            (0, 0, 0) => Line::Empty,
+-            (1, 0, t) if t != 0 => Line::Busy(t),
+-            (1, 1, t) if t != 0 => Line::Ready(t),
+-            _ => Line::Contested,
+-        },
+-    )
++    Some(Line::from_native(client::get(me, product).ok()?,
++        client::get(me, queued).ok()?, client::get(me, ready).ok()?))
++}
++pub(super) fn naval(me: House) -> Option<Line> {
++    read_line(me, Prop::Factory_Naval_Type, Prop::Factory_Naval_Queued, Prop::Factory_Naval_Ready)
++}
++pub(super) fn aircraft(me: House) -> Option<Line> {
++    read_line(me, Prop::Factory_Aircraft_Type, Prop::Factory_Aircraft_Queued, Prop::Factory_Aircraft_Ready)
++}
++pub(super) fn auxiliary(me: House) -> AuxiliaryLines {
++    AuxiliaryLines {
++        defense: read_line(me, Prop::Factory_Defense_Type, Prop::Factory_Defense_Queued,
++            Prop::Factory_Defense_Ready).unwrap_or(Line::Contested),
++        naval: naval(me).unwrap_or(Line::Contested),
++        aircraft: aircraft(me).unwrap_or(Line::Contested),
++    }
+ }
+ fn xy(c: Cell) -> (u16, u16) {
+     (c.x(), c.y())
+@@ -58,12 +61,49 @@
+             client::get(u, Prop::Cell).is_ok_and(|from| reachable(Cell(from), c, z))
+         })
+ }
++/// One bounded visible ore query per requested survey. Use a known miner's
++/// movement zone and the nearest live bay. Currency Ore > 0 proves a mineral
++/// tile but not its growth stage, so count each distinct tile as one stage.
++/// This is a lower-bound proxy, not the historical whole-map survey.
++pub(super) fn ore_evidence(me: House, assets: &[Asset], now: u64) -> Option<OreEvidence> {
++    let mut bays: Vec<_> = assets.iter().filter(|a| a.ready && a.role == Role::Building(Item::Refinery)).collect();
++    bays.sort_unstable_by_key(|a| a.id);
++    let miner = assets.iter().filter(|a| a.role == Role::Truck).min_by_key(|a| a.id)?;
++    let from = Cell(miner.cell.0);
++    let z = zone(TypeRef(miner.ty))?;
++    let zone_id = client::get(from, z).ok()?;
++    if zone_id <= 0 || client::get(from, Prop::BridgeDeck) != Ok(0) { return None; }
++    let distance = |a: Cell, b: Cell| skylyn::ra2::l0::site_risk::cell_distance(xy(a), xy(b));
++    let bay = bays.iter().min_by_key(|a| (distance(from, Cell(a.cell.0)), a.id))?;
++    let raw = pages::<256>(Find::cells().near(Cell(bay.cell.0), 24*256)
++        .seen_by(me).where_prop(Prop::Ore, Op::Gt, 0), 1);
++    if raw.incomplete.is_some_and(|r| r != Incomplete::PageLimit) { return None; }
++    let mut complete = raw.incomplete.is_none() && bays.len() == 1;
++    let mut lower_stock = 0u32;
++    let mut haul = 0u32;
++    for h in raw.handles {
++        if client::budget_left() < 220_000 { complete = false; break; }
++        let c = Cell(h);
++        let (Ok(value), Ok(blocked), Ok(deck), Ok(zone)) = (client::get(c, Prop::Ore),
++            client::get(c, Prop::Obstructed), client::get(c, Prop::BridgeDeck), client::get(c, z))
++        else { complete = false; continue; };
++        if value <= 0 || blocked != 0 || deck != 0 || zone != zone_id { continue; }
++        let d = bays.iter().map(|a| distance(c, Cell(a.cell.0))).min()?;
++        if d <= 24 {
++            lower_stock = lower_stock.saturating_add(1);
++            haul = haul.saturating_add(d as u32);
++        }
++    }
++    Some(OreEvidence { at: now, bays: bays.iter().map(|a| a.id).collect(), lower_stock,
++        mean_distance: haul.checked_div(lower_stock).unwrap_or(0), complete })
++}
+ pub(super) fn district(
+     me: House,
+     assets: &[Asset],
+     auth: &Authority,
+     cash: i64,
+     plan_economy: bool,
++    shared_truck_quote: bool,
+ ) -> Option<District> {
+     let vehicle = vehicle(me)?;
+     let mut d = District {
+@@ -72,6 +112,7 @@
+         roster: None,
+         fields: BTreeMap::new(),
+         working: vec![],
++        ore: None,
+     };
+     let bays: Vec<_> = assets
+         .iter()
+@@ -82,8 +123,8 @@
+         return Some(d);
+     }
+     let trucks: Vec<_> = assets.iter().filter(|a| a.role == Role::Truck).collect();
+-    if plan_economy
+-        && (trucks.is_empty() || AUTONOMOUS && trucks.len() < bays.len() * 2 && cash >= 2500)
++    if plan_economy && !shared_truck_quote
++        && (trucks.is_empty() || AUTONOMOUS && trucks.len() < bays.len().saturating_mul(3) && cash >= 2500)
+         && vehicle == Line::Empty
+         && assets.iter().any(|a| {
+             a.role == Role::Building(Item::Weapons)
+--- a/src/core/gateway.rs
++++ b/src/core/gateway.rs
+@@ -59,6 +59,9 @@
+     Building,
+     Vehicle,
+     Infantry,
++    Defense,
++    Naval,
++    Aircraft,
+     Deployment(i64),
+ }
+ 
+@@ -139,6 +142,11 @@
+ 
+     pub fn pending(&self, scope: CommandScope) -> bool {
+         self.unresolved.contains_key(&scope)
++    }
++    /// Inspection only: the domain must provide current native evidence
++    /// before removing a retained irreversible attempt.
++    pub(crate) fn pending_attempt(&self, scope: CommandScope) -> Option<&Attempt<A>> {
++        self.unresolved.get(&scope).and_then(|id| self.last.get(id))
+     }
+ 
+     pub fn submit_guarded<G>(
+--- a/src/ra2/l0/opening.rs
++++ b/src/ra2/l0/opening.rs
+@@ -46,6 +46,10 @@
+     if flag(name, "IsBaseDefense")? || read(name, "BuildCat")?.eq_ignore_ascii_case("combat") {
+         return Some(Role::Other);
+     }
++    // An airfield can also provide radar (e.g. the American airfield).
++    // Preserve the producing role; the host projects radar independently.
++    let factory_name = read(name, "Factory")?.to_ascii_lowercase();
++    if factory_name == "aircrafttype" { return Some(Role::Building(Item::Aircraft)); }
+     if flag(name, "Radar")?
+         || read("AI", "BuildRadar")?
+             .split(',')
+@@ -59,8 +63,6 @@
+     {
+         return Some(Role::Building(Item::Tech));
+     }
+-    let factory_name = read(name, "Factory")?.to_ascii_lowercase();
+-    if factory_name == "aircrafttype" { return Some(Role::Building(Item::Aircraft)); }
+     if flag(name, "Naval")? && factory_name == "unittype" {
+         return Some(Role::Building(Item::Shipyard));
+     }
+--- a/src/ra2/runtime.rs
++++ b/src/ra2/runtime.rs
+@@ -16,6 +16,8 @@
+     pub role: Role,
+     pub cell: CellKey,
+     pub ready: bool,
++    /// Independent radar capability; an aircraft factory may also provide radar.
++    pub radar: bool,
+ }
+ #[derive(Clone, Copy, Debug)]
+ pub struct Offer {
+@@ -31,9 +33,36 @@
+     Ready(i64),
+     Contested,
+ }
++impl Line {
++    /// Native Queued is a count, not a boolean. Multiple queued products
++    /// cannot be attributed to this runtime's one outstanding purchase.
++    pub fn from_native(ty: i64, queued: i64, ready: i64) -> Self {
++        match (queued, ready, ty) {
++            (0, 0, 0) => Self::Empty,
++            (1, 0, t) if t != 0 => Self::Busy(t),
++            (1, 1, t) if t != 0 => Self::Ready(t),
++            _ => Self::Contested,
++        }
++    }
++}
++/// The three additional native queues. Unknown reads remain contested,
++/// never equivalent to an empty queue.
++#[derive(Clone, Copy, Debug)]
++pub struct AuxiliaryLines {
++    pub defense: Line,
++    pub naval: Line,
++    pub aircraft: Line,
++}
++impl Default for AuxiliaryLines {
++    fn default() -> Self {
++        Self { defense: Line::Contested, naval: Line::Contested, aircraft: Line::Contested }
++    }
++}
+ pub struct HostSnapshot {
+     pub stamp: crate::core::snapshot::SnapshotStamp,
+     pub own_handles: Vec<i64>,
++    pub own_types: Vec<(ActorId, i64)>,
++    pub auxiliary: AuxiliaryLines,
+     pub own_pages: u16,
+     pub autonomous: bool,
+     pub power: Option<i64>,
+@@ -84,10 +113,7 @@
+         match self {
+             Self::Deploy { .. } => Some(CommandScope::Deployment(actor.native)),
+             Self::Queue(_) | Self::Place(..) => Some(CommandScope::Building),
+-            Self::Train(_, Product::Infantry) | Self::Collect(_, Product::Infantry) => {
+-                Some(CommandScope::Infantry)
+-            }
+-            Self::Train(..) | Self::Collect(..) => Some(CommandScope::Vehicle),
++            Self::Train(_, kind) | Self::Collect(_, kind) => Some(kind.scope()),
+             _ => None,
+         }
+     }
+@@ -117,6 +143,7 @@
+     earned: i32,
+     wallet: Option<i64>,
+     last_combat: Option<(Tick, usize, usize)>,
++    ore: Option<service::OreEvidence>,
+     director: front::Director,
+     service: service::Service,
+     l2: Coordinator<Order>,
+@@ -168,6 +195,7 @@
+             earned: 0,
+             wallet: None,
+             last_combat: None,
++            ore: None,
+             director: Default::default(),
+             service: Default::default(),
+             l2: Coordinator::default(),
+@@ -203,6 +231,25 @@
+             .saturating_add(self.service.reserved())
+     }
+ 
++    /// Native Ready releases debt before this callback's spending pass, but
++    /// never certifies a delivery. The writer and planner see the same bound.
++    pub fn committed_for(&self, f: &HostSnapshot) -> i64 {
++        self.job.filter(|j| matches!(j.command, Order::Queue(ty)
++            if !j.paid && f.line != Line::Ready(ty)))
++            .map_or(0, |j| j.cost).saturating_add(self.service.reserved_for(f))
++    }
++
++    /// A restored Gateway can retain an unpaid native purchase without its
++    /// original quote. Unknown debt is not zero. Reconcile paid evidence
++    /// before spending again; mining and tactical duties remain independent.
++    fn spending_quarantined(&self) -> bool {
++        (self.job.is_none() && self.gateway.pending_attempt(CommandScope::Building)
++            .is_some_and(|a| matches!(a.action, Order::Queue(_))))
++            || [CommandScope::Vehicle, CommandScope::Infantry, CommandScope::Naval, CommandScope::Aircraft]
++                .into_iter().any(|scope| !self.service.has_lane(scope)
++                    && self.gateway.pending_attempt(scope).is_some_and(|a| matches!(a.action, Order::Train(..))))
++    }
++
+     pub fn needs_offers(&self, assets: &[Asset]) -> bool {
+         self.idle()
+             && !self.service.purchase_pending()
+@@ -211,6 +258,17 @@
+                 .take(4)
+                 .any(|s| !assets.iter().any(|a| a.role == Role::Building(s.item)))
+     }
++    pub fn needs_ore_survey(&self, assets: &[Asset], now: Tick) -> bool {
++        let bays = service::bay_ids(assets);
++        !bays.is_empty() && self.ore.as_ref().is_none_or(|s| {
++            s.bays != bays || now.saturating_sub(s.at) >= 300
++        })
++    }
++    fn ore_evidence(&self, f: &HostSnapshot) -> Option<&service::OreEvidence> {
++        self.ore.as_ref().filter(|s| {
++            f.now >= s.at && f.now - s.at < 300 && s.bays == service::bay_ids(&f.assets)
++        })
++    }
+     pub fn idle(&self) -> bool {
+         self.job.is_none()
+     }
+@@ -228,8 +286,8 @@
+             if crate::core::migration_trace::enabled(f.now) {
+                 use crate::core::migration_trace::{emit, TraceSink};
+                 emit(self.session, f.now, "input", format_args!(
+-                    "cash={} line={:?} assets={:?} offers={:?} epoch={} autonomous={} own_pages={} own_handles={:?}",
+-                    f.cash, f.line, f.assets, f.offers, f.auth.epoch, f.autonomous,
++                    "cash={} line={:?} auxiliary={:?} assets={:?} offers={:?} epoch={} autonomous={} own_pages={} own_handles={:?}",
++                    f.cash, f.line, f.auxiliary, f.assets, f.offers, f.auth.epoch, f.autonomous,
+                     f.own_pages, f.own_handles
+                 ));
+                 let mut traced = TraceSink { inner: sink, stream: self.session, tick: f.now };
+@@ -260,6 +318,11 @@
+                 .saturating_add(f.cash.saturating_sub(previous).clamp(0, i32::MAX as i64) as i32);
+         }
+         self.income.sample(f.now, self.earned);
++        if let Some(s) = f.district.as_ref().and_then(|d| d.ore.as_ref()) {
++            if s.at == f.now && s.bays == service::bay_ids(&f.assets) {
++                self.ore = Some(s.clone());
++            }
++        }
+         let count = |role| {
+             f.assets
+                 .iter()
+@@ -306,6 +369,11 @@
+                 ..Default::default()
+             },
+         );
++        if f.autonomous && f.auth.epoch == self.grant && f.now >= self.started
++            && self.last.is_none_or(|last| f.now >= last)
++        {
++            self.service.observe_paid(f);
++        }
+         let result = self.step(f, sink);
+         // Native v4: build::spend precedes fill_lines, which receives the
+         // remaining budget. The existing committed() includes a newly sent
+@@ -373,7 +441,33 @@
+         if f.now == u64::MAX {
+             return Report::Stopped("opening deadline");
+         }
+-        if let Some(j) = self.job {
++        if let Some(mut j) = self.job {
++            // A house-wide Ready product remains paid even if its original
++            // lease anchor was destroyed or its lease expired. Re-anchor
++            // only a known Queue job, never an uncertain accepted Place.
++            if f.autonomous && let Order::Queue(ty) = j.command
++                && f.line == Line::Ready(ty)
++            {
++                j.paid = true;
++                self.job = Some(j);
++                self.gateway.effect(CommandScope::Building, j.id, &j.command, f.now);
++                let valid = f.assets.iter().any(|a| a.id == j.source.id && a.ty == j.source.ty
++                    && a.cell == j.source.cell && a.ready && a.role == Role::Yard)
++                    && self.l2.permits(j.id, j.source.id, Domain::Production, &f.auth, f.now);
++                if !valid {
++                    self.l2.cancel(j.id);
++                    let Some(yard) = f.assets.iter().filter(|a| a.ready && a.role == Role::Yard
++                        && f.auth.permits(a.id, Domain::Production)).min_by_key(|a| a.id).copied()
++                    else { return Report::Waiting; };
++                    let Ok(id) = self.l2.assign(TaskSpec {
++                        actor: yard.id, domain: Domain::Production, goal: j.command,
++                        claims: vec![Resource::Shared("house.building".into())],
++                        deadline: f.now.saturating_add(3600), no_progress_limit: 3600,
++                    }, &f.auth, f.now) else { return Report::Waiting; };
++                    j = Job { id, source: yard, ..j };
++                    self.job = Some(j);
++                }
++            }
+             let src = f.assets.iter().find(|a| a.id == j.source.id);
+             let unchanged = src.is_some_and(|a| a.ty == j.source.ty && a.cell == j.source.cell);
+             let elapsed = f.now - j.sent;
+@@ -406,6 +500,17 @@
+                     }
+                 }
+                 Order::Queue(ty) | Order::Place(ty, _) => {
++                    if f.autonomous && matches!(j.command, Order::Place(..)) && f.line == Line::Empty
++                        && f.assets.iter().filter(|a| a.ty == ty && a.ready).count() > j.prior
++                    {
++                        if self.l2.permits(j.id, j.source.id, Domain::Production, &f.auth, f.now) {
++                            return self.finish(j, f.now);
++                        }
++                        self.gateway.effect(CommandScope::Building, j.id, &j.command, f.now);
++                        self.l2.cancel(j.id);
++                        self.job = None;
++                        return Report::Observed;
++                    }
+                     if !unchanged
+                         || !src.is_some_and(|a| a.ready && a.role == Role::Yard)
+                         || (!f.autonomous && f.assets.iter().filter(|a| a.role == Role::Yard).count() != 1)
+@@ -413,6 +518,11 @@
+                             .l2
+                             .permits(j.id, j.source.id, Domain::Production, &f.auth, f.now)
+                     {
++                        if f.autonomous {
++                            // Preserve the known job and any uncertain debt. Other
++                            // categories can continue; a later Ready may re-anchor it.
++                            return Report::Waiting;
++                        }
+                         return Report::Stopped("construction authority lost or expired");
+                     }
+                     if matches!(j.command, Order::Place(..)) {
+@@ -422,6 +532,7 @@
+                             return self.finish(j, f.now);
+                         }
+                         if elapsed >= 600 {
++                            if f.autonomous { return Report::Waiting; }
+                             return Report::Stopped("placement unconfirmed");
+                         }
+                     }
+@@ -463,6 +574,7 @@
+                                 return result;
+                             }
+                         }
++                        _ if f.autonomous => return Report::Waiting,
+                         _ => return Report::Stopped("building queue changed"),
+                     }
+                 }
+@@ -473,11 +585,52 @@
+             return Report::Waiting;
+         }
+         if self.gateway.pending(CommandScope::Building) {
++            if f.autonomous {
++                // A restored Gateway has no live lease. Match a Ready product
++                // to its exact old Queue and create a new authorized lease.
++                let old = self.gateway.pending_attempt(CommandScope::Building)
++                    .map(|a| (a.task, a.action, a.tick));
++                if let Some((old_task, Order::Queue(ty), sent)) = old
++                    && f.now > sent && f.line == Line::Ready(ty)
++                    && let Some(source) = f.assets.iter().filter(|a| a.ready && a.role == Role::Yard
++                        && f.auth.permits(a.id, Domain::Production)).min_by_key(|a| a.id).copied()
++                    && let Ok(id) = self.l2.assign(TaskSpec {
++                        actor: source.id, domain: Domain::Production, goal: Order::Queue(ty),
++                        claims: vec![Resource::Shared("house.building".into())],
++                        deadline: f.now.saturating_add(3600), no_progress_limit: 3600,
++                    }, &f.auth, f.now)
++                {
++                    if self.gateway.effect(CommandScope::Building, old_task, &Order::Queue(ty), f.now) {
++                        self.job = Some(Job { id, source, cost: 0, paid: true,
++                            prior: f.assets.iter().filter(|a| a.ty == ty && a.ready).count(),
++                            command: Order::Queue(ty), sent: f.now });
++                    } else { self.l2.cancel(id); }
++                }
++                return Report::Waiting;
++            }
+             return Report::Complete;
+         }
+         if f.line != Line::Empty {
+-            return if f.autonomous { Report::Waiting }
+-                else { Report::Stopped("existing queue reserved for player") };
++            if f.autonomous {
++                // A paid product may outlive a Runtime even after its Queue
++                // was reconciled. Adopt only in the exclusive Bot seat and
++                // only when no unresolved native Building attempt remains.
++                if let Line::Ready(ty) = f.line
++                    && let Some(source) = f.assets.iter().filter(|a| a.ready && a.role == Role::Yard
++                        && f.auth.permits(a.id, Domain::Production)).min_by_key(|a| a.id).copied()
++                    && let Ok(id) = self.l2.assign(TaskSpec {
++                        actor: source.id, domain: Domain::Production, goal: Order::Queue(ty),
++                        claims: vec![Resource::Shared("house.building".into())],
++                        deadline: f.now.saturating_add(3600), no_progress_limit: 3600,
++                    }, &f.auth, f.now)
++                {
++                    self.job = Some(Job { id, source, cost: 0, paid: true,
++                        prior: f.assets.iter().filter(|a| a.ty == ty && a.ready).count(),
++                        command: Order::Queue(ty), sent: f.now });
++                }
++                return Report::Waiting;
++            }
++            return Report::Stopped("existing queue reserved for player");
+         }
+         let mut yards = f.assets.iter().filter(|a| a.role == Role::Yard
+             && (!f.autonomous || (a.ready && f.auth.permits(a.id, Domain::Production))));
+@@ -485,7 +638,7 @@
+             if !f.autonomous && yards.next().is_some() {
+                 return Report::Stopped("multiple yards require explicit assignment");
+             }
+-            if !yard.ready {
++            if !yard.ready || (f.autonomous && self.spending_quarantined()) {
+                 return Report::Waiting;
+             }
+             let offer = if f.autonomous {
+@@ -614,21 +767,46 @@
+             Item::IndustrialPlant, Item::RobotControl, Item::SpySatellite, Item::CloningVats];
+         let owned = BuildPlanOwnedCounts {
+             power:n(Item::Power), refinery:bays, barracks:n(Item::Barracks),
+-            weapons:n(Item::Weapons), aircraft:n(Item::Aircraft), radar:n(Item::Radar),
++            weapons:n(Item::Weapons), aircraft:n(Item::Aircraft),
++            radar:f.assets.iter().filter(|a| a.radar || a.role == Role::Building(Item::Radar)).count(),
+             tech:n(Item::Tech), repair:n(Item::Repair), purifier:n(Item::Purifier),
+             industrial_plant:n(Item::IndustrialPlant), robot_control:n(Item::RobotControl),
+             spy_satellite:n(Item::SpySatellite), cloning_vats:n(Item::CloningVats),
+             ..Default::default()
+         };
++        let ore = self.ore_evidence(f);
++        // A lower bound on mineral stock cannot prove that every mineral
++        // tile is served. The legacy max-per-bay cap can prove this gate.
++        let served = trucks >= super::l0::ore::HARVESTERS_PER_BAY.saturating_mul(bays.max(1));
++        // Original investment requires real demand plus funding and either
++        // sustained bay queues or long-haul evidence. Only the long-haul
++        // branch can be projected here, and only as a conservative lower bound.
++        let line_price = f.district.as_ref().and_then(|d| d.roster.as_ref())
++            .and_then(|r| r.choices.iter().filter(|c| c.kind == Product::Armor && c.cost > 0)
++                .map(|c| c.cost).min());
++        let paid_bay = line_price.is_some_and(|p| f.offers.iter().any(|o| o.item == Item::Refinery
++            && o.cost > 0 && i64::from(free) >= o.cost.saturating_add(p.saturating_mul(2))));
++        let extra_bay = ore.is_some_and(|s| s.complete && s.mean_distance >= 14
++            && s.targets(bays).refineries > bays && trucks >= bays.saturating_mul(3))
++            && bays > 0 && owned.barracks > 0 && owned.weapons > 0
++            && f.power.is_some_and(|p| p >= 0) && fighters >= 4
++            && self.last_combat.is_some_and(|(at, _, raids)| f.now.saturating_sub(at) <= 180 && raids == 0)
++            && !self.strategy.recovering_income() && !self.strategy.recovering_under_fire()
++            // Wallet-delta income is not measured native income. Require the
++            // original paid-capacity alternative until that counter exists.
++            && paid_bay;
+         let context = BuildPlanContext {
+             admitted_items:&admitted, free, income_rate:income,
+             yards:f.assets.iter().filter(|a| a.role == Role::Yard && a.ready).count(),
+             refineries:bays, harvesters:trucks, alternate_income:false,
+-            harvesters_served:trucks>0 && trucks<=bays.saturating_mul(3),
+-            fighters, can_replace_units:false, superweapons_enabled:false,
++            harvesters_served:trucks>0 && served,
++            fighters, can_replace_units:f.assets.iter().any(|a| a.ready && a.role == Role::Building(Item::Weapons))
++                && f.assets.iter().any(|a| a.ready && a.role == Role::Building(Item::Barracks)),
++            superweapons_enabled:false,
+             local_enemies_near_base:0,
+-            // Extra capacity requires evidence not yet projected by the host.
+-            targets:BuildPlanTargets {refineries:bays.max(1), barracks:owned.barracks.max(1),
++            // Only the gated ore-driven refinery branch is projected. Other
++            // capacity investments still need native workload and cost facts.
++            targets:BuildPlanTargets {refineries:bays.saturating_add(usize::from(extra_bay)).max(1), barracks:owned.barracks.max(1),
+                 weapons:owned.weapons.max(1), repair:owned.repair.max(1), aircraft:owned.aircraft.max(1)},
+             owned,
+         };
+--- a/src/ra2/runtime/reinforce.rs
++++ b/src/ra2/runtime/reinforce.rs
+@@ -9,12 +9,16 @@
+     Miner,
+     Infantry,
+     Armor,
++    Naval,
++    Aircraft,
+ }
+ impl Product {
+     pub fn factory(self) -> Item {
+         match self {
+             Self::Infantry => Item::Barracks,
+-            _ => Item::Weapons,
++            Self::Naval => Item::Shipyard,
++            Self::Aircraft => Item::Aircraft,
++            Self::Miner | Self::Armor => Item::Weapons,
+         }
+     }
+     pub(super) fn producer(self, f: &HostSnapshot) -> Option<Asset> {
+@@ -33,10 +37,29 @@
+                 .then_some(*a)
+         }
+     }
++    pub fn scope(self) -> crate::core::CommandScope {
++        use crate::core::CommandScope::*;
++        match self {
++            Self::Infantry => Infantry,
++            Self::Naval => Naval,
++            Self::Aircraft => Aircraft,
++            Self::Miner | Self::Armor => Vehicle,
++        }
++    }
++    pub fn native_take_index(self) -> i64 {
++        match self {
++            Self::Infantry => 2,
++            Self::Miner | Self::Armor => 3,
++            Self::Naval => 4,
++            Self::Aircraft => 5,
++        }
++    }
+     pub fn line(self) -> &'static str {
+         match self {
+             Self::Infantry => "house.infantry",
+-            _ => "house.vehicle",
++            Self::Naval => "house.naval",
++            Self::Aircraft => "house.aircraft",
++            Self::Miner | Self::Armor => "house.vehicle",
+         }
+     }
+ }
+@@ -90,9 +113,9 @@
+         };
+         self.choices
+             .iter()
+-            .filter(|c| c.cost > 0 && c.cost <= available && c.kind != Product::Miner)
++            .filter(|c| c.cost > 0 && c.cost <= available && matches!(c.kind, Product::Infantry | Product::Armor))
+             .filter_map(|c| {
+-                if district.line(c.kind) != Line::Empty {
++                if district.line(f, c.kind) != Line::Empty {
+                     return None;
+                 }
+                 let a = c.kind.producer(f)?;
+--- a/src/ra2/runtime/service.rs
++++ b/src/ra2/runtime/service.rs
+@@ -15,15 +15,40 @@
+     pub haul: i32,
+     pub workers: usize,
+ }
++/// A bounded positive observation of nearby ore. The native SDK exposes
++/// currency value, not growth stage; one positive tile proves at least one
++/// stage. Do not use this lower bound as a complete map stock measurement.
++#[derive(Clone, Debug)]
++pub struct OreEvidence {
++    pub at: Tick,
++    pub bays: Vec<ActorId>,
++    pub lower_stock: u32,
++    pub mean_distance: u32,
++    pub complete: bool,
++}
++impl OreEvidence {
++    pub fn targets(&self, bays: usize) -> crate::ra2::l0::ore::Targets {
++        // A sample mean is not the stage-weighted native haul mean. Use
++        // the distance-neutral formula for the provable stock lower bound.
++        crate::ra2::l0::ore::targets(self.lower_stock, 0, bays)
++    }
++}
++pub(super) fn bay_ids(assets: &[Asset]) -> Vec<ActorId> {
++    let mut bays: Vec<_> = assets.iter().filter(|a| a.ready && a.role == Role::Building(Item::Refinery))
++        .map(|a| a.id).collect();
++    bays.sort_unstable();
++    bays
++}
+ pub struct District {
+     pub vehicle: Line,
+     pub roster: Option<Roster>,
+     pub truck: Option<(i64, i64)>,
+     pub fields: BTreeMap<ActorId, ((u16, u16), Vec<Field>)>,
+     pub working: Vec<ActorId>,
++    pub ore: Option<OreEvidence>,
+ }
+ struct Purchase {
+-    before: BTreeSet<i64>,
++    before: BTreeSet<ActorId>,
+     cost: i64,
+     kind: Product,
+     task: TaskId,
+@@ -41,11 +66,12 @@
+     retry: Tick,
+ }
+ impl District {
+-    pub(super) fn line(&self, product: Product) -> Line {
+-        if product == Product::Infantry {
+-            self.roster.as_ref().map_or(Line::Contested, |r| r.infantry)
+-        } else {
+-            self.vehicle
++    pub(super) fn line(&self, f: &HostSnapshot, product: Product) -> Line {
++        match product {
++            Product::Infantry => self.roster.as_ref().map_or(Line::Contested, |r| r.infantry),
++            Product::Miner | Product::Armor => self.vehicle,
++            Product::Naval => f.auxiliary.naval,
++            Product::Aircraft => f.auxiliary.aircraft,
+         }
+     }
+ }
+@@ -56,6 +82,24 @@
+             .filter(|p| !p.paid)
+             .map(|p| p.cost)
+             .fold(0, i64::saturating_add)
++    }
++
++    pub(super) fn reserved_for(&self, f: &HostSnapshot) -> i64 {
++        self.purchases_by_lane.values().filter(|p| !p.paid && !f.district.as_ref()
++            .is_some_and(|d| d.line(f, p.kind) == Line::Ready(p.ty)))
++            .map(|p| p.cost).fold(0, i64::saturating_add)
++    }
++
++    pub(super) fn observe_paid(&mut self, f: &HostSnapshot) {
++        if let Some(d) = &f.district {
++            for p in self.purchases_by_lane.values_mut() {
++                if d.line(f, p.kind) == Line::Ready(p.ty) { p.paid = true; }
++            }
++        }
++    }
++
++    pub(super) fn has_lane(&self, scope: CommandScope) -> bool {
++        self.purchases_by_lane.contains_key(&scope)
+     }
+ 
+     pub(super) fn purchase_pending(&self) -> bool {
+@@ -94,36 +138,52 @@
+         if expired && !f.autonomous {
+             return Report::Stopped("harvest mission unconfirmed");
+         }
+-        for scope in [CommandScope::Vehicle, CommandScope::Infantry] {
++        for scope in [CommandScope::Vehicle, CommandScope::Infantry,
++            CommandScope::Naval, CommandScope::Aircraft] {
+             let Some(mut p) = self.service.purchases_by_lane.remove(&scope) else {
+                 continue;
+             };
+-            let line = d.line(p.kind);
+-            let valid =
++            let line = d.line(f, p.kind);
++            let mut valid =
+                 f.assets.iter().any(|a| {
+                     a.ready && a.id == p.source.id && a.ty == p.source.ty && a.cell == p.source.cell
+                 }) && self
+                     .l2
+                     .permits(p.task, p.source.id, Domain::Production, &f.auth, f.now);
+-            let arrived = if p.kind == Product::Miner {
+-                miners().any(|m| m.ty == p.ty && !p.before.contains(&m.id.native))
+-            } else {
+-                d.roster.as_ref().is_some_and(|r| {
+-                    r.mobile.iter().any(|(id, ty, kind)| {
+-                        *ty == p.ty && *kind == p.kind && !p.before.contains(&id.native)
+-                    })
+-                })
+-            };
++            // The identity ledger covers all own objects, including aircraft
++            // and ships not admitted to the ground-combat roster.
++            let arrived = f.own_types.iter().any(|(id, ty)| *ty == p.ty && !p.before.contains(id));
+             let action = if p.taken {
+                 Order::Collect(p.ty, p.kind)
+             } else {
+                 Order::Train(p.ty, p.kind)
+             };
+-            if valid && line == Line::Empty && arrived {
++            if (f.autonomous || valid) && line == Line::Empty && arrived {
++                // This is an observed house effect, not proof of causal credit.
+                 self.gateway.effect(scope, p.task, &action, f.now);
+-                self.l2.observe(p.task, Evidence::Satisfied, f.now);
++                if valid { self.l2.observe(p.task, Evidence::Satisfied, f.now); }
++                else { self.l2.cancel(p.task); }
+                 settled = true;
+                 continue;
++            }
++            if line == Line::Ready(p.ty) && !p.taken && f.autonomous {
++                p.paid = true;
++                self.gateway.effect(scope, p.task, &action, f.now);
++                if !valid {
++                    self.l2.cancel(p.task);
++                    if let Some(source) = p.kind.producer(f) {
++                        if let Ok(task) = self.l2.assign(TaskSpec {
++                            actor: source.id, domain: Domain::Production,
++                            goal: Order::Collect(p.ty, p.kind),
++                            claims: vec![Resource::Shared(p.kind.line().into())],
++                            deadline: f.now.saturating_add(3600), no_progress_limit: 3600,
++                        }, &f.auth, f.now) {
++                            p.source = source;
++                            p.task = task;
++                            valid = true;
++                        }
++                    }
++                }
+             }
+             if valid && line == Line::Ready(p.ty) && !p.taken {
+                 self.gateway.effect(scope, p.task, &action, f.now);
+@@ -151,23 +211,79 @@
+             };
+             if valid && waiting {
+                 self.service.purchases_by_lane.insert(scope, p);
++            } else if f.autonomous {
++                // Unknown native effects cannot be cleared by a clock. Keep
++                // the obligation and scope, but let unrelated categories run.
++                self.gateway.time_out(scope);
++                if !valid { self.l2.cancel(p.task); }
++                self.service.purchases_by_lane.insert(scope, p);
+             } else {
+                 self.gateway.time_out(scope);
+                 self.l2.cancel(p.task);
+-                if !f.autonomous {
+-                    return Report::Stopped("mobile production changed or timed out");
++                return Report::Stopped("mobile production changed or timed out");
++            }
++        }
++        // Native mobile delivery is separate from strategic purchasing.
++        // Only an exclusively autonomous seat may adopt an already paid
++        // aircraft/ship. Never seize player work or an unresolved old attempt.
++        if f.autonomous {
++            for kind in [Product::Miner, Product::Armor, Product::Infantry, Product::Naval, Product::Aircraft] {
++                let scope = kind.scope();
++                if self.service.purchases_by_lane.contains_key(&scope) { continue; }
++                let Line::Ready(ty) = d.line(f, kind) else { continue; };
++                let old = self.gateway.pending_attempt(scope).map(|a| (a.task, a.action, a.tick));
++                let recovering = old.is_some_and(|(_, action, sent)|
++                    action == Order::Train(ty, kind) && f.now > sent);
++                if old.is_some() && !recovering { continue; }
++                if !recovering && !matches!(kind, Product::Naval | Product::Aircraft) { continue; }
++                let Some(source) = kind.producer(f) else { continue; };
++                let goal = Order::Collect(ty, kind);
++                let Ok(task) = self.l2.assign(TaskSpec {
++                    actor: source.id, domain: Domain::Production, goal,
++                    claims: vec![Resource::Shared(kind.line().into())],
++                    deadline: f.now.saturating_add(3600), no_progress_limit: 3600,
++                }, &f.auth, f.now) else { continue; };
++                if let Some((old_task, action, _)) = old {
++                    if !self.gateway.effect(scope, old_task, &action, f.now) {
++                        self.l2.cancel(task);
++                        continue;
++                    }
+                 }
++                let result = self.issue_service(f, task, goal, sink);
++                if result == Report::Submitted {
++                    self.service.purchases_by_lane.insert(scope, Purchase {
++                        before: f.own_types.iter().map(|(id, _)| *id).collect(),
++                        cost: 0, kind, task, source, ty, sent: f.now, taken: true, paid: true,
++                    });
++                    return result;
++                }
++                if recovering {
++                    // A rejected Collect did not consume the paid product;
++                    // retain a fresh lease and retry after the Gateway interval.
++                    self.service.purchases_by_lane.insert(scope, Purchase {
++                        before: f.own_types.iter().map(|(id, _)| *id).collect(),
++                        cost: 0, kind, task, source, ty, sent: f.now, taken: false, paid: true,
++                    });
++                    return Report::Waiting;
++                }
++                self.l2.cancel(task);
+             }
+         }
+         if active(Role::Building(Item::Refinery)).next().is_none() {
+             return Report::Waiting;
+         }
+-        // Restore only a missing ordinary truck. Never purchase against a partial count.
++        // Last-miner recovery is mandatory. Extra trucks use the existing
++        // ore target when positive evidence warrants it; an incomplete
++        // survey is not evidence that the previous opening floor is too high.
++        let bays = active(Role::Building(Item::Refinery)).count();
++        let fallback = bays.saturating_mul(2);
++        let target = self.ore_evidence(f).map_or(fallback, |s| {
++            s.targets(bays).harvesters.max(fallback)
++        });
+         if (miners().next().is_none()
+-            || f.autonomous
+-                && miners().count() < active(Role::Building(Item::Refinery)).count() * 2
+-                && f.cash >= 2500)
++            || f.autonomous && miners().count() < target && f.cash >= 2500)
+             && f.now >= self.service.retry
++            && !self.spending_quarantined()
+             && (f.autonomous || !self.service.purchase_pending())
+             && (f.autonomous || self.service.purchases < 2)
+             && !self.gateway.pending(CommandScope::Vehicle)
+@@ -217,6 +333,7 @@
+         }
+         if (f.autonomous || self.idle())
+             && f.now >= self.service.retry
++            && !self.spending_quarantined()
+             && (f.autonomous || !self.service.purchase_pending())
+             && miners().next().is_some()
+             && (f.autonomous || super::BUILD_PLAN_STEPS
+@@ -263,7 +380,7 @@
+             return Report::Stopped("production lease unavailable");
+         };
+         let scope = goal.scope(source.id).unwrap();
+-        let before = f.own_handles.iter().copied().collect();
++        let before = f.own_types.iter().map(|(id, _)| *id).collect();
+         let result = self.issue_service(f, task, goal, sink);
+         if result == Report::Submitted {
+             self.service.purchases_by_lane.insert(
+--- a/tests/runtime_production_lanes.rs
++++ b/tests/runtime_production_lanes.rs
+@@ -4,9 +4,9 @@
+         CellKey,
+         l0::plan_policy::BuildPlanItem as Item,
+         runtime::{
+-            Asset, HostSnapshot, Line, Order, Role, Runtime,
++            Asset, AuxiliaryLines, HostSnapshot, Line, Order, Role, Runtime,
+             reinforce::{Candidate, Product, Roster},
+-            service::District,
++            service::{District, OreEvidence},
+         },
+     },
+ };
+@@ -34,6 +34,7 @@
+             role,
+             cell: CellKey(n),
+             ready: true,
++            radar: false,
+         }
+     })
+     .collect();
+@@ -49,6 +50,8 @@
+         },
+         own_handles: assets.iter().map(|a| a.id.native).collect(),
+         own_pages: 1,
++        own_types: assets.iter().map(|a| (a.id, a.ty)).collect(),
++        auxiliary: AuxiliaryLines::default(),
+         autonomous: true,
+         power: Some(100),
+         now: 1,
+@@ -64,6 +67,7 @@
+             truck: None,
+             fields: Default::default(),
+             working: vec![],
++            ore: None,
+             roster: Some(Roster {
+                 infantry: Line::Empty,
+                 mobile: vec![],
+@@ -217,3 +221,273 @@
+     runtime.advance(&f,&mut orders);
+     assert_eq!(orders.0,[Order::Queue(81)]);
+ }
++
++fn add_asset(f: &mut HostSnapshot, n: i64, role: Role) -> ActorId {
++    let id = ActorId { session: 1, native: n, incarnation: n as u64 };
++    f.assets.push(Asset { id, ty: n, role, cell: CellKey(n), ready: true, radar: false });
++    f.own_handles.push(n);
++    f.own_types.push((id, n));
++    f.auth.allowed.insert((id, Domain::Production));
++    id
++}
++fn remove_asset(f: &mut HostSnapshot, id: ActorId) {
++    f.assets.retain(|a| a.id != id);
++    f.own_handles.retain(|n| *n != id.native);
++    f.own_types.retain(|(actor, _)| *actor != id);
++    f.auth.allowed.remove(&(id, Domain::Production));
++}
++fn advance_tick(f: &mut HostSnapshot, elapsed: u64) {
++    f.now += elapsed;
++    f.stamp.tick = f.now;
++    f.stamp.revision += 1;
++}
++
++#[test]
++fn native_queue_count_is_not_boolean() {
++    assert_eq!(Line::from_native(0, 0, 0), Line::Empty);
++    assert_eq!(Line::from_native(50, 1, 0), Line::Busy(50));
++    assert_eq!(Line::from_native(50, 1, 1), Line::Ready(50));
++    assert_eq!(Line::from_native(50, 2, 1), Line::Contested);
++    assert_eq!(Line::from_native(0, 1, 1), Line::Contested);
++    assert_eq!(Product::Naval.native_take_index(), 4);
++    assert_eq!(Product::Aircraft.native_take_index(), 5);
++    assert_ne!(Product::Naval.scope(), Product::Aircraft.scope());
++    assert_ne!(Product::Armor.scope(), Product::Naval.scope());
++}
++
++#[test]
++fn autonomous_collects_paid_ship_and_plane_on_separate_scopes_without_purchase() {
++    let mut f = census(0);
++    add_asset(&mut f, 20, Role::Building(Item::Shipyard));
++    add_asset(&mut f, 21, Role::Building(Item::Aircraft));
++    f.auxiliary.naval = Line::Ready(90);
++    f.auxiliary.aircraft = Line::Ready(91);
++    let mut runtime = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    runtime.advance(&f, &mut orders);
++    advance_tick(&mut f, 15);
++    runtime.advance(&f, &mut orders);
++    advance_tick(&mut f, 15);
++    runtime.advance(&f, &mut orders);
++    assert_eq!(orders.0, [Order::Collect(90, Product::Naval), Order::Collect(91, Product::Aircraft)]);
++    assert_eq!(runtime.committed(), 0);
++    // Observe native ship delivery outside the ground roster, then a new
++    // independently prepared ship. No duplicate Collect while Ready persists.
++    advance_tick(&mut f, 15);
++    let arrived = ActorId { session: 1, native: 100, incarnation: 100 };
++    f.own_types.push((arrived, 90));
++    f.own_handles.push(100);
++    f.auxiliary.naval = Line::Empty;
++    runtime.advance(&f, &mut orders);
++    advance_tick(&mut f, 15);
++    f.auxiliary.naval = Line::Ready(92);
++    runtime.advance(&f, &mut orders);
++    assert_eq!(orders.0.last(), Some(&Order::Collect(92, Product::Naval)));
++}
++
++#[test]
++fn copilot_does_not_adopt_extra_paid_products() {
++    let mut f = census(0);
++    add_asset(&mut f, 20, Role::Building(Item::Shipyard));
++    add_asset(&mut f, 21, Role::Building(Item::Aircraft));
++    f.auxiliary.naval = Line::Ready(90);
++    f.auxiliary.aircraft = Line::Ready(91);
++    f.autonomous = false;
++    let mut runtime = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    runtime.advance(&f, &mut orders);
++    assert!(orders.0.is_empty());
++}
++
++#[test]
++fn paid_building_reanchors_to_an_authorized_surviving_yard() {
++    let mut f = census(5000);
++    f.district = None;
++    f.offers.push(skylyn::ra2::runtime::Offer { item: Item::Radar, product: 80, cost: 2000, power: -50 });
++    let mut runtime = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    runtime.advance(&f, &mut orders);
++    let old = f.assets[0].id;
++    remove_asset(&mut f, old);
++    let replacement = add_asset(&mut f, 22, Role::Yard);
++    advance_tick(&mut f, 15);
++    f.line = Line::Ready(80);
++    f.site = None;
++    runtime.advance(&f, &mut orders);
++    assert_eq!(runtime.placing(), Some((replacement, 80)));
++    assert_eq!(runtime.committed(), 0);
++    advance_tick(&mut f, 15);
++    f.site = Some(CellKey(99));
++    runtime.advance(&f, &mut orders);
++    assert_eq!(orders.0, [Order::Queue(80), Order::Place(80, CellKey(99))]);
++}
++
++#[test]
++fn paid_mobile_reanchors_after_factory_loss() {
++    let mut f = census(2700);
++    let mut runtime = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    runtime.advance(&f, &mut orders);
++    let old = f.assets.iter().find(|a| a.role == Role::Building(Item::Weapons)).unwrap().id;
++    remove_asset(&mut f, old);
++    add_asset(&mut f, 22, Role::Building(Item::Weapons));
++    advance_tick(&mut f, 15);
++    f.district.as_mut().unwrap().vehicle = Line::Ready(70);
++    runtime.advance(&f, &mut orders);
++    assert_eq!(orders.0, [Order::Train(70, Product::Armor), Order::Collect(70, Product::Armor)]);
++    assert_eq!(runtime.committed(), 0);
++}
++
++#[test]
++fn uncertain_empty_queue_never_reissues_or_terminates_other_bot_work() {
++    let mut f = census(2700);
++    let mut runtime = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    runtime.advance(&f, &mut orders);
++    advance_tick(&mut f, 200);
++    // No observed native effect; keep the vehicle job and debt, but infantry
++    // is independent and may be purchased as funds permit.
++    let result = runtime.advance(&f, &mut orders);
++    assert!(!matches!(result, skylyn::ra2::runtime::Report::Stopped(_)));
++    assert_eq!(orders.0.iter().filter(|o| **o == Order::Train(70, Product::Armor)).count(), 1);
++    assert_eq!(runtime.committed(), 1100);
++}
++
++#[test]
++fn ore_lower_bound_can_raise_miner_target_and_expires_after_300_ticks() {
++    let mut f = census(5000);
++    add_asset(&mut f, 25, Role::Truck);
++    let bays = f.assets.iter().filter(|a| a.role == Role::Building(Item::Refinery)).map(|a| a.id).collect();
++    let ore = OreEvidence { at: f.now, bays, lower_stock: 160, mean_distance: 24, complete: false };
++    assert_eq!(ore.targets(1).harvesters, 3);
++    let d = f.district.as_mut().unwrap();
++    d.truck = Some((95, 1200));
++    d.ore = Some(ore);
++    let mut runtime = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    runtime.advance(&f, &mut orders);
++    assert_eq!(orders.0, [Order::Train(95, Product::Miner)]);
++    assert!(!runtime.needs_ore_survey(&f.assets, f.now));
++    assert!(runtime.needs_ore_survey(&f.assets, f.now + 300));
++    add_asset(&mut f, 26, Role::Building(Item::Refinery));
++    assert!(runtime.needs_ore_survey(&f.assets, f.now));
++}
++
++#[test]
++fn radar_airfield_retains_producer_role_and_satisfies_radar_plan() {
++    use skylyn::ra2::l0::opening::classify;
++    let role = classify("AIR_RADAR", true, -50, |_, key| Some(match key {
++        "Factory" => "AircraftType", "Radar" => "yes", _ => "",
++    }.into()), |_| None);
++    assert_eq!(role, Some(Role::Building(Item::Aircraft)));
++    let mut f = census(5000);
++    f.district = None;
++    add_asset(&mut f, 21, Role::Building(Item::Aircraft));
++    f.assets.last_mut().unwrap().radar = true;
++    f.offers.push(skylyn::ra2::runtime::Offer { item: Item::Radar, product: 80, cost: 2000, power: -50 });
++    let mut runtime = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    runtime.advance(&f, &mut orders);
++    assert!(orders.0.is_empty());
++}
++
++#[test]
++fn restored_gateway_waits_for_paid_mobile_before_new_spending() {
++    let mut f = census(5000);
++    let mut old = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    old.advance(&f, &mut orders);
++    let mut revived = Runtime::new(2, 1, 1);
++    revived.restore_pending_orders(old.take_pending_orders());
++    advance_tick(&mut f, 15);
++    f.district.as_mut().unwrap().vehicle = Line::Busy(70);
++    f.offers.push(skylyn::ra2::runtime::Offer { item: Item::Radar, product: 80, cost: 500, power: -50 });
++    revived.advance(&f, &mut orders);
++    assert_eq!(orders.0, [Order::Train(70, Product::Armor)]);
++    advance_tick(&mut f, 15);
++    f.district.as_mut().unwrap().vehicle = Line::Ready(70);
++    revived.advance(&f, &mut orders);
++    assert_eq!(orders.0, [Order::Train(70, Product::Armor), Order::Collect(70, Product::Armor)]);
++    assert_eq!(revived.committed(), 0);
++}
++
++#[test]
++fn restored_gateway_reanchors_only_exact_paid_building() {
++    let mut f = census(5000);
++    f.district = None;
++    f.offers.push(skylyn::ra2::runtime::Offer { item: Item::Radar, product: 80, cost: 500, power: -50 });
++    let mut old = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    old.advance(&f, &mut orders);
++    let mut revived = Runtime::new(2, 1, 1);
++    revived.restore_pending_orders(old.take_pending_orders());
++    advance_tick(&mut f, 15);
++    f.line = Line::Ready(81);
++    revived.advance(&f, &mut orders);
++    assert!(revived.placing().is_none());
++    advance_tick(&mut f, 15);
++    f.line = Line::Ready(80);
++    revived.advance(&f, &mut orders);
++    assert!(revived.placing().is_some());
++    advance_tick(&mut f, 15);
++    f.site = Some(CellKey(99));
++    revived.advance(&f, &mut orders);
++    assert_eq!(orders.0, [Order::Queue(80), Order::Place(80, CellKey(99))]);
++}
++
++#[test]
++fn untracked_paid_building_is_adopted_only_by_autonomous_seat() {
++    let mut f = census(0);
++    f.district = None;
++    f.line = Line::Ready(80);
++    let mut runtime = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    runtime.advance(&f, &mut orders);
++    assert!(runtime.placing().is_some());
++    assert_eq!(runtime.committed(), 0);
++    advance_tick(&mut f, 15);
++    f.site = Some(CellKey(99));
++    runtime.advance(&f, &mut orders);
++    assert_eq!(orders.0, [Order::Place(80, CellKey(99))]);
++    f.autonomous = false;
++    let mut copilot = Runtime::new(f.now, 1, 1);
++    let mut other = Orders::default();
++    copilot.advance(&f, &mut other);
++    assert!(other.0.is_empty());
++}
++
++fn refinery_expansion_case(complete: bool) -> Vec<Order> {
++    use skylyn::ra2::runtime::front::Front;
++    let mut f = census(10_000);
++    add_asset(&mut f, 25, Role::Truck);
++    add_asset(&mut f, 26, Role::Truck);
++    f.front = Some(Front { points: vec![], units: vec![], bases: vec![(1, 1)], contacts: vec![], complete: true });
++    f.offers.push(skylyn::ra2::runtime::Offer { item: Item::Refinery, product: 82, cost: 2000, power: -50 });
++    let d = f.district.as_mut().unwrap();
++    d.vehicle = Line::Contested;
++    let roster = d.roster.as_mut().unwrap();
++    roster.infantry = Line::Contested;
++    for n in 30..34 {
++        let id = ActorId { session: 1, native: n, incarnation: n as u64 };
++        roster.mobile.push((id, 70, Product::Armor));
++        f.own_types.push((id, 70));
++        f.own_handles.push(n);
++    }
++    let mut runtime = Runtime::new(1, 1, 1);
++    let mut orders = Orders::default();
++    runtime.advance(&f, &mut orders);
++    assert!(orders.0.is_empty());
++    advance_tick(&mut f, 300);
++    let bays = f.assets.iter().filter(|a| a.role == Role::Building(Item::Refinery)).map(|a| a.id).collect();
++    f.district.as_mut().unwrap().ore = Some(OreEvidence {
++        at: f.now, bays, lower_stock: 220, mean_distance: 15, complete,
++    });
++    runtime.advance(&f, &mut orders);
++    orders.0
++}
++
++#[test]
++fn funded_long_haul_evidence_can_reopen_second_refinery_plan() {
++    assert_eq!(refinery_expansion_case(true), [Order::Queue(82)]);
++    assert!(refinery_expansion_case(false).is_empty());
++}
+--- /dev/null
++++ b/tools/restore_legacy_line_endings.py
+@@ -0,0 +1,52 @@
++"""Restore only CRLF changes that reproduce the recorded original archive bytes.
++
++Dry-run by default. Strict SHA-256 AND length checks; an unrelated change
++blocks the entire repair before writing any file. Never rewrite a manifest.
++"""
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def matches(data: bytes, entry: dict) -> bool:
++    return len(data) == entry['bytes'] and hashlib.sha256(data).hexdigest() == entry['sha256']
++
++
++def restore(root: Path, apply: bool = False) -> list[str]:
++    root = root.resolve()
++    manifest = json.loads((root / 'legacy/source-manifest.json').read_text(encoding='utf-8'))
++    changes: list[tuple[Path, bytes, str]] = []
++    seen: set[Path] = set()
++    for entry in manifest['files']:
++        p = (root / entry['path']).resolve()
++        if not p.is_relative_to(root / 'legacy/vera20k') or p in seen:
++            raise ValueError(f'invalid manifest path: {entry["path"]}')
++        seen.add(p)
++        data = p.read_bytes()
++        if matches(data, entry):
++            continue
++        candidate = data.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
++        if not matches(candidate, entry):
++            raise ValueError(f'not a manifest-verified line ending change: {entry["path"]}')
++        changes.append((p, candidate, entry['path']))
++    if apply:
++        for p, data, _ in changes:
++            p.write_bytes(data)
++    return [name for _, _, name in changes]
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--apply', action='store_true')
++    args = parser.parse_args()
++    paths = restore(ROOT, args.apply)
++    print(f'{len(paths)} manifest-verified CRLF repairs {"applied" if args.apply else "available"}')
++
++
++if __name__ == '__main__':
++    main()
+--- /dev/null
++++ b/tools/test_m03c_provenance.py
+@@ -0,0 +1,54 @@
++"""Offline regression for the byte-preserving archival repair tool."""
++import hashlib
++import json
++import tempfile
++import unittest
++from pathlib import Path
++
++from restore_legacy_line_endings import restore
++
++
++class LegacyRepairTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.root = Path(self.tmp.name)
++        (self.root / 'legacy/vera20k').mkdir(parents=True)
++        self.entries = []
++
++    def add(self, name, actual, expected):
++        rel = 'legacy/vera20k/' + name
++        path = self.root / rel
++        path.write_bytes(actual)
++        self.entries.append({'path': rel, 'bytes': len(expected), 'sha256': hashlib.sha256(expected).hexdigest()})
++        (self.root / 'legacy/source-manifest.json').write_text(json.dumps({'files': self.entries}), encoding='utf-8')
++        return path
++
++    def test_dry_run_then_exact_restore_and_idempotence(self):
++        a = self.add('a.rs', b'a\nb\n', b'a\r\nb\r\n')
++        b = self.add('b.rs', b'keep\n', b'keep\n')
++        self.assertEqual(restore(self.root), ['legacy/vera20k/a.rs'])
++        self.assertEqual(a.read_bytes(), b'a\nb\n')
++        self.assertEqual(restore(self.root, True), ['legacy/vera20k/a.rs'])
++        self.assertEqual(a.read_bytes(), b'a\r\nb\r\n')
++        self.assertEqual(b.read_bytes(), b'keep\n')
++        self.assertEqual(restore(self.root, True), [])
++
++    def test_unrelated_change_prevents_all_writes(self):
++        a = self.add('a.rs', b'a\n', b'a\r\n')
++        b = self.add('b.rs', b'changed\n', b'original\r\n')
++        with self.assertRaises(ValueError):
++            restore(self.root, True)
++        self.assertEqual(a.read_bytes(), b'a\n')
++        self.assertEqual(b.read_bytes(), b'changed\n')
++
++    def test_invalid_manifest_path_refused(self):
++        self.add('a.rs', b'a\n', b'a\r\n')
++        self.entries[0]['path'] = 'outside.rs'
++        (self.root / 'legacy/source-manifest.json').write_text(json.dumps({'files': self.entries}), encoding='utf-8')
++        with self.assertRaises(ValueError):
++            restore(self.root, True)
++
++
++if __name__ == '__main__':
++    unittest.main()
+--- /dev/null
++++ b/tools/verify_m03c_native_contract.py
+@@ -0,0 +1,66 @@
++"""Source-only ABI cross-check against the user-provided engine and SDK ZIPs.
++
++Verifies property names/numbers and the precise original native source
++witnesses used by M03C. This is not a build, host call, or game test, and does
++not prove that either ZIP represents the historical v4 or locked SDK commit.
++"""
++import argparse
++import hashlib
++import json
++import re
++from pathlib import Path
++from zipfile import ZipFile
++
++
++def read(z: ZipFile, suffix: str) -> str:
++    paths = [n for n in z.namelist() if n.endswith('/' + suffix)]
++    if len(paths) != 1:
++        raise ValueError(f'{suffix}: expected one path, got {paths}')
++    return z.read(paths[0]).decode('utf-8')
++
++
++def check(engine: Path, sdk: Path) -> dict:
++    with ZipFile(engine) as e, ZipFile(sdk) as s:
++        abi = read(e, 'crates/wasm-ext/abi/src/lib.rs')
++        props = read(s, 'rust/vera20k-sdk/src/props.rs')
++        array = abi.split('pub const PROPERTIES:', 1)[1].split('];', 1)[0]
++        native = re.findall(r'"([^"\n]+)"', re.sub(r'//[^\n]*', '', array))
++        defs = re.findall(r'pub const (\w+): Prop = Prop\((\d+)\)', props)
++        assert len(defs) == len(native) == 243
++        assert len({int(i) for _, i in defs}) == len(defs)
++        assert all(native[int(i)] == n.replace('_', '.') for n, i in defs)
++        factory = read(e, 'src/sim/ext_modules/props.rs')
++        orders = read(e, 'src/sim/ext_modules/orders.rs')
++        cells = read(e, 'src/sim/ext_modules/cells.rs')
++        tiberium = read(e, 'src/map/tiberium_cell.rs')
++        routing = read(e, 'src/sim/production/routing.rs')
++        assert 'i64::from(factory.object.is_some()) + factory.queue.len() as i64' in factory
++        assert 'i64::from(factory.complete_object().is_some())' in factory
++        assert 'C::TakeProduct(kind) => vec![Command::PlaceProducedMobile' in orders
++        for i, category in [(2, 'Infantry'), (3, 'Vehicle'), (4, 'Ship'), (5, 'Aircraft')]:
++            assert f'{i} => ProductionCategory::{category}' in orders
++        assert '"Ore" =>' in cells and 'tiberium_value(' in cells
++        assert '.wrapping_mul(i32::from(overlay_data).wrapping_add(1))' in tiberium
++        assert 'Some(BuildCategory::Combat) => ProductionCategory::Defense' in routing
++        return {
++            'evidence_level': 'source-only',
++            'engine_sha256': hashlib.sha256(engine.read_bytes()).hexdigest(),
++            'sdk_sha256': hashlib.sha256(sdk.read_bytes()).hexdigest(),
++            'matched_property_ids': len(defs),
++            'factory_lanes': {k: {f: native.index(f'Factory.{k}.{f}') for f in ['Type','Progress','Ready','Queued']}
++                for k in ['Building','Defense','Infantry','Vehicle','Naval','Aircraft']},
++            'native_take_product': {'Infantry':2,'Vehicle':3,'Naval':4,'Aircraft':5},
++            'ore_semantics': 'credit value * (overlay_data + 1); not raw density',
++            'factory_queued_semantics': 'current plus queue length, not bool',
++            'defense_routing': 'Building with BuildCat=Combat',
++            'historical_revision_verified': False,
++            'native_execution_verified': False,
++        }
++
++
++if __name__ == '__main__':
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument('engine', type=Path)
++    p.add_argument('sdk', type=Path)
++    args = p.parse_args()
++    print(json.dumps(check(args.engine, args.sdk), indent=2))

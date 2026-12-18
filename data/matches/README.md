@@ -1,37 +1,46 @@
 # 对局数据归档
 
-从两个历史目录整理的 AutoPlay 对局数据。用户要求：**保持 json 原文件、不做 SQLite**，因此这里保留原始文件结构，只额外生成索引与统计。
+三轮诊断测试与历史 AutoPlay 对局数据的统一归档。用户要求：**保持原始文件、不做 SQLite**，因此这里只做目录整理、索引与统计，不改动数据内容。
 
-## 来源
+## 目录结构
 
-两个历史来源目录已**合并归档在同一个 `autoplay-results/` 目录**下，来源标记保留在 `MANIFEST.json` 的 `source` 字段：
+```
+data/matches/
+├── README.md / SUMMARY.json / MANIFEST.json   # 索引与统计
+├── skylyn/                                    # 三轮 SkyLyn 相关诊断测试（2026-12-17/18）
+│   ├── wasm120/                               # 第一轮：Bot WASM 跑 V41 dev 120 场
+│   ├── country-challenge-r12/                 # 第二轮：R12 集成候选，America 对十国
+│   └── country-challenge-baseline/            # 第三轮：原版 autoplay-v4 十国基准（对照）
+├── legacy/                                    # 原 autoplay-results，全部为 legacy autoplay-match.exe 产物
+│   ├── 26 个历史批次                          # 原 15 个批量 run + runs/ 下 11 个批次（ap010/ap019/r5a–r5f/p3/p31/integration），已平铺同级
+│   │   v48/ v52/ v55/ v66/ v93-r3/ u5/ u25/ rc11*/ rc12*/ upstream147*/ campaign-smoke/ ...
+│   │   ap010*/ ap019*/ ap020r5*/ r5a–r5f*/ p3*/ p31*/ integration-original-ai-20261208/
+│   └── misc/                                  # 原 autoplay-results 根目录散件（104 个）
+└── (large_files_skipped 见 MANIFEST.json)     # .log/.zip/.rar 仅登记原路径，不搬运
+```
 
-| 标记 | 原始路径 | 归档位置 |
-|---|---|---|
-| `autoplay-results` | `E:/Projects/vera20k-autoplay-v4/target/autoplay-results` | `autoplay-results/`（顶层：100 个早期 jsonl 诊断散件 + 15 个 E 盘批量 run） |
-| `autoplay-runs` | `G:/Projects/_E_Projects/vera20k-autoplay-v4/autoplay-runs` | `autoplay-results/runs/`（11 个 G 盘批次，如 ap010/ap019/r5a–r5f/p3/p31/integration） |
+## 三轮测试（skylyn/）
 
-## 入库内容
+三轮都固定 `Arena.mmx` / seed `20414`（wasm120 为 V41 dev 120 个固定种子），bot 阵营 America，`difficulty=hard`。三者的**工具、席位与判定口径不同，不能混算胜率**，详见各自 summary 与 `docs/legacy/vera20k-autoplay/`。
 
-- **结构化数据原文件入库**：`.json` / `.jsonl` / `.csv`（以及少量 `.py/.md/.txt/.lock` 附带文件），共 **2462 个文件、8.9MB**，按上述归档位置保存。
-- **大文件仅登记不搬运**：`.log`（约 2.74GB）与 `.zip/.rar`（约 330MB）合计 2352 个文件、3.01GB。这些是逐局完整日志与压缩包，体积过大，只在 `MANIFEST.json` 的 `large_files_skipped` 中记录原始路径、字节数与修改时间；需要时按原路径取用。
+| 轮次 | 工具 / bot | 结果 | 说明 |
+|---|---|---|---|
+| 第一轮 `wasm120/` | `sim-bench` + SkyLyn bot WASM，坐在电脑席位 | 120 场：lost 89 / launch_error 29 / bot_stopped 1 / timeout 1，决定局胜率 0% | 诊断，非公平配对；`final` 为最终汇总，`dev-full` 为全量首跑，`rerun` 为低并发补跑 |
+| 第二轮 `country-challenge-r12/` | `sim-bench` + R12 集成候选 WASM，seat 1 | 10 场全败（0%），建成 11–43 vs 38–97 | R12 源码合并后编译验证通过；WASM 经 tableidx LEB 规范化才能被引擎加载 |
+| 第三轮 `country-challenge-baseline/` | native `autoplay-match`（原版 autoplay-v4 policy），seat 1 | 9 胜 0 负 1 crash，决定局胜率 100% | 作为基准对照；iraq 场触发上游 `sim_object_admission.rs:642` 占用断言（确定性），见 `REPORT.md` |
+
+三轮的关系：第二、三轮是同图同种子同国家的直接对照（9:1 vs 0:10），但工具链与席位注入不同；第一轮是更大规模的 WASM 诊断。若要公平 A/B，需同一工具、同一席位方式，只切换 candidate/reference。
+
+## legacy/ 数据（历史 AutoPlay）
+
+- **结构化原文件入库**：`.json` / `.jsonl` / `.csv` 及少量 `.py/.md/.txt/.lock`，见 `MANIFEST.json` 的 `sources.autoplay-results` 与 `sources.autoplay-runs` 的 `file_index`。两者现都归档在 `legacy/` 下（原 `runs/` 的 11 个批次已平铺到 `legacy/` 根目录，与其余 15 个批次同级）。
+- **大文件仅登记不搬运**：`.log`（约 2.74GB）与 `.zip/.rar`（约 330MB）合计 2352 个，只在 `MANIFEST.json` 的 `large_files_skipped` 记录原始路径、字节数与修改时间。
+- **misc/**：原 `autoplay-results` 根目录的 104 个散件（100 `.jsonl` + 2 `.py` + 1 `.txt` + 1 `.json`）。`.jsonl` 是 `autoplay_check` 工具的逐场诊断输出（字段含 `brain=assist`、seed、country、result、own/enemy 等），多为 2026-11-21/22 的早期实验；用户标记为来源不明，统一归档于此，不删除。
+- 历史批次统计见 `SUMMARY.json`（2534 场：won 1200 / lost 699 / wallclock 345 / timeout 50）。
 
 ## 索引与统计
 
-- `MANIFEST.json`：逐文件索引（路径、字节数），以及被跳过的大文件清单。`sources.autoplay-results.file_index` 覆盖 E 盘来源，`sources.autoplay-runs.file_index` 覆盖 G 盘来源（路径相对各自归档位置起算）。
-- `SUMMARY.json`：从 28 个 csv 的 `outcome` 字段汇总的统计，`by_source.autoplay-results.runs` 为原 G 盘批次的统计。
+- `MANIFEST.json`：逐文件索引（路径、字节数）、被跳过的大文件清单、来源与归档路径。`sources` 三块：`autoplay-results`（E 盘来源，散件路径已加 `misc/` 前缀）、`autoplay-runs`（G 盘来源，`archived_path` 已指向 `legacy/`，runs 批次平铺）、`skylyn`（三轮结果，本次新增）。
+- `SUMMARY.json`：legacy 历史 2534 场的 outcome 汇总 + 三轮 skylyn 的单独统计（`by_round`），两者不混算。
 
-### 对局结果概览
-
-共 **2534 场**对局记录：
-
-| 结果 | 场次 | 说明 |
-|---|---|---|
-| won | 1200 | 获胜 |
-| lost | 699 | 失败 |
-| wallclock | 345 | 到达墙钟上限，非胜负判定 |
-| timeout | 50 | 到达 tick 上限，非胜负判定 |
-
-分来源、分批次明细见 `SUMMARY.json` 的 `by_source`。
-
-> 这些数据是历史 AutoPlay 版本的对局产物，供复盘与回归对照，不直接代表当前 SkyLyn 五层架构的行为。
+> legacy 数据是历史 AutoPlay 版本的对局产物，供复盘与回归对照，不直接代表当前 SkyLyn 五层架构的行为。

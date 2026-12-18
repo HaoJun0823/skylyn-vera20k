@@ -1,0 +1,906 @@
+{
+  "baseline120": [
+    {
+      "seed": 20000,
+      "map": "Arena.mmx",
+      "local": "greatbritain",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20004,
+      "map": "Arena.mmx",
+      "local": "america",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20024,
+      "map": "BayOPigs.mmx",
+      "local": "america",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20035,
+      "map": "Bermuda.mmx",
+      "local": "libya",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20069,
+      "map": "Deadman.mmx",
+      "local": "yuri",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20074,
+      "map": "Death.mmx",
+      "local": "america",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20096,
+      "map": "Dustbowl.mmx",
+      "local": "iraq",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20121,
+      "map": "EB3.mmx",
+      "local": "korea",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20145,
+      "map": "EB5.mmx",
+      "local": "libya",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20150,
+      "map": "GoldSt.mmx",
+      "local": "greatbritain",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20155,
+      "map": "GoldSt.mmx",
+      "local": "libya",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20195,
+      "map": "Kaliforn.mmx",
+      "local": "libya",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20218,
+      "map": "Lostlake.mmx",
+      "local": "cuba",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20222,
+      "map": "NewHghts.mmx",
+      "local": "france",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20242,
+      "map": "Pacific.mmx",
+      "local": "france",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20259,
+      "map": "Potomac.mmx",
+      "local": "yuri",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20285,
+      "map": "Roulette.mmx",
+      "local": "libya",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20304,
+      "map": "SeaofIso.mmx",
+      "local": "america",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20312,
+      "map": "Shrapnel.mmx",
+      "local": "france",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20342,
+      "map": "Tsunami.mmx",
+      "local": "france",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20345,
+      "map": "Tsunami.mmx",
+      "local": "libya",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20364,
+      "map": "YuriPlot.mmx",
+      "local": "america",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20376,
+      "map": "amazon.mmx",
+      "local": "iraq",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 20401,
+      "map": "Arena.mmx",
+      "local": "greatbritain",
+      "opponent": "france"
+    },
+    {
+      "seed": 20402,
+      "map": "Arena.mmx",
+      "local": "greatbritain",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20414,
+      "map": "Arena.mmx",
+      "local": "korea",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 20419,
+      "map": "Arena.mmx",
+      "local": "france",
+      "opponent": "france"
+    },
+    {
+      "seed": 20422,
+      "map": "Arena.mmx",
+      "local": "france",
+      "opponent": "libya"
+    },
+    {
+      "seed": 20427,
+      "map": "Arena.mmx",
+      "local": "germany",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20428,
+      "map": "Arena.mmx",
+      "local": "germany",
+      "opponent": "france"
+    },
+    {
+      "seed": 20430,
+      "map": "Arena.mmx",
+      "local": "germany",
+      "opponent": "america"
+    },
+    {
+      "seed": 20444,
+      "map": "Arena.mmx",
+      "local": "america",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 20452,
+      "map": "Arena.mmx",
+      "local": "libya",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20487,
+      "map": "Arena.mmx",
+      "local": "yuri",
+      "opponent": "russia"
+    },
+    {
+      "seed": 20493,
+      "map": "Barrel.mmx",
+      "local": "greatbritain",
+      "opponent": "america"
+    },
+    {
+      "seed": 20501,
+      "map": "Barrel.mmx",
+      "local": "korea",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20507,
+      "map": "Barrel.mmx",
+      "local": "korea",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 20521,
+      "map": "Barrel.mmx",
+      "local": "germany",
+      "opponent": "libya"
+    },
+    {
+      "seed": 20544,
+      "map": "Barrel.mmx",
+      "local": "iraq",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20551,
+      "map": "Barrel.mmx",
+      "local": "iraq",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20553,
+      "map": "Barrel.mmx",
+      "local": "russia",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20556,
+      "map": "Barrel.mmx",
+      "local": "russia",
+      "opponent": "america"
+    },
+    {
+      "seed": 20561,
+      "map": "Barrel.mmx",
+      "local": "russia",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 20566,
+      "map": "Barrel.mmx",
+      "local": "cuba",
+      "opponent": "libya"
+    },
+    {
+      "seed": 20568,
+      "map": "Barrel.mmx",
+      "local": "cuba",
+      "opponent": "russia"
+    },
+    {
+      "seed": 20571,
+      "map": "Barrel.mmx",
+      "local": "yuri",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20578,
+      "map": "Barrel.mmx",
+      "local": "yuri",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20586,
+      "map": "BayOPigs.mmx",
+      "local": "greatbritain",
+      "opponent": "russia"
+    },
+    {
+      "seed": 20591,
+      "map": "BayOPigs.mmx",
+      "local": "korea",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20603,
+      "map": "BayOPigs.mmx",
+      "local": "france",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 20607,
+      "map": "BayOPigs.mmx",
+      "local": "germany",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20609,
+      "map": "BayOPigs.mmx",
+      "local": "germany",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20617,
+      "map": "BayOPigs.mmx",
+      "local": "america",
+      "opponent": "france"
+    },
+    {
+      "seed": 20622,
+      "map": "BayOPigs.mmx",
+      "local": "america",
+      "opponent": "russia"
+    },
+    {
+      "seed": 20638,
+      "map": "BayOPigs.mmx",
+      "local": "iraq",
+      "opponent": "libya"
+    },
+    {
+      "seed": 20650,
+      "map": "BayOPigs.mmx",
+      "local": "russia",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20656,
+      "map": "BayOPigs.mmx",
+      "local": "cuba",
+      "opponent": "libya"
+    },
+    {
+      "seed": 20662,
+      "map": "BayOPigs.mmx",
+      "local": "yuri",
+      "opponent": "france"
+    },
+    {
+      "seed": 20667,
+      "map": "BayOPigs.mmx",
+      "local": "yuri",
+      "opponent": "russia"
+    },
+    {
+      "seed": 20668,
+      "map": "BayOPigs.mmx",
+      "local": "yuri",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20672,
+      "map": "Bermuda.mmx",
+      "local": "greatbritain",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20677,
+      "map": "Bermuda.mmx",
+      "local": "greatbritain",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20679,
+      "map": "Bermuda.mmx",
+      "local": "korea",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20688,
+      "map": "Bermuda.mmx",
+      "local": "france",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20706,
+      "map": "Bermuda.mmx",
+      "local": "america",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20711,
+      "map": "Bermuda.mmx",
+      "local": "america",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 20715,
+      "map": "Bermuda.mmx",
+      "local": "libya",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20741,
+      "map": "Bermuda.mmx",
+      "local": "russia",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 20744,
+      "map": "Bermuda.mmx",
+      "local": "cuba",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20753,
+      "map": "Bermuda.mmx",
+      "local": "yuri",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20759,
+      "map": "Bermuda.mmx",
+      "local": "yuri",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 20762,
+      "map": "Break.mmx",
+      "local": "greatbritain",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20764,
+      "map": "Break.mmx",
+      "local": "greatbritain",
+      "opponent": "libya"
+    },
+    {
+      "seed": 20772,
+      "map": "Break.mmx",
+      "local": "korea",
+      "opponent": "america"
+    },
+    {
+      "seed": 20774,
+      "map": "Break.mmx",
+      "local": "korea",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 20778,
+      "map": "Break.mmx",
+      "local": "france",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20794,
+      "map": "Break.mmx",
+      "local": "germany",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20815,
+      "map": "Break.mmx",
+      "local": "iraq",
+      "opponent": "france"
+    },
+    {
+      "seed": 20824,
+      "map": "Break.mmx",
+      "local": "russia",
+      "opponent": "france"
+    },
+    {
+      "seed": 20826,
+      "map": "Break.mmx",
+      "local": "russia",
+      "opponent": "america"
+    },
+    {
+      "seed": 20833,
+      "map": "Break.mmx",
+      "local": "cuba",
+      "opponent": "france"
+    },
+    {
+      "seed": 20843,
+      "map": "Break.mmx",
+      "local": "yuri",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20844,
+      "map": "Break.mmx",
+      "local": "yuri",
+      "opponent": "america"
+    },
+    {
+      "seed": 20845,
+      "map": "Break.mmx",
+      "local": "yuri",
+      "opponent": "libya"
+    },
+    {
+      "seed": 20859,
+      "map": "Carville.mmx",
+      "local": "korea",
+      "opponent": "korea"
+    },
+    {
+      "seed": 20860,
+      "map": "Carville.mmx",
+      "local": "korea",
+      "opponent": "france"
+    },
+    {
+      "seed": 20862,
+      "map": "Carville.mmx",
+      "local": "korea",
+      "opponent": "america"
+    },
+    {
+      "seed": 20866,
+      "map": "Carville.mmx",
+      "local": "korea",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20884,
+      "map": "Carville.mmx",
+      "local": "germany",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20885,
+      "map": "Carville.mmx",
+      "local": "germany",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 20893,
+      "map": "Carville.mmx",
+      "local": "america",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 20898,
+      "map": "Carville.mmx",
+      "local": "libya",
+      "opponent": "america"
+    },
+    {
+      "seed": 20909,
+      "map": "Carville.mmx",
+      "local": "iraq",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 20924,
+      "map": "Carville.mmx",
+      "local": "cuba",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20927,
+      "map": "Carville.mmx",
+      "local": "cuba",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 20930,
+      "map": "Carville.mmx",
+      "local": "cuba",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 20966,
+      "map": "Deadman.mmx",
+      "local": "france",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 20969,
+      "map": "Deadman.mmx",
+      "local": "germany",
+      "opponent": "germany"
+    },
+    {
+      "seed": 20973,
+      "map": "Deadman.mmx",
+      "local": "germany",
+      "opponent": "russia"
+    },
+    {
+      "seed": 20988,
+      "map": "Deadman.mmx",
+      "local": "libya",
+      "opponent": "america"
+    },
+    {
+      "seed": 20997,
+      "map": "Deadman.mmx",
+      "local": "iraq",
+      "opponent": "america"
+    },
+    {
+      "seed": 20999,
+      "map": "Deadman.mmx",
+      "local": "iraq",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 21000,
+      "map": "Deadman.mmx",
+      "local": "iraq",
+      "opponent": "russia"
+    },
+    {
+      "seed": 21004,
+      "map": "Deadman.mmx",
+      "local": "russia",
+      "opponent": "france"
+    },
+    {
+      "seed": 21007,
+      "map": "Deadman.mmx",
+      "local": "russia",
+      "opponent": "libya"
+    },
+    {
+      "seed": 21012,
+      "map": "Deadman.mmx",
+      "local": "cuba",
+      "opponent": "korea"
+    },
+    {
+      "seed": 21015,
+      "map": "Deadman.mmx",
+      "local": "cuba",
+      "opponent": "america"
+    },
+    {
+      "seed": 21020,
+      "map": "Deadman.mmx",
+      "local": "cuba",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 21034,
+      "map": "Death.mmx",
+      "local": "greatbritain",
+      "opponent": "libya"
+    },
+    {
+      "seed": 21035,
+      "map": "Death.mmx",
+      "local": "greatbritain",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 21051,
+      "map": "Death.mmx",
+      "local": "france",
+      "opponent": "america"
+    },
+    {
+      "seed": 21054,
+      "map": "Death.mmx",
+      "local": "france",
+      "opponent": "russia"
+    },
+    {
+      "seed": 21065,
+      "map": "Death.mmx",
+      "local": "germany",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 21070,
+      "map": "Death.mmx",
+      "local": "america",
+      "opponent": "libya"
+    },
+    {
+      "seed": 21081,
+      "map": "Death.mmx",
+      "local": "libya",
+      "opponent": "russia"
+    },
+    {
+      "seed": 21085,
+      "map": "Death.mmx",
+      "local": "iraq",
+      "opponent": "france"
+    },
+    {
+      "seed": 21091,
+      "map": "Death.mmx",
+      "local": "iraq",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 21092,
+      "map": "Death.mmx",
+      "local": "iraq",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 21098,
+      "map": "Death.mmx",
+      "local": "russia",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 21099,
+      "map": "Death.mmx",
+      "local": "russia",
+      "opponent": "russia"
+    }
+  ],
+  "heldout30": [
+    {
+      "seed": 300142,
+      "map": "BayOPigs.mmx",
+      "local": "cuba",
+      "opponent": "libya"
+    },
+    {
+      "seed": 301675,
+      "map": "Break.mmx",
+      "local": "korea",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 302386,
+      "map": "Death.mmx",
+      "local": "america",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 303709,
+      "map": "Tsunami.mmx",
+      "local": "france",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 304103,
+      "map": "Break.mmx",
+      "local": "yuri",
+      "opponent": "libya"
+    },
+    {
+      "seed": 305976,
+      "map": "Break.mmx",
+      "local": "france",
+      "opponent": "korea"
+    },
+    {
+      "seed": 306085,
+      "map": "Arena.mmx",
+      "local": "germany",
+      "opponent": "france"
+    },
+    {
+      "seed": 307462,
+      "map": "BayOPigs.mmx",
+      "local": "iraq",
+      "opponent": "libya"
+    },
+    {
+      "seed": 309030,
+      "map": "Break.mmx",
+      "local": "russia",
+      "opponent": "france"
+    },
+    {
+      "seed": 309775,
+      "map": "Bermuda.mmx",
+      "local": "greatbritain",
+      "opponent": "cuba"
+    },
+    {
+      "seed": 310214,
+      "map": "Deadman.mmx",
+      "local": "russia",
+      "opponent": "libya"
+    },
+    {
+      "seed": 311856,
+      "map": "NewHghts.mmx",
+      "local": "france",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 313079,
+      "map": "Death.mmx",
+      "local": "greatbritain",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 313773,
+      "map": "Carville.mmx",
+      "local": "iraq",
+      "opponent": "iraq"
+    },
+    {
+      "seed": 315092,
+      "map": "Carville.mmx",
+      "local": "korea",
+      "opponent": "america"
+    },
+    {
+      "seed": 315716,
+      "map": "BayOPigs.mmx",
+      "local": "germany",
+      "opponent": "germany"
+    },
+    {
+      "seed": 316902,
+      "map": "BayOPigs.mmx",
+      "local": "america",
+      "opponent": "france"
+    },
+    {
+      "seed": 317952,
+      "map": "Deadman.mmx",
+      "local": "libya",
+      "opponent": "america"
+    },
+    {
+      "seed": 318856,
+      "map": "Carville.mmx",
+      "local": "cuba",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 319803,
+      "map": "GoldSt.mmx",
+      "local": "libya",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 320972,
+      "map": "BayOPigs.mmx",
+      "local": "america",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 321903,
+      "map": "Deadman.mmx",
+      "local": "iraq",
+      "opponent": "america"
+    },
+    {
+      "seed": 322486,
+      "map": "Carville.mmx",
+      "local": "korea",
+      "opponent": "france"
+    },
+    {
+      "seed": 323910,
+      "map": "Barrel.mmx",
+      "local": "korea",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 324472,
+      "map": "BayOPigs.mmx",
+      "local": "america",
+      "opponent": "russia"
+    },
+    {
+      "seed": 325758,
+      "map": "Barrel.mmx",
+      "local": "russia",
+      "opponent": "america"
+    },
+    {
+      "seed": 326324,
+      "map": "Death.mmx",
+      "local": "iraq",
+      "opponent": "yuri"
+    },
+    {
+      "seed": 328192,
+      "map": "Lostlake.mmx",
+      "local": "cuba",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 329154,
+      "map": "Deadman.mmx",
+      "local": "yuri",
+      "opponent": "greatbritain"
+    },
+    {
+      "seed": 329344,
+      "map": "Death.mmx",
+      "local": "iraq",
+      "opponent": "cuba"
+    }
+  ]
+}

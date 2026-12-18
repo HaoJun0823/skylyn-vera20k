@@ -1,0 +1,19 @@
+scenario,stage,round,feature_ids,setup,pass_condition,negative_control,status
+AUTH-01,S2,M12,CTL02;CTL05;INF05,同席位动态开关各授权域,每次提交和状态迁移遵从最新域且保留已提交债务,能力单独关闭后禁止后续发射,NOT_RUN
+AUTH-02,S2,M12,CTL03;CTL04,选择和编组持久保留以及混合载员,自动指令不覆盖人手接管个体并正确归还,已保留乘员不能被自动卸载,NOT_RUN
+ID-01,S2,M12,INF01;OPS02,512与513以上在图实体以及句柄重用,完整或分区有效证据且不误认身份无持续全停,分页重复和缺页不产生虚假存在或消失,NOT_RUN
+ABI-01,S1,M12,CTL01;NEW02;OPS02,冻结SDK和Rust工具链,锁定编译和全测试及两guest WASM导入导出签名通过,拒绝非白名单函数以及错误签名,BLOCKED
+DEBT-01,S2,M12,BLD01;PRO01;CTL05;INF05;OPS01,部署及多种生产的已付款事务跨撤权,同house证据逐项结算并明确未结债务,收据缺失或目标变换无虚假记账,NOT_RUN
+ECO-01,S2,M13,ECO01;ECO02;ECO03;ECO04;ECO05;ECO06;ECO07;ECO10,低现金与多矿区含专属矿车,原生采矿循环收益和威胁逃逸恢复,矿车受阻或矿耗尽不反复发旧命令,NOT_RUN
+ECO-02,S2,M13,ECO09;BLD01;BLD03;BLD04,远矿扩张和开局多基地断电,合法地块部署和建造且保留现金电力,切换授权不重复部署或放置,NOT_RUN
+PRO-01,S2,M13,BLD02;BLD06;BLD07;BLD08;BLD09;BLD10;BLD11;BLD12;PRO01;PRO02;PRO04;PRO05,多阵营六线与附加科技故障,正确生产路由修理付款交付和预算,拒绝被占领或无角色厂无误付,NOT_RUN
+PRO-02,S2,M13,PRO03;PRO06;PRO07;PRO08,区域不同威胁和生产资源受限,按实测敌情切换并支援,不可见威胁不能驱动针对性购买,NOT_RUN
+LAND-01,S2,M14,BAT01;BAT02;BAT03;BAT04;BAT06;BAT07;BAT08;BAT09;BAT10;BAT11;BAT16;BAT17,地面射程与复杂武器危险拦阻,攻击逃逸守备部署与恢复形成闭环,不可见目标及非法武器不下单,NOT_RUN
+LAND-02,S2,M15,INF02;INF03;INF04;INF06;INF07;INF08;BAT05;BAT12;BAT13;BAT15;BLD05,多区域地图带迷雾及工事,区域任务战役推进联合兵种和终局有证据,无敌情时不窥探隐藏实体,NOT_RUN
+ASSET-01,S2,M16,SPC01;SPC02;SPC03;SPC04;SPC05;SPC06;SPC07;SPC08;SPC09;SPC10;SPC11;SPC14,中立敌方与己方资产各种专项,分别验证权属血量效果任务归还,目标变更或缺权限时安全拒绝,NOT_RUN
+TRAN-01,S2,M16,CTL04;SPC12;SPC13;NEW01,普通和复杂运输加医院,精确乘员身份及最终到达/收益见证,错误乘员和取消不释放债务,NOT_RUN
+AIRSEA-01,S2,M17,MOB01;MOB02;MOB03;MOB04;MOB05,多连通海域与机场多架次,水域协同真实飞行攻击弹药返航和交接,拒绝非法路径或未知类别,NOT_RUN
+SUPER-01,S2,M18,SUP01;SUP02;SUP03;SUP04;SUP05;SUP06;SUP07;SUP08;BLD10,不同超武规程含双阶段与成本,原生目标/费用/charge/受益/撤离均有证据,取消和友军危险必须阻拦,NOT_RUN
+OPT-01,S2,M19,ECO08;BAT14;SPC11;BLD09,可选不可逆或阵营专属动作,按明示权限验证实际收益安全,无明确授权不执行不可逆动作,NOT_RUN
+STRESS-01,S2,M19,OPS01;OPS02;OPS03;CTL05;INF01;INF05,长局和撤权重连不同规模,全场 p95/max fuel 无失控和债务永挂及异常记录,注入拒绝缺事件与身份重复,NOT_RUN
+PARITY-01,S3,M20,OPS04;OPS05,同引擎规则地图阵营种子及有效配置,报告胜负生存时间经济/推进/损失和各场景行为差异并保留失败,不同版本不得混入相同对照,NOT_RUN
