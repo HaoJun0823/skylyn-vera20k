@@ -10,6 +10,18 @@ This is a diagnostic harness, not a fair V41 pair: both seats are
 computer-controlled and there is no starting-credit injection. See
 docs/legacy/vera20k-autoplay/baseline-120.md for the V41 baseline口径.
 
+Every case MUST produce a recording. A textual log alone is not a valid test:
+each case runs two commands -- the live match (log + outcome) and a separate
+`--record-skirmish-replay` capture (a replay JSON that can be rendered by
+vera20k --replay-video). A case whose replay is missing, unreadable or empty is
+marked `replay_missing` in results.csv and listed under summary errors.
+
+Recording caveat (do not over-read the video): sim-bench captures a frame-zero
+authored match on a fixed roster. It records every network frame and the map /
+seed / house count, but it does NOT carry this harness's WASM bot decisions or
+its per-country seat assignment. The replay proves the run is renderable and
+reproducible from frame zero; the bot's behaviour evidence stays in the log.
+
 Usage:
   python -B tools/country_challenge.py run --out <dir> [--jobs 4] \\
       [--sim-bench <exe>] [--wasm <file>] [--ra2-dir <dir>] \\
@@ -169,9 +181,49 @@ def build_command(cfg: dict, opponent: str) -> list[str]:
     ]
 
 
+def build_replay_command(cfg: dict, opponent: str, replay: Path) -> list[str]:
+    """Capture a renderable frame-zero replay for the same map/seed/ticks.
+
+    sim-bench handles `--record-skirmish-replay` on a separate early-return
+    path: it cannot be combined with `--bot`, so this is a second invocation.
+    """
+    return [
+        cfg["simbench"], "--ra2-dir", cfg["ra2"],
+        "--scenario", "skirmish",
+        "--map", cfg["map"], "--seed", str(cfg["seed"]),
+        "--ticks", str(cfg["ticks"]),
+        "--computers", "2",
+        "--record-skirmish-replay", str(replay),
+    ]
+
+
+REPLAY_KEYS = ("header", "startup", "ticks", "ending")
+
+
+def validate_replay(path: Path) -> tuple[bool, int]:
+    """A replay counts only if it parses and has startup + at least one tick."""
+    if not path.is_file():
+        return False, 0
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not all(k in data for k in REPLAY_KEYS):
+            return False, 0
+        ticks = len(data.get("ticks") or [])
+        if not isinstance(data.get("startup"), dict) or ticks < 1:
+            return False, 0
+        return True, ticks
+    except (OSError, ValueError, TypeError):
+        return False, 0
+
+
 def run_case(job: dict) -> dict:
     cfg, opponent = job["cfg"], job["opponent"]
-    log = job["out"] / f"vs_{opponent}.log"
+    out = job["out"]
+    log = out / f"vs_{opponent}.log"
+    replay = out / "replays" / f"vs_{opponent}.json"
+    replay.parent.mkdir(parents=True, exist_ok=True)
+
+    # 1) Live match: produces the textual log and the outcome fields.
     cmd = build_command(cfg, opponent)
     t0 = time.time()
     try:
@@ -199,13 +251,38 @@ def run_case(job: dict) -> dict:
         elif ec not in (0, "0", "timeout", "error") and "outcome" not in row:
             row["outcome"] = "launch_or_runtime_failure"
     row.setdefault("outcome", "launch_or_runtime_failure")
+
+    # 2) Mandatory recording. A log-only case is not a valid test.
+    row["replay"] = str(replay.relative_to(out)).replace("\\", "/")
+    replay_log = out / "replays" / f"vs_{opponent}.capture.log"
+    replay_cmd = build_replay_command(cfg, opponent, replay)
+    try:
+        with replay_log.open("w", encoding="utf-8", errors="replace") as fh:
+            rproc = subprocess.run(replay_cmd, stdout=fh, stderr=subprocess.STDOUT,
+                                   timeout=cfg["timeout"])
+        r_ec, r_err = rproc.returncode, ""
+    except subprocess.TimeoutExpired:
+        r_ec, r_err = "timeout", f"replay wall timeout {cfg['timeout']}s"
+    except Exception as exc:  # noqa: BLE001
+        r_ec, r_err = "error", repr(exc)
+    ok, n_ticks = validate_replay(replay)
+    row["replay_ok"] = "yes" if ok else "no"
+    row["replay_ticks"] = n_ticks
+    row["replay_exit_code"] = r_ec
+    if ok:
+        row["replay_sha256"] = sha256(replay)
+    else:
+        reason = r_err or f"record exit={r_ec}"
+        row["error"] = f"{row.get('error', '')} replay_missing({reason})".strip()
+        row["outcome"] = "replay_missing"
     return row
 
 
 COLS = ["opponent", "seat1_country", "map", "seed", "outcome", "exit_code",
         "wall_s", "decided_tick", "sim_ticks", "stopped", "stop_reason",
         "sha256", "c1_built", "c1_units_lost", "c1_buildings_lost",
-        "c1_spent", "c2_built", "c2_units_lost", "c2_buildings_lost", "c2_role", "error"]
+        "c1_spent", "c2_built", "c2_units_lost", "c2_buildings_lost", "c2_role",
+        "replay", "replay_ok", "replay_ticks", "replay_exit_code", "replay_sha256", "error"]
 
 
 def write_report(out: Path, rows: list[dict], note: dict) -> None:
@@ -223,6 +300,7 @@ def write_report(out: Path, rows: list[dict], note: dict) -> None:
 
     outcomes = Counter(r["outcome"] for r in rows)
     decided = outcomes["won"] + outcomes["lost"] + outcomes["draw"]
+    n_replay = sum(str(r.get("replay_ok", "")).lower() == "yes" for r in rows)
     summary = {
         "note": note,
         "total": len(rows),
@@ -231,6 +309,15 @@ def write_report(out: Path, rows: list[dict], note: dict) -> None:
         "decided_games": decided,
         "skylyn_win_rate_of_decided": (
             round(outcomes["won"] / decided, 4) if decided else None),
+        "recording": {
+            "required": True,
+            "with_replay": n_replay,
+            "missing_replay": len(rows) - n_replay,
+            "complete": n_replay == len(rows),
+            "caveat": "sim-bench frame-zero authored replay: renderable and "
+                      "reproducible from frame zero, but does not contain this "
+                      "harness's WASM bot decisions or per-country seats.",
+        },
         "wall_s": {
             "total": round(sum(num(r, "wall_s") for r in rows), 1),
             "max": max((num(r, "wall_s") for r in rows), default=0),
@@ -239,6 +326,7 @@ def write_report(out: Path, rows: list[dict], note: dict) -> None:
             {"opponent": r["opponent"], "outcome": r["outcome"],
              "decided_tick": r.get("decided_tick"),
              "c1_built": r.get("c1_built"), "c2_built": r.get("c2_built"),
+             "replay_ok": r.get("replay_ok"), "replay_ticks": r.get("replay_ticks"),
              "wall_s": r.get("wall_s")}
             for r in rows
         ],
@@ -292,7 +380,15 @@ def do_run(args) -> int:
         "map": args.map, "seed": args.seed, "ticks": args.ticks,
         "timeout": args.timeout,
     }
-    commands = [[str(x) for x in build_command(cfg, o)] for o in opponents]
+    probe = out / "replays" / "vs_OPPONENT.json"
+    commands = []
+    for o in opponents:
+        commands.append({
+            "opponent": o,
+            "match": [str(x) for x in build_command(cfg, o)],
+            "record": [str(x) for x in build_replay_command(
+                cfg, o, out / "replays" / f"vs_{o}.json")],
+        })
     if args.dry_run:
         print(json.dumps(commands, ensure_ascii=False, indent=2))
         return 0
@@ -314,6 +410,9 @@ def do_run(args) -> int:
         "seat1": "America (SkyLyn bot WASM)",
         "seat2": "Original AI (country varies)",
         "opponents": opponents,
+        "replay_required": True,
+        "replay_note": "each case records a frame-zero authored replay under "
+                       "replays/ and is invalid if the replay is missing or empty",
         "started": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
     (out / "run.json").write_text(
@@ -332,6 +431,7 @@ def do_run(args) -> int:
             row = fut.result()
             rows.append(row)
             print(f"  vs {row['opponent']:<13} {row['outcome']:<24} "
+                  f"replay={row.get('replay_ok', '?'):<3} "
                   f"wall={row['wall_s']}s", flush=True)
 
     rows.sort(key=lambda r: opponents.index(r["opponent"]))
@@ -344,6 +444,16 @@ def do_report(args) -> int:
     with (out / "results.csv").open(encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     note = json.loads((out / "run.json").read_text(encoding="utf-8"))
+    # Legacy log-only runs predate the replay columns. Re-validate any replay
+    # paths they do carry and backfill status so the summary is honest.
+    for r in rows:
+        if not r.get("replay_ok"):
+            rel = r.get("replay")
+            ok, n_ticks = validate_replay(out / rel) if rel else (False, 0)
+            r["replay_ok"] = "yes" if ok else "no"
+            r["replay_ticks"] = n_ticks
+            if ok and not r.get("replay_sha256"):
+                r["replay_sha256"] = sha256(out / rel)
     write_report(out, rows, note)
     return 0
 
