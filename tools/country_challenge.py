@@ -187,11 +187,15 @@ def build_replay_command(cfg: dict, opponent: str, replay: Path) -> list[str]:
     sim-bench handles `--record-skirmish-replay` on a separate early-return
     path: it cannot be combined with `--bot`, so this is a second invocation.
     """
+    # The frame-zero authored capture cannot run as long as the live match:
+    # a map's trigger holds can stop it early (e.g. Arena.mmx stops ~11814
+    # frames), and it does not carry the bot. Keep it short and independent of
+    # the match tick budget so a valid, renderable replay is always produced.
     return [
         cfg["simbench"], "--ra2-dir", cfg["ra2"],
         "--scenario", "skirmish",
         "--map", cfg["map"], "--seed", str(cfg["seed"]),
-        "--ticks", str(cfg["ticks"]),
+        "--ticks", str(cfg["replay_ticks"]),
         "--computers", "2",
         "--record-skirmish-replay", str(replay),
     ]
@@ -375,10 +379,13 @@ def do_run(args) -> int:
     patches = normalize_wasm(wasm, wasm_run)
     wasm_run_sha = sha256(wasm_run)
 
+    # Clamp the capture length to the match budget: a short smoke run cannot
+    # record more frames than it simulates.
+    replay_ticks = min(args.replay_ticks, args.ticks)
     cfg = {
         "simbench": simbench, "wasm": str(wasm_run), "ra2": str(ra2),
         "map": args.map, "seed": args.seed, "ticks": args.ticks,
-        "timeout": args.timeout,
+        "replay_ticks": replay_ticks, "timeout": args.timeout,
     }
     probe = out / "replays" / "vs_OPPONENT.json"
     commands = []
@@ -406,6 +413,7 @@ def do_run(args) -> int:
                            "+ 4 nop (equal length, engine wasmparser 0.245 compatibility)",
         "ra2_dir": str(ra2),
         "map": args.map, "seed": args.seed, "ticks": args.ticks,
+        "replay_ticks": replay_ticks,
         "difficulty": "hard",
         "seat1": "America (SkyLyn bot WASM)",
         "seat2": "Original AI (country varies)",
@@ -471,6 +479,9 @@ def main(argv=None) -> int:
     r.add_argument("--map", default=DEFAULT_MAP)
     r.add_argument("--seed", type=int, default=DEFAULT_SEED)
     r.add_argument("--ticks", type=int, default=200000)
+    r.add_argument("--replay-ticks", type=int, default=9000,
+                   help="frames for the frame-zero authored replay (short: maps "
+                        "with trigger holds stop long captures early); clamped to --ticks")
     r.add_argument("--timeout", type=int, default=420, help="per-case wall timeout (s)")
     r.add_argument("--opponents", help="comma-separated override of opponent countries")
     r.add_argument("--dry-run", action="store_true", help="print commands only")

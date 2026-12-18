@@ -7,7 +7,11 @@ const FLOOR:i32=270_000;
 mod area;
 use skylyn::ra2::runtime::ability::area as ar;
 use std::collections::BTreeSet;
-fn granted(me:House)->bool{client::get(me,Prop::ControlDomains).is_ok_and(|b|b&4==4)}
+use skylyn::ra2::runtime::seat;
+// The current Runtime still routes strategic launches through Domain::Abilities.
+// Until the strategic domain is separated end-to-end, conservatively require
+// both the ordinary ability and the native strategic super-weapon claim.
+fn granted(me:House)->bool{client::get(me,Prop::ControlDomains).ok().and_then(seat::delegation).is_some_and(|g|g.abilities&&g.super_weapons)}
 fn charge(me:House,raw:i64,ty:i64)->Option<Charge>{
     // Ref wrappers carry the raw tagged reference; Super is not an object.
     let r=Techno(raw);
@@ -101,7 +105,7 @@ pub(super) fn project(me:House,grant:Delegation,assets:&[Asset],auth:&mut Author
     if let Some(t)=t{f.core_health=area::health(me,t);}
     if let Some((raw,ty))=interest{if let Some(c)=charge(me,raw,ty){f.charge.push(c);}return Some(f);}
     // Preserve samples even when no enabled ability or current target exists.
-    if !grant.abilities||!granted(me)||!enabled{return (!watches.is_empty()).then_some(f);}
+    if !grant.abilities||!grant.super_weapons||!granted(me)||!enabled{return (!watches.is_empty()).then_some(f);}
     let Some(t)=t else{return (!watches.is_empty()).then_some(f);};
     if client::budget_left()<FLOOR+50_000||!funded(me){return Some(f);}
     let Ok(rows)=pages::<16>(Find::super_weapons().owned_by(me).where_prop(Prop::Ready,Op::Eq,1),2).complete()else{return Some(f);};
@@ -170,7 +174,7 @@ pub(super) fn admit(me:House,grant:Delegation,q:Quote,frame:Option<&Frame>,t:Opt
     let Some(f)=frame.filter(|f|f.at==q.at&&f.quote==Some(q)&&u64::try_from(client::frame()).ok()==Some(q.at))else{return false;};
     let Some(t)=t.filter(|t|t.at==q.at&&t.contacts_complete)else{return false;};
     let ready=Charge{raw:q.raw,ty:q.ty,ready:true,percent:100};
-    if !granted(me)||!funded(me)||blocked.contains(&q.provider.native)
+    if !grant.abilities||!grant.super_weapons||!granted(me)||!funded(me)||blocked.contains(&q.provider.native)
         ||!f.charge.contains(&ready)||charge(me,q.raw,q.ty)!=Some(ready)
         ||client::get(Techno(q.core.id.native),Prop::Owner)!=Ok(me.0)
         ||client::get(Techno(q.core.id.native),Prop::Type)!=Ok(q.core.ty)

@@ -27,6 +27,8 @@ pub struct Delegation {
     pub production: bool,
     pub forces: bool,
     pub abilities: bool,
+    /// Native strategic super-weapon claim; independent of unit abilities.
+    pub super_weapons: bool,
     pub group_scope: GroupScope,
 }
 impl Default for Delegation {
@@ -35,6 +37,7 @@ impl Default for Delegation {
             production: false,
             forces: false,
             abilities: false,
+            super_weapons: false,
             group_scope: GroupScope::Outside,
         }
     }

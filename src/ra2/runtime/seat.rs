@@ -3,11 +3,12 @@
 use crate::core::{Delegation,Domain};
 use std::collections::BTreeMap;
 
-/// Frozen host ABI ControlDomains: production=1, forces=2, abilities=4.
-/// An invalid/unknown mask must not authorize any domain.
+/// Frozen host ABI ControlDomains: production=1, forces=2, abilities=4,
+/// super weapons=8. Preserve all four known bits in grant equality so a
+/// change in any claim invalidates old proposals. Unknown bits fail closed.
 pub fn delegation(mask:i64)->Option<Delegation>{
-    if !(0..=7).contains(&mask){return None;}
-    Some(Delegation{production:mask&1!=0,forces:mask&2!=0,abilities:mask&4!=0,
+    if !(0..=15).contains(&mask){return None;}
+    Some(Delegation{production:mask&1!=0,forces:mask&2!=0,abilities:mask&4!=0,super_weapons:mask&8!=0,
         ..Default::default()})
 }
 

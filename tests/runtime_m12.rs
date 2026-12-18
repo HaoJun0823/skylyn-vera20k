@@ -4,17 +4,24 @@ use skylyn::core::snapshot::{self,IdentityLedger,Incomplete};
 
 #[test]
 fn native_bits_independent_and_stale_epoch_denied(){
-    for mask in 0..=7{
+    for mask in 0..=15{
         let grant=seat::delegation(mask).unwrap();
+        assert_eq!(grant.super_weapons,mask&8!=0);
         for (bit,domain) in [(1,Domain::Production),(2,Domain::Forces),(4,Domain::Abilities)]{
             assert_eq!(grant.domain_enabled(domain),mask&bit!=0);
             assert_eq!(seat::current(grant,Some(grant),domain,Some(false)),mask&bit!=0);
             assert!(!seat::current(grant,Some(grant),domain,None));
             assert!(!seat::current(grant,None,domain,Some(false)));
-            assert!(!seat::current(grant,seat::delegation(mask^4),domain,Some(false)));
+            for changed in [1,2,4,8]{
+                assert!(!seat::current(grant,seat::delegation(mask^changed),domain,Some(false)));
+            }
         }
     }
-    for bad in [-1,8,255,i64::MAX]{assert!(seat::delegation(bad).is_none());}
+    for bad in [-1,16,255,i64::MAX]{assert!(seat::delegation(bad).is_none());}
+    let full=seat::delegation(15).expect("native Bot claims DOMAIN_ALL");
+    assert!(full.production&&full.forces&&full.abilities&&full.super_weapons);
+    let only_super=seat::delegation(8).unwrap();
+    assert!(!only_super.production&&!only_super.forces&&!only_super.abilities&&only_super.super_weapons);
 }
 #[test]
 fn manual_holds_atomic_house_local_and_explicit_release(){

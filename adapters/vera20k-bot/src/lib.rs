@@ -175,6 +175,9 @@ fn tick() {
             return;
         };
         let Some(grant)=native_grant(me)else{
+            if now % 600 < 5 {
+                client::log(&format!("skylyn native grant unavailable frame={now} raw={:?}",client::get(me,Prop::ControlDomains)));
+            }
             if st.run.is_some(){st.cancel();}
             st.delegation=Delegation::default();
             return;
@@ -228,7 +231,7 @@ fn tick() {
             st.run.as_mut().unwrap().runtime.set_transport_events(events);
             st.run.as_mut().unwrap().runtime.set_spy_events(spy_events);
             st.run.as_mut().unwrap().runtime.set_ability_events(ability_events);
-            announce("skylyn seat active");
+            client::log(&format!("skylyn seat active raw_domains={:?} grant={grant:?}",client::get(me,Prop::ControlDomains)));
         }
         host::tick(&mut st, now);
         #[cfg(feature = "host-probes")]
