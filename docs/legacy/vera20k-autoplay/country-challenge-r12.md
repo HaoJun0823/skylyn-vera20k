@@ -70,3 +70,7 @@ invalid module: uses a disallowed Wasm feature or is malformed: zero byte expect
 ## 7. 原版 autoplay-v4 基准对照（2026-12-18）
 
 同一地图/种子/难度/资金条件下，原版 `autoplay-v4`（native `autoplay-match HEAD cd3087b954`）跑同一组国家：**9 胜 0 负 1 crash**（iraq 场触发引擎 `sim_object_admission.rs:642` 占用断言，确定性复现），决定局胜率 100%。对照本轮 SkyLyn R12 的 0 胜 10 负，差距非常明确。两者工具链与席位注入方式不同，不是同代码 A/B；详见 `E:/Projects/vera20k-autoplay-v4/autoplay-runs/country-challenge-baseline/REPORT.md`。
+
+## 8. M20 migration-II 后续对照（2026-12-18）
+
+再下一轮 M20（migration-II）合并后，用与本文完全相同的地图/种子/席位口径跑同一组十国：M20 **0 胜 10 负，且 10 场全部建成 0 / 花费 0**——相较 R12（建成 11–43）出现功能性倒退。根因是 M20 新增的矿物观测隔离门 `native_mineral_view_available() = !AUTONOMOUS`：Bot 恒为 autonomous，所有依赖矿区观测的经济/扩张动作被 quarantine，Bot 完全不发展。该设计在 M20 交付包中标注 S3（实战）NOT_RUN，本轮实测首次证实其效果。详见 [`country-challenge-m20.md`](country-challenge-m20.md)。

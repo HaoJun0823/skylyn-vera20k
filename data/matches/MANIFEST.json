@@ -9927,6 +9927,58 @@
           "bytes": 3382102
         },
         {
+          "path": "country-challenge-m20/results.csv",
+          "bytes": 1853
+        },
+        {
+          "path": "country-challenge-m20/run.json",
+          "bytes": 1281
+        },
+        {
+          "path": "country-challenge-m20/summary.json",
+          "bytes": 3419
+        },
+        {
+          "path": "country-challenge-m20/vs_america.log",
+          "bytes": 100553
+        },
+        {
+          "path": "country-challenge-m20/vs_cuba.log",
+          "bytes": 100553
+        },
+        {
+          "path": "country-challenge-m20/vs_france.log",
+          "bytes": 100550
+        },
+        {
+          "path": "country-challenge-m20/vs_germany.log",
+          "bytes": 100545
+        },
+        {
+          "path": "country-challenge-m20/vs_greatbritain.log",
+          "bytes": 100551
+        },
+        {
+          "path": "country-challenge-m20/vs_iraq.log",
+          "bytes": 100553
+        },
+        {
+          "path": "country-challenge-m20/vs_korea.log",
+          "bytes": 100547
+        },
+        {
+          "path": "country-challenge-m20/vs_libya.log",
+          "bytes": 100557
+        },
+        {
+          "path": "country-challenge-m20/vs_russia.log",
+          "bytes": 100549
+        },
+        {
+          "path": "country-challenge-m20/vs_yuri.log",
+          "bytes": 100563
+        },
+        {
           "path": "country-challenge-r12/results.csv",
           "bytes": 1907
         },
@@ -24124,8 +24176,8 @@
     }
   ],
   "totals": {
-    "archived_files": 2496,
-    "archived_bytes": 28004960,
+    "archived_files": 2509,
+    "archived_bytes": 29017034,
     "skipped_large_files": 2352,
     "skipped_large_bytes": 3227072353
   },

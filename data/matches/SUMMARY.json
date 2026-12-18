@@ -55,6 +55,17 @@
       "decided": 9,
       "win_rate": 1.0,
       "note": "iraq \u573a\u89e6\u53d1\u4e0a\u6e38\u5360\u7528\u65ad\u8a00\uff0c\u786e\u5b9a\u6027\u590d\u73b0\uff1b\u4f5c\u4e3a R12 \u5bf9\u7167\u57fa\u51c6"
+    },
+    "country_challenge_m20": {
+      "tool": "sim-bench + M20 migration-II WASM (seat 1) vs Original AI hard",
+      "total": 10,
+      "outcomes": {
+        "lost": 10
+      },
+      "decided": 10,
+      "win_rate": 0.0,
+      "bot_built_each_game": 0,
+      "note": "\u77ff\u7269\u89c2\u6d4b\u9694\u79bb\u95e8(native_mineral_view_available=!AUTONOMOUS)\u5bfc\u81f4 Bot \u96f6\u5efa\u9020\uff1b\u6e90\u81ea M20 \u4ea4\u4ed8\u5305\u8bbe\u8ba1(S3 NOT_RUN)\uff0c\u975e\u5408\u5e76\u56de\u5f52\uff1b\u9010\u5b57\u8282\u540c zip"
     }
   }
 }

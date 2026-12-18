@@ -15,6 +15,7 @@
 | [`baseline-120.md`](baseline-120.md) | **120 场对局基线测试**的脚本与规则说明：资产落点、`dev` 120 种子口径、固定参数、运行/判定/对照方法、Bot WASM 跑法 | 1 |
 | [`wasm120-diagnostic-run.md`](wasm120-diagnostic-run.md) | Bot WASM 首次跑 V41 dev 120 场的**诊断结果**：分类统计、地图容量错误、WASM 操作预算超限 | 1 |
 | [`country-challenge-r12.md`](country-challenge-r12.md) | R12 集成源码合并、编译验证、WASM 兼容性修复，及固定地图/种子「美国对十国」对局结果 | 1 |
+| [`country-challenge-m20.md`](country-challenge-m20.md) | M20 migration-II 合并、编译验证（含 2 个上游失败测试说明），及同口径「美国对十国」实测：矿物隔离门导致 Bot 零建造、0 胜 10 负 | 1 |
 
 ## 来源与出处
 

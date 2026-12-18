@@ -1,0 +1,11 @@
+opponent,seat1_country,map,seed,outcome,exit_code,wall_s,decided_tick,sim_ticks,stopped,stop_reason,sha256,c1_built,c1_units_lost,c1_buildings_lost,c1_spent,c2_built,c2_units_lost,c2_buildings_lost,c2_role,error
+america,america,Arena.mmx,20414,lost,0,136.5,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,11,0,0,56,8,0,"computer, Original AI",
+korea,america,Arena.mmx,20414,lost,0,123.7,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,11,0,0,46,2,0,"computer, Original AI",
+france,america,Arena.mmx,20414,lost,0,126.5,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,12,0,0,46,0,0,"computer, Original AI",
+germany,america,Arena.mmx,20414,lost,0,127.1,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,11,0,0,42,1,0,"computer, Original AI",
+greatbritain,america,Arena.mmx,20414,lost,0,129.3,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,11,0,0,44,3,0,"computer, Original AI",
+libya,america,Arena.mmx,20414,lost,0,132.7,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,14,0,0,66,5,0,"computer, Original AI",
+iraq,america,Arena.mmx,20414,lost,0,131.6,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,13,0,0,61,7,0,"computer, Original AI",
+cuba,america,Arena.mmx,20414,lost,0,127.5,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,13,0,0,61,7,0,"computer, Original AI",
+russia,america,Arena.mmx,20414,lost,0,127.8,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,14,0,0,37,1,0,"computer, Original AI",
+yuri,america,Arena.mmx,20414,lost,0,131.4,,200000,no,-,a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99,0,11,0,0,49,1,0,"computer, Original AI",

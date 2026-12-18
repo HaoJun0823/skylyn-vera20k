@@ -7,10 +7,11 @@
 ```
 data/matches/
 ├── README.md / SUMMARY.json / MANIFEST.json   # 索引与统计
-├── skylyn/                                    # 三轮 SkyLyn 相关诊断测试（2026-12-17/18）
+├── skylyn/                                    # 四轮 SkyLyn 相关诊断测试（2026-12-17/18）
 │   ├── wasm120/                               # 第一轮：Bot WASM 跑 V41 dev 120 场
 │   ├── country-challenge-r12/                 # 第二轮：R12 集成候选，America 对十国
-│   └── country-challenge-baseline/            # 第三轮：原版 autoplay-v4 十国基准（对照）
+│   ├── country-challenge-baseline/            # 第三轮：原版 autoplay-v4 十国基准（对照）
+│   └── country-challenge-m20/                 # 第四轮：M20 migration-II，America 对十国（0 建造）
 ├── legacy/                                    # 原 autoplay-results，全部为 legacy autoplay-match.exe 产物
 │   ├── 26 个历史批次                          # 原 15 个批量 run + runs/ 下 11 个批次（ap010/ap019/r5a–r5f/p3/p31/integration），已平铺同级
 │   │   v48/ v52/ v55/ v66/ v93-r3/ u5/ u25/ rc11*/ rc12*/ upstream147*/ campaign-smoke/ ...
@@ -19,17 +20,18 @@ data/matches/
 └── (large_files_skipped 见 MANIFEST.json)     # .log/.zip/.rar 仅登记原路径，不搬运
 ```
 
-## 三轮测试（skylyn/）
+## 四轮测试（skylyn/）
 
-三轮都固定 `Arena.mmx` / seed `20414`（wasm120 为 V41 dev 120 个固定种子），bot 阵营 America，`difficulty=hard`。三者的**工具、席位与判定口径不同，不能混算胜率**，详见各自 summary 与 `docs/legacy/vera20k-autoplay/`。
+四轮都固定 `Arena.mmx` / seed `20414`（wasm120 为 V41 dev 120 个固定种子），bot 阵营 America，`difficulty=hard`。各轮的**工具、席位与判定口径不同，不能混算胜率**，详见各自 summary 与 `docs/legacy/vera20k-autoplay/`。
 
 | 轮次 | 工具 / bot | 结果 | 说明 |
 |---|---|---|---|
 | 第一轮 `wasm120/` | `sim-bench` + SkyLyn bot WASM，坐在电脑席位 | 120 场：lost 89 / launch_error 29 / bot_stopped 1 / timeout 1，决定局胜率 0% | 诊断，非公平配对；`final` 为最终汇总，`dev-full` 为全量首跑，`rerun` 为低并发补跑 |
 | 第二轮 `country-challenge-r12/` | `sim-bench` + R12 集成候选 WASM，seat 1 | 10 场全败（0%），建成 11–43 vs 38–97 | R12 源码合并后编译验证通过；WASM 经 tableidx LEB 规范化才能被引擎加载 |
 | 第三轮 `country-challenge-baseline/` | native `autoplay-match`（原版 autoplay-v4 policy），seat 1 | 9 胜 0 负 1 crash，决定局胜率 100% | 作为基准对照；iraq 场触发上游 `sim_object_admission.rs:642` 占用断言（确定性），见 `REPORT.md` |
+| 第四轮 `country-challenge-m20/` | `sim-bench` + M20 migration-II WASM，seat 1 | 10 场全败（0%），**10 场全部建成 0 / 花费 0** | 矿物观测隔离门（`native_mineral_view_available = !AUTONOMOUS`）使 Bot 零建造；源自 M20 交付包设计，非合并回归，见 `country-challenge-m20.md` |
 
-三轮的关系：第二、三轮是同图同种子同国家的直接对照（9:1 vs 0:10），但工具链与席位注入不同；第一轮是更大规模的 WASM 诊断。若要公平 A/B，需同一工具、同一席位方式，只切换 candidate/reference。
+四轮的关系：第二、三、四轮是同图同种子同国家的直接对照（9:1 / 0:10 / 0:10），但工具链与席位注入不同；第一轮是更大规模的 WASM 诊断。M20 相较 R12 出现功能性倒退（零建造），根因是 M20 主动隔离了 Bot 的矿区观测能力。若要公平 A/B，需同一工具、同一席位方式，只切换 candidate/reference。
 
 ## legacy/ 数据（历史 AutoPlay）
 
@@ -40,7 +42,7 @@ data/matches/
 
 ## 索引与统计
 
-- `MANIFEST.json`：逐文件索引（路径、字节数）、被跳过的大文件清单、来源与归档路径。`sources` 三块：`autoplay-results`（E 盘来源，散件路径已加 `misc/` 前缀）、`autoplay-runs`（G 盘来源，`archived_path` 已指向 `legacy/`，runs 批次平铺）、`skylyn`（三轮结果，本次新增）。
-- `SUMMARY.json`：legacy 历史 2534 场的 outcome 汇总 + 三轮 skylyn 的单独统计（`by_round`），两者不混算。
+- `MANIFEST.json`：逐文件索引（路径、字节数）、被跳过的大文件清单、来源与归档路径。`sources` 三块：`autoplay-results`（E 盘来源，散件路径已加 `misc/` 前缀）、`autoplay-runs`（G 盘来源，`archived_path` 已指向 `legacy/`，runs 批次平铺）、`skylyn`（四轮结果）。
+- `SUMMARY.json`：legacy 历史 2534 场的 outcome 汇总 + 四轮 skylyn 的单独统计（`by_round`），两者不混算。
 
 > legacy 数据是历史 AutoPlay 版本的对局产物，供复盘与回归对照，不直接代表当前 SkyLyn 五层架构的行为。

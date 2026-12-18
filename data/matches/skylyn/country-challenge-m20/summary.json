@@ -1,0 +1,137 @@
+{
+  "note": {
+    "mode": "diagnostic: SkyLyn America bot (seat 1) vs Original AI hard (seat 2); fixed map + fixed seed, country varies",
+    "sim_bench": "E:/Projects/vera20k/target/owned-worktrees/1cd1e4a5ab9c9602/fast/sim-bench.exe",
+    "wasm_source": "E:\\Projects\\skylyn-vera20k\\adapters\\vera20k-bot\\target\\wasm32-unknown-unknown\\release\\skylyn_bot.wasm",
+    "wasm_source_sha256": "b7552787ec90cf8140b6082066310ca4009b7f04b2c8adbc845e6431629e5f1c",
+    "wasm_run_copy": "E:\\Projects\\skylyn-vera20k\\target\\m20-1v10\\skylyn_bot.loadable.wasm",
+    "wasm_run_sha256": "a16a5ba5668b6a98182e6e565e6011890461e191a737e23bc5690def2d994d99",
+    "wasm_tableidx_patches": 135,
+    "wasm_patch_note": "call_indirect table index overlong LEB -> MVP single-byte 00 + 4 nop (equal length, engine wasmparser 0.245 compatibility)",
+    "ra2_dir": "I:\\SteamLibrary\\steamapps\\common\\Command & Conquer Red Alert II",
+    "map": "Arena.mmx",
+    "seed": 20414,
+    "ticks": 200000,
+    "difficulty": "hard",
+    "seat1": "America (SkyLyn bot WASM)",
+    "seat2": "Original AI (country varies)",
+    "opponents": [
+      "america",
+      "korea",
+      "france",
+      "germany",
+      "greatbritain",
+      "libya",
+      "iraq",
+      "cuba",
+      "russia",
+      "yuri"
+    ],
+    "started": "2026-12-18 19:17:19"
+  },
+  "total": 10,
+  "opponents": [
+    "america",
+    "korea",
+    "france",
+    "germany",
+    "greatbritain",
+    "libya",
+    "iraq",
+    "cuba",
+    "russia",
+    "yuri"
+  ],
+  "outcomes": {
+    "lost": 10
+  },
+  "decided_games": 10,
+  "skylyn_win_rate_of_decided": 0.0,
+  "wall_s": {
+    "total": 1294.1,
+    "max": 136.5
+  },
+  "per_opponent": [
+    {
+      "opponent": "america",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 56,
+      "wall_s": 136.5
+    },
+    {
+      "opponent": "korea",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 46,
+      "wall_s": 123.7
+    },
+    {
+      "opponent": "france",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 46,
+      "wall_s": 126.5
+    },
+    {
+      "opponent": "germany",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 42,
+      "wall_s": 127.1
+    },
+    {
+      "opponent": "greatbritain",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 44,
+      "wall_s": 129.3
+    },
+    {
+      "opponent": "libya",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 66,
+      "wall_s": 132.7
+    },
+    {
+      "opponent": "iraq",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 61,
+      "wall_s": 131.6
+    },
+    {
+      "opponent": "cuba",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 61,
+      "wall_s": 127.5
+    },
+    {
+      "opponent": "russia",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 37,
+      "wall_s": 127.8
+    },
+    {
+      "opponent": "yuri",
+      "outcome": "lost",
+      "decided_tick": null,
+      "c1_built": 0,
+      "c2_built": 49,
+      "wall_s": 131.4
+    }
+  ],
+  "errors": []
+}
